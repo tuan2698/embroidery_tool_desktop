@@ -15,8 +15,9 @@ RUNNER_FILES = (
 DOCS = (
     "vi_du.png", "KE_HOACH_WINFORMS.md", "HUONG_DAN_VAI_VA_MUI.md",
     "HUONG_DAN_WINDOWS.md", "HUONG_DAN_RUN_BUILD_DEBUG.md", "CHECKLIST_PHASE_1.md",
-    "THIET_KE_GIAO_DIEN_WINFORMS.md",
+    "THIET_KE_GIAO_DIEN_WINFORMS.md", "REVIEWER.md",
 )
+TEST_ARTWORK = ("vi_du.svg", "nhieu-chi-tiet.png")
 
 
 def windows_x64(path):
@@ -64,7 +65,8 @@ def main():
                 package.write(ROOT / name, f"runner/{name}")
             for name in DOCS:
                 package.write(ROOT / name, name)
-            package.write(ROOT / "winforms/tests/MauTheu.Tests/fixtures/vi_du.svg", "vi_du.svg")
+            for name in TEST_ARTWORK:
+                package.write(ROOT / "winforms/tests/MauTheu.Tests/fixtures" / name, name)
             for name in notices:
                 package.write(sdk / name, f"licenses/dotnet/{name}")
         temporary.replace(args.output)

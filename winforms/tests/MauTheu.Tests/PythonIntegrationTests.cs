@@ -56,7 +56,7 @@ public sealed class PythonIntegrationTests
     [InlineData(TargetSoftware.PeDesign)]
     public async Task DetailedPngReturnsSimplifiedPreview(TargetSoftware software)
     {
-        string image = Path.Combine(AppContext.BaseDirectory, "fixtures", "C05.PNG");
+        string image = Path.Combine(AppContext.BaseDirectory, "fixtures", "nhieu-chi-tiet.png");
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         EmbroideryPlan plan = await CreateService().AnalyzeAsync(image, software, 80, null, null, timeout.Token);
 
