@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../MauTheu.Application/MauTheu.Application.csproj" />
+    <InternalsVisibleTo Include="MauTheu.Tests" />
+  </ItemGroup>
+</Project>

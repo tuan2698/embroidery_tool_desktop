@@ -1,0 +1,100 @@
+GỢI Ý MŨI THÊU TỪ LOGO TRÊN MACBOOK AIR M3
+
+1. Chuẩn bị mẫu đối chiếu trên máy Intel
+
+Mỗi mẫu cần artwork gốc và bản .EMB do người làm mẫu đã kiểm tra. Nếu có mẫu
+thêu thử tốt, ưu tiên lấy mẫu đó. Bắt đầu với cùng một loại vải và logo ít màu,
+nét rõ. Dùng artwork trước khi số hóa. Nếu gốc là SVG, xuất thành PNG màu RGBA
+8-bit/kênh, nền trong suốt. Dùng các mảng màu tô đặc 100% và đặt nền vải hoặc
+nền ảnh thành trong suốt. Giữ màu trắng đục ở phần thật sự cần thêu. Ghi chiều rộng thêu thật của phần hình
+hữu hình, ví dụ 80 mm. Giữ bản .EMB trên máy Intel để xem loại mũi. Dùng cùng
+một tên dễ nhận ra cho cặp artwork và EMB.
+
+2. Cài công cụ trên M3
+
+Giải nén bộ script. Mở Terminal và cd vào thư mục chứa mau_theu.py. Ví dụ nếu
+thư mục vừa giải nén nằm trong Downloads, dùng cd ~/Downloads/mau-theu-m3.
+Các lệnh dưới đây dùng Python 3.11 trở lên. Nếu máy chưa có Python, có thể dùng
+bộ cài macOS tại python.org/downloads/macos. Lệnh kiểm tra đầu tiên cần in arm64.
+
+    python3 -c 'import platform; print(platform.machine())'
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements.txt
+
+Khi mở Terminal mới, cd lại vào thư mục rồi chạy source .venv/bin/activate.
+Chỉ lần cài thư viện cần tải xuống. Script xử lý và huấn luyện trên máy M3.
+
+3. Đánh số vùng trên M3
+
+Thử với artwork minh họa đi kèm để xem dạng kết quả. Ảnh này chỉ dùng thử thao tác.
+
+    python mau_theu.py prepare --image vi_du.png --width-mm 80 --colors 3 --out thu/vi_du
+
+Với mẫu thật, tạo thư mục anh_goc ngay trong thư mục này, chép PNG vào đó và
+đổi tên đường dẫn trong lệnh sau. Ghi đúng kích thước và số màu nhìn thấy,
+bỏ qua nền trong suốt khi đếm. Đích --out phải là thư mục mới.
+
+    python mau_theu.py prepare --image anh_goc/logo01.png --width-mm 80 --colors 3 --out du_lieu/logo01
+
+Thư mục mẫu có vung.png (ảnh đánh số), nhan.csv (phiếu nhãn) và vung.json
+(kết quả đo của script). Giữ cả ba file cùng nhau. Kiểm tra ảnh đánh số trước
+khi ghi nhãn. Nếu hai vùng chung màu bị gộp hoặc đường viền vỡ thành nhiều
+mảnh, hãy thử xuất lại artwork sạch hơn hoặc đánh SKIP cho vùng bị lỗi.
+Nếu logo01 có bản 60 mm và 80 mm, tạo hai thư mục mẫu khác nhau và thêm
+--group logo01 vào cả hai lệnh prepare. Dùng cùng nhóm cho các biến thể gần
+giống nhau để chúng luôn đi cùng nhau khi chia tập kiểm tra.
+
+4. Ghi nhãn trên Windows
+
+Chép vung.png và nhan.csv sang máy Intel. Mở ảnh đánh số cạnh bản .EMB. Trong
+Wilcom, mở Color-Object List, chọn một đối tượng để thấy nó sáng lên trên
+thiết kế, rồi mở Object Properties. Có thể bấm đúp đối tượng trên vùng vẽ.
+Xem loại mũi chính ở Outlines hoặc Fills tùy đối tượng. Ghi nhãn theo mũi
+chính trong mẫu .EMB. Đối chiếu theo vị trí và hình dạng trên ảnh đánh số vì
+Wilcom liệt kê đối tượng theo thứ tự thêu.
+
+Chỉ sửa cột mui trong nhan.csv. RUN là mũi chạy, SATIN là mũi satin và TATAMI
+là mũi phủ tatami. Ghi SKIP cho vùng không thêu, loại mũi khác hoặc vùng ảnh
+ứng với nhiều đối tượng có loại mũi khác nhau. Giữ nguyên cột vung và dòng đầu.
+Ví dụ minh họa cách điền (các nhãn sau không phải nhãn của ảnh đi kèm).
+
+    vung,mui
+    1,RUN
+    2,SATIN
+    3,TATAMI
+    4,SKIP
+
+Có thể sửa bằng Notepad hoặc lưu CSV UTF-8 từ Excel. Chép file nhan.csv đã
+điền về đúng thư mục mẫu trên M3. Lặp lại cho từng logo. Lệnh train cần ít
+nhất 5 nhóm có nhãn và phải chia được đủ cả ba loại mũi vào hai tập. Nên thử
+quy trình ghi nhãn với 3 logo trước, rồi tăng lên khoảng 30 logo để đánh giá.
+
+5. Huấn luyện và đọc kết quả trên M3
+
+    python mau_theu.py train --data du_lieu --model models/loai_mui.joblib
+
+Script huấn luyện RandomForest bằng diện tích, độ dày ước tính, chiều dài và
+hình dạng đo từ artwork. Khoảng một phần tư số nhóm logo được
+giữ riêng để kiểm tra. models/loai_mui.txt cho biết nhóm nào được giữ riêng,
+số vùng của từng loại mũi (support), F1 từng loại và ma trận nhầm lẫn. Macro F1
+là trung bình F1 của ba loại. So sánh với dòng luôn đoán loại mũi phổ biến nhất.
+Nếu một loại mũi ít mẫu hoặc hay bị nhầm, thêm mẫu thật của loại đó rồi đánh giá
+lại. Để kiểm tra tiết kiệm thời gian, hãy ghi thời gian bạn sửa vài logo mới
+và thêu thử trên đúng loại vải.
+
+6. Dự đoán cho ảnh mới và áp dụng trong Wilcom
+
+    python mau_theu.py predict --image anh_goc/logo_moi.png --width-mm 70 --colors 3 --model models/loai_mui.joblib --out ket_qua/logo_moi
+
+Mở vung.png và goi_y.csv trong ket_qua/logo_moi. Đối chiếu số vùng, đọc loại mũi
+đề xuất, rồi áp dụng trong Wilcom. diem_model là điểm model gán cho gợi ý đó.
+Dùng báo cáo kiểm tra để xem kết quả trên mẫu có nhãn. Kiểm tra hướng mũi,
+mật độ, lớp lót và thứ tự thêu trong Wilcom trước khi lưu .EMB.
+
+Tài liệu tham khảo
+
+    https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Basics/view/View_selected_objects.htm
+    https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Digitizing/properties/Change_object_properties.htm
+    https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html
+    https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GroupShuffleSplit.html

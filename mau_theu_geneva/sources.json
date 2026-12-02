@@ -1,0 +1,2164 @@
+{
+  "project": "Emoji Embroidery Project",
+  "retrieved_on": "2026-12-02",
+  "author": "Daniel K. Schneider et al., FacLab Université de Genève / Arbores Tech",
+  "embroidery_license": "CC-BY-SA-4.0",
+  "copyright": "https://edutechwiki.unige.ch/fr/Emoji_embroidery_project_copyrights",
+  "inventory": "https://arbores.tech/e/e/",
+  "samples": [
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "strawberry",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "strawberry-noto12.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/strawberry-noto12.clipart.svg",
+          "sha256": "5e16e98e0971e1dd9854e5b41adbc87785a28e58c440d981f2ab89a1f1a224f2",
+          "bytes": 10571
+        },
+        "pes": {
+          "filename": "strawberry-noto12-hatch.PES",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/strawberry-noto12-hatch.PES",
+          "sha256": "3b93112dbf8c46fa763e7648fca0d11fe38623c19a221c7accfe1e79ddf1fd5e",
+          "bytes": 28427
+        },
+        "emb": {
+          "filename": "strawberry-noto12-hatch.EMB",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/strawberry-noto12-hatch.EMB",
+          "sha256": "d81b440cab8e438e348e5ac22c8f7a60b134ba2d79b91e620209d4339cb61cdc",
+          "bytes": 85504
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "cherries",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "cherries-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/cherries-twemoji.clipart.svg",
+          "sha256": "34b0e3f01413574236f6a4d6251cb71bd876235fa592f43dbdc2d6d5d7cf74ec",
+          "bytes": 2650
+        },
+        "pes": {
+          "filename": "cherries-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/cherries-twemoji-hatch.PES",
+          "sha256": "257d053707da2b01c6723ac57e565195d2ace4735d89fd02f9d429332c01d740",
+          "bytes": 15292
+        },
+        "emb": {
+          "filename": "cherries-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/cherries-twemoji-hatch.EMB",
+          "sha256": "d679c566245211851c0b23843a59114ea7a45429565aa206893225a907c777ad",
+          "bytes": 81920
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "lemon",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "lemon-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/lemon-noto.clipart.svg",
+          "sha256": "be8772595d54907ecb6580052d51f265dd09843cc99f3848c4b09061e56bc7c5",
+          "bytes": 9370
+        },
+        "pes": {
+          "filename": "lemon-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/lemon-noto-hatch.PES",
+          "sha256": "4ccc39a43f7a410250b0fe05ccf44d62b1bcd1293c98e5ee888764eb373e6bc7",
+          "bytes": 30657
+        },
+        "emb": {
+          "filename": "lemon-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/lemon-noto-hatch.EMB",
+          "sha256": "65343b651bddd87ddd16276573eaeaf064e10a0ec7c2a9e1c783a5c0db3e2a1c",
+          "bytes": 86528
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "olive",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "olive-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/olive-noto.clipart.svg",
+          "sha256": "532435dbfa99284350774471662798064094a10393921a1fae0d6e6e54da3ad1",
+          "bytes": 5787
+        },
+        "pes": {
+          "filename": "olive-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/olive-noto-hatch.PES",
+          "sha256": "6987d1e7c52e3c694ec9b6bb3aaa5a4bfc4a62a09053dfa35ddea90f5900f0f1",
+          "bytes": 20953
+        },
+        "emb": {
+          "filename": "olive-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/olive-noto-hatch.EMB",
+          "sha256": "a64d610163cfd239167551022a5002b0d9c7f927f755175d6e9afdcc58193289",
+          "bytes": 102912
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "kiwi-fruit",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "kiwi-fruit-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/kiwi-fruit-noto.clipart.svg",
+          "sha256": "cb2a7497001ed76c89aba62a2899c7af52475e9bb36d3892d04b872d4836dff5",
+          "bytes": 6840
+        },
+        "pes": {
+          "filename": "kiwi-fruit-noto-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/kiwi-fruit-noto-inkstitch.pes",
+          "sha256": "5a85a9bbd857a0b0bc31b950b29b01a0296b1fddd0ae686f72fe933a8289f795",
+          "bytes": 46067
+        },
+        "inkstitch": {
+          "filename": "kiwi-fruit-noto-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/kiwi-fruit-noto-inkstitch.svg",
+          "sha256": "d29dcf3b6a6b2f7040bee2f94afb5af87fdc89a82eecc83e0588f2d3acbe3848",
+          "bytes": 46883
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "coconut",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "coconut-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/coconut-twemoji.clipart.svg",
+          "sha256": "262098b864d6b8346b70d4fef7f931b45f19857a2feb21874685e84a706e2472",
+          "bytes": 7597
+        },
+        "pes": {
+          "filename": "coconut-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/coconut-twemoji-inkstitch.pes",
+          "sha256": "40b597837d5050edfc43ac18b8ee28caf7bd0f1fd11ff1e852517458e7f24ea8",
+          "bytes": 42556
+        },
+        "inkstitch": {
+          "filename": "coconut-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/coconut-twemoji-inkstitch.svg",
+          "sha256": "4d8f90a0ce933f653d76eccb16475ddca844c42a5afa1c8f4a4d7d909cb1f56c",
+          "bytes": 16221
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "watermelon",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "watermelon-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/watermelon-twemoji.clipart.svg",
+          "sha256": "75e5fb9f43352088ac5f5efa0d2ce49f0aca59dd0aebc5fec28ebad171a775cf",
+          "bytes": 4439
+        },
+        "pes": {
+          "filename": "watermelon-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/watermelon-twemoji-inkstitch.pes",
+          "sha256": "7560922fb83a3c19176c266ea582345bc7656ab52543d82dda4b44074dbb71dd",
+          "bytes": 17251
+        },
+        "inkstitch": {
+          "filename": "watermelon-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/watermelon-twemoji-inkstitch.svg",
+          "sha256": "ad49163bde575997b1148b3303daed80f311cf20aa6eec9cba6625868b11690a",
+          "bytes": 12270
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "blueberries",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "blueberries-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/blueberries-twemoji.clipart.svg",
+          "sha256": "54a9e8e6ca7263f6e346925de94ebf7e843a8844739badd86926937eae8c6cc1",
+          "bytes": 2431
+        },
+        "pes": {
+          "filename": "blueberries-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/blueberries-twemoji-inkstitch.pes",
+          "sha256": "e854a3e6858c37610b5608c262c45d84a308e20bbe4fa0579d1af26d0767299e",
+          "bytes": 32251
+        },
+        "inkstitch": {
+          "filename": "blueberries-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/blueberries-twemoji-inkstitch.svg",
+          "sha256": "269bcd059044e93877cbc748a9200253bce705e97838a1c313b93232c3224319",
+          "bytes": 19991
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "tomato",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "tomato-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/tomato-twemoji.clipart.svg",
+          "sha256": "4f88e52dc73fa86a88747dec7243d38e0bdd263400c29ac6bd0786cba71768f4",
+          "bytes": 769
+        },
+        "pes": {
+          "filename": "tomato-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/tomato-twemoji-inkstitch.pes",
+          "sha256": "09530bcb42ace904c3ae03578c9f440f747405bd6b8b681ac16bb2da466e5077",
+          "bytes": 28028
+        },
+        "inkstitch": {
+          "filename": "tomato-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/tomato-twemoji-inkstitch.svg",
+          "sha256": "011b16bd0d07650df2a29b8577a961322e2162eacf135ed53d7b282fd8283601",
+          "bytes": 8792
+        }
+      }
+    },
+    {
+      "folder": "food_drink/food-fruit",
+      "motif": "mango",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "mango-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/mango-noto.clipart.svg",
+          "sha256": "e11eca136b5e82e75b28eb59fd3485a301b5599ed03aae77a2522df015d7eccc",
+          "bytes": 9904
+        },
+        "pes": {
+          "filename": "mango-noto-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/mango-noto-inkstitch.pes",
+          "sha256": "cec58b46d3dbb4175ea22530b0237778b7a71ee6d816f4007f316a375aad023d",
+          "bytes": 30940
+        },
+        "inkstitch": {
+          "filename": "mango-noto-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/food_drink/food-fruit/mango-noto-inkstitch.svg",
+          "sha256": "9d9fed8de446164be685bef4b1a9530cb375a49932d2d9fb5585b17a2ad3d315",
+          "bytes": 15112
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "butterfly",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "butterfly-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/butterfly-twemoji.clipart.svg",
+          "sha256": "f9c03ad75801bf848d8a89627a3c062fdd61208c9d6c0c597cf3c546b32e1832",
+          "bytes": 10696
+        },
+        "pes": {
+          "filename": "butterfly-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/butterfly-twemoji-inkstitch.pes",
+          "sha256": "1285b9507ff5aa6f5fca937a576b11bbdd67d3a14ea7d397d06f1f1a8d06cf1f",
+          "bytes": 42972
+        },
+        "inkstitch": {
+          "filename": "butterfly-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/butterfly-twemoji-inkstitch.svg",
+          "sha256": "14a494f63d0ab8c83dbf47775f9173c642f7683bc2049b5b918ae084595dc656",
+          "bytes": 17744
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "honeybee",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "honeybee-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/honeybee-noto.clipart.svg",
+          "sha256": "2ea9622a5bf9bec0e521b4e52c738864fa63b004ba64cf873f62d068ad399785",
+          "bytes": 9920
+        },
+        "pes": {
+          "filename": "honeybee-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/honeybee-noto-hatch.PES",
+          "sha256": "90852a1b21f30db875396c4f021a1fd94619eaeb8065905829c14e15bc4d7a31",
+          "bytes": 28520
+        },
+        "emb": {
+          "filename": "honeybee-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/honeybee-noto-hatch.EMB",
+          "sha256": "67d9c473a94e272abebc21a2feae0557f484d1ea4ccb8a8145825c2d741c3fe3",
+          "bytes": 115712
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "spider",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "spider-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/spider-noto.clipart.svg",
+          "sha256": "0d2346d0f60728be4ab01497dc11cddbcbe174d906e20fbba790e538e62c999d",
+          "bytes": 9003
+        },
+        "pes": {
+          "filename": "spider-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/spider-noto-hatch.PES",
+          "sha256": "21196c946cc7e43f9b4a223e6a4780d6727e8b46459dfb277a423c8dbc49dcb6",
+          "bytes": 26884
+        },
+        "emb": {
+          "filename": "spider-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/spider-noto-hatch.EMB",
+          "sha256": "6af2681d09caa6c4c42beac32f731c9eb79534e298da1208e7e2162b76b6f329",
+          "bytes": 100864
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "microbe",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "microbe-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/microbe-noto.clipart.svg",
+          "sha256": "7f6183c2bf3503d95ff62117a2af4697f2ff60d2f193a24cd5a10c7b42ef2068",
+          "bytes": 13619
+        },
+        "pes": {
+          "filename": "microbe-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/microbe-noto-hatch.PES",
+          "sha256": "9d89fcac62a52c32cd8783203364218b15168c53bfd5b1b1e6ec15d5ba514a90",
+          "bytes": 27035
+        },
+        "emb": {
+          "filename": "microbe-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/microbe-noto-hatch.EMB",
+          "sha256": "7abdc07fde3088c4ef37ab89bb3c02deeff0685dbee0950646c3af9411c2f7cd",
+          "bytes": 94720
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "cricket",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "cricket-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/cricket-twemoji.clipart.svg",
+          "sha256": "61da75cb876dabab5bbacaaf71d8bc8dfab6599de1160a4f33bc0e15b4f398ac",
+          "bytes": 6125
+        },
+        "pes": {
+          "filename": "cricket-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/cricket-twemoji-inkstitch.pes",
+          "sha256": "b7cc1fc2bcae3bb168c6ddf9040597965731825c27922773f62831144ebb495d",
+          "bytes": 23228
+        },
+        "inkstitch": {
+          "filename": "cricket-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/cricket-twemoji-inkstitch.svg",
+          "sha256": "0085b2dae4c3cedfe284236cc975bf4c999cec8bb3ebcd611f44260b98a06d65",
+          "bytes": 13023
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "cockroach",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "cockroach-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/cockroach-twemoji.clipart.svg",
+          "sha256": "50af6b2acbb681c4b1371515815e4d83c58c33c962431042c9f422c60dfbb11c",
+          "bytes": 7286
+        },
+        "pes": {
+          "filename": "cockroach-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/cockroach-twemoji-inkstitch.pes",
+          "sha256": "6248c267b088831956785aebf3c67be30c716a093ac3905ea0a11178789e57c1",
+          "bytes": 23102
+        },
+        "inkstitch": {
+          "filename": "cockroach-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/cockroach-twemoji-inkstitch.svg",
+          "sha256": "97d5f86b62dfc125fded24a514e17d8ae97310d671503434f8f4ef1131ccd4a1",
+          "bytes": 18392
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "lady-beetle",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "lady-beetle-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/lady-beetle-twemoji.clipart.svg",
+          "sha256": "cb323c1bb677af2751e875b88d4b73fb3cfd793bf9431ec4c1b0554fba1db23d",
+          "bytes": 4871
+        },
+        "pes": {
+          "filename": "lady-beetle-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/lady-beetle-twemoji-inkstitch.pes",
+          "sha256": "1e23cf246165b4aaf3ec391d5b426a8e5cd5f74d4985bf9e57e3b065b855b13f",
+          "bytes": 33096
+        },
+        "inkstitch": {
+          "filename": "lady-beetle-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/lady-beetle-twemoji-inkstitch.svg",
+          "sha256": "f3d3562c0d6ffbdb687cf5607a3027538dddd623cc5eb4c09d011597081518e9",
+          "bytes": 23155
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "spider-web",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "spider-web-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/spider-web-twemoji.clipart.svg",
+          "sha256": "f1a175ffe292309da0d859552acced4868013b4080f502e94a8490b3f02eaed0",
+          "bytes": 11471
+        },
+        "pes": {
+          "filename": "spider-web-twemoji.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/spider-web-twemoji.PES",
+          "sha256": "800bc1f24fc0ba626506081c28af8c87ce43a00462004f526a708b10b6c122cc",
+          "bytes": 19850
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "snail",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "snail-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/snail-fluent.clipart.svg",
+          "sha256": "c37da8be0714ddf1e468cbd89f740a091d71ea9294bea45d35e985b8f0b22fe9",
+          "bytes": 2498
+        },
+        "pes": {
+          "filename": "snail-fluent-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/snail-fluent-inkstitch.pes",
+          "sha256": "f080954f1b093293b68da3d3280a35018b5b3d03a5dba061c2b85ec7ca3d54ea",
+          "bytes": 35376
+        },
+        "inkstitch": {
+          "filename": "snail-fluent-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/snail-fluent-inkstitch.svg",
+          "sha256": "2406e60411f9a1ca040bd1ccd064860c477133a3f3b220f6727ae8fbc58c8546",
+          "bytes": 6203
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bug",
+      "motif": "scorpion",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "scorpion-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/scorpion-twemoji.clipart.svg",
+          "sha256": "32770bd87f0b05beaa70dd5979d5f703b656136290543563d5097f951e7d8375",
+          "bytes": 6510
+        },
+        "pes": {
+          "filename": "scorpion-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/scorpion-twemoji-inkstitch.pes",
+          "sha256": "faf353fdcd11f64f029a1cbd7915cd7e79ae3408bce002db093607e682b9c6b5",
+          "bytes": 27018
+        },
+        "inkstitch": {
+          "filename": "scorpion-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bug/scorpion-twemoji-inkstitch.svg",
+          "sha256": "f5bb146b004e9bb1b05f55e1fb6edadc94e31f94f4ec25adcdabe21a1a446a1b",
+          "bytes": 27626
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "phoenix",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "phoenix-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/phoenix-noto.clipart.svg",
+          "sha256": "f4316fe51783dea71eb07f68bd19d6344413cbbc35273a8113caf91f5f2bc522",
+          "bytes": 20391
+        },
+        "pes": {
+          "filename": "phoenix-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/phoenix-noto-hatch.PES",
+          "sha256": "508b42f1d5ec9e20697cb839739f38ff9177b0b9151d27e15a88b19d477b1226",
+          "bytes": 37104
+        },
+        "emb": {
+          "filename": "phoenix-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/phoenix-noto-hatch.EMB",
+          "sha256": "51a99f44914db4b0b8b8a9c20cac67fdf548baf8219ecf87aa26af5c97cd1bb1",
+          "bytes": 142336
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "dove",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "dove-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/dove-noto.clipart.svg",
+          "sha256": "8b4ffdaaf823f84c4ef8ac53fdc3fd9fa0ba0d791a06b68000f44f746b874117",
+          "bytes": 9068
+        },
+        "pes": {
+          "filename": "dove-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/dove-noto-hatch.PES",
+          "sha256": "96a5f38b41003723201a0ef9f2a5187264825475b20b456a46701c37235a44b2",
+          "bytes": 24791
+        },
+        "emb": {
+          "filename": "dove-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/dove-noto-hatch.EMB",
+          "sha256": "4cac3d411adb7fd5ca7b85d16fe1a3f8c444ac78321d6a111740ee92c58725c5",
+          "bytes": 80384
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "hatching-chick",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "hatching-chick-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/hatching-chick-twemoji.clipart.svg",
+          "sha256": "da4f8763f99b5116273189f444a16d4337d013791ff298fad266452188db79e7",
+          "bytes": 3390
+        },
+        "pes": {
+          "filename": "hatching-chick-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/hatching-chick-twemoji-hatch.PES",
+          "sha256": "59969c38b66ed84722e127346741ec4a64495f883f282afe4d11dc39c13aaf6f",
+          "bytes": 22122
+        },
+        "emb": {
+          "filename": "hatching-chick-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/hatching-chick-twemoji-hatch.EMB",
+          "sha256": "d3e3b1e8a5ada509b4a720c4972d06c54dd599759e31b5373e080a07093bbdb4",
+          "bytes": 91648
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "black-bird",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "black-bird-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/black-bird-noto.clipart.svg",
+          "sha256": "9e86dcf9dadd233164f25b53492525da7bf6d5a9f0305052169e530170e2d412",
+          "bytes": 4330
+        },
+        "pes": {
+          "filename": "black-bird-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/black-bird-noto-hatch.PES",
+          "sha256": "650e513ad95278137e0ad113a1bb920cf3981c3f782c86a839db2db2f95a3fd5",
+          "bytes": 15182
+        },
+        "emb": {
+          "filename": "black-bird-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/black-bird-noto-hatch.EMB",
+          "sha256": "e1d086278cfc8cdf21d8f45e2383ba42f40533fb758e81270d5aca92cfce402c",
+          "bytes": 80896
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "goose-simple",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "goose-simple-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/goose-simple-noto.clipart.svg",
+          "sha256": "a33083dabcecd61978b6a08e936f8083b12f7f9c947aeeb3edf8a20fd4d69fb9",
+          "bytes": 5406
+        },
+        "pes": {
+          "filename": "goose-simple-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/goose-simple-noto-hatch.PES",
+          "sha256": "93f2271b382323b592e4fe5e8798e1744ff1098b921e9939e0fde8ded56e5722",
+          "bytes": 12503
+        },
+        "emb": {
+          "filename": "goose-simple-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/goose-simple-noto-hatch.EMB",
+          "sha256": "8e0ce103e644af8e1dfca82b8091ff3839749daf36538e6dc3cf9fc2d1751f9b",
+          "bytes": 99840
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "parrot",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "parrot-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/parrot-twemoji.clipart.svg",
+          "sha256": "840702ac39c564a593d54523f69487a0098d509d8f86ae67199631ef183500f8",
+          "bytes": 5544
+        },
+        "pes": {
+          "filename": "parrot-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/parrot-twemoji-hatch.PES",
+          "sha256": "ec2ef0c91f162d95c6d19cd10eb8db1387d64a52024a1f79aa8ec4cae37c7eca",
+          "bytes": 23066
+        },
+        "emb": {
+          "filename": "parrot-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/parrot-twemoji-hatch.EMB",
+          "sha256": "d3ccc19a4085960360968f1748ebad86b1386bd25d8fbf6694cd06f07fb80c09",
+          "bytes": 97280
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "dodo",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "dodo-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/dodo-fluent.clipart.svg",
+          "sha256": "3c24aaae21b6c2af3837744c5cf87fcd308611e576092574d84c0c4adb272575",
+          "bytes": 6281
+        },
+        "pes": {
+          "filename": "dodo-fluent-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/dodo-fluent-hatch.PES",
+          "sha256": "1e23424dc1b1a55195148a867911d0b12225df05e11f27630298b586162ffa23",
+          "bytes": 22983
+        },
+        "emb": {
+          "filename": "dodo-fluent-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/dodo-fluent-hatch.EMB",
+          "sha256": "18e252dc371777b72951b971cc1c93ff15b854bb29dd917052b909059a270ca2",
+          "bytes": 92672
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "goose",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "goose-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/goose-noto.clipart.svg",
+          "sha256": "9d27e55109e7beb3a831447eaa7093743481c98d0b436815fbc036e0894bc415",
+          "bytes": 8257
+        },
+        "pes": {
+          "filename": "goose-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/goose-noto-hatch.PES",
+          "sha256": "ccc7f1dd7f622317452d0a8fefc2ec8e5e1911d53ed7a78031ef7a538f8ab974",
+          "bytes": 19382
+        },
+        "emb": {
+          "filename": "goose-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/goose-noto-hatch.EMB",
+          "sha256": "c6d4323afa43d99cb816447fe7f8e281ee2f42696840bdcb64fa62cfb8251373",
+          "bytes": 91648
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "swann",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "swann-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/swann-twemoji.clipart.svg",
+          "sha256": "fe56a4a7f9ab3267cef021fcf1316d6fa5053c9497c6f43dc3bd270b570511d8",
+          "bytes": 1417
+        },
+        "pes": {
+          "filename": "swann-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/swann-twemoji-inkstitch.pes",
+          "sha256": "74c6bb294abcd7731e972e145381a20d7c84d7948fddac45dd70b049110cb48b",
+          "bytes": 24667
+        },
+        "inkstitch": {
+          "filename": "swann-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/swann-twemoji-inkstitch.svg",
+          "sha256": "bc86e64800b55e4efb70bb01d8c2459e01be5f1dd837ff75c59916eb1dcdf160",
+          "bytes": 5041
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-bird",
+      "motif": "penguin",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "penguin-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/penguin-twemoji.clipart.svg",
+          "sha256": "6af2392b76b1342e20ba109c85e70aaa5f42e3d7fe7681e27fa58cee19dd328e",
+          "bytes": 4192
+        },
+        "pes": {
+          "filename": "penguin-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/penguin-twemoji-inkstitch.pes",
+          "sha256": "acdb99096a646fb51a033bc2c1a6c9015e785bf2794f70336884dd97faaadda1",
+          "bytes": 31921
+        },
+        "inkstitch": {
+          "filename": "penguin-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-bird/penguin-twemoji-inkstitch.svg",
+          "sha256": "6f670bb6d6e0c06310c864a61fdfa915f369ddfdf7f9d3a57df82222ccdca57c",
+          "bytes": 10103
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "moose",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "moose-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/moose-noto.clipart.svg",
+          "sha256": "4969264435f7737ea22f2560d299c32853a471e66bb475198c63f400ceda0a56",
+          "bytes": 10331
+        },
+        "pes": {
+          "filename": "moose-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/moose-noto-hatch.PES",
+          "sha256": "fa0be0139bb2add3ba5f2fdfe0e1ee70fc86b2b808c790ca8b8795def984a8ed",
+          "bytes": 22497
+        },
+        "emb": {
+          "filename": "moose-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/moose-noto-hatch.EMB",
+          "sha256": "beb7653d0cf8f6b5185931c0d8bdaab5d66dcc45bdeb3240ebdedbcaef997482",
+          "bytes": 101888
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "camel",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "camel-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/camel-noto.clipart.svg",
+          "sha256": "0f57761427e908711f3d1969042579209e2920afbbcf2eeec60861071ce645ab",
+          "bytes": 10806
+        },
+        "pes": {
+          "filename": "camel-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/camel-noto-hatch.PES",
+          "sha256": "93c4f54443fed9564e94f1fa49ed5ff230f0f36731881242d6fca4851e57298a",
+          "bytes": 22259
+        },
+        "emb": {
+          "filename": "camel-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/camel-noto-hatch.EMB",
+          "sha256": "9aa4a61dff476c3521cee50bc80298989dde51195551117cfe5f03c62b38b265",
+          "bytes": 102400
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "black-cat",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "black-cat-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/black-cat-noto.clipart.svg",
+          "sha256": "e7cca32c3db256e4ec88f4be2a0d62204ae10ff7e33eab7a6595976e20002db6",
+          "bytes": 13472
+        },
+        "pes": {
+          "filename": "black-cat-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/black-cat-noto-hatch.PES",
+          "sha256": "2cc3e948e54125d8a5589dbe40fe6b06f26f0612e707f5f5d942adc4b74a4262",
+          "bytes": 24201
+        },
+        "emb": {
+          "filename": "black-cat-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/black-cat-noto-hatch.EMB",
+          "sha256": "7aa23f1ed969adc4e8ea90de4b2dc6e1777807bcf80229ae8179c617dcc1f193",
+          "bytes": 107520
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "rabbit-face",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "rabbit-face-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/rabbit-face-twemoji.clipart.svg",
+          "sha256": "968cc93c00c6233db433c88050cafcefb4280694d45a85b39ce1a728f66ac425",
+          "bytes": 4253
+        },
+        "pes": {
+          "filename": "rabbit-face-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/rabbit-face-twemoji-hatch.PES",
+          "sha256": "db776492c52462dde2d67bdd4777e9268f019e57b246eb2242574c41be7fd628",
+          "bytes": 22323
+        },
+        "emb": {
+          "filename": "rabbit-face-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/rabbit-face-twemoji-hatch.EMB",
+          "sha256": "07e73e7619c181404c5501b63fd2223880bba7b438a39fe6875488937b4bf8f0",
+          "bytes": 93696
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "panda",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "panda-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/panda-fluent.clipart.svg",
+          "sha256": "d9c6f82e9db51c98355de63bd9d0c96e06f8d264001d16d84a3b1497a1dd259f",
+          "bytes": 6109
+        },
+        "pes": {
+          "filename": "panda-fluent-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/panda-fluent-hatch.PES",
+          "sha256": "6e00ec1db02ba6b96990b082aa182dd1caf56162760f6d4c1aee3ab399cb5c4d",
+          "bytes": 29928
+        },
+        "emb": {
+          "filename": "panda-fluent-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/panda-fluent-hatch.EMB",
+          "sha256": "76fc43ff6754892b08af1e62b1548c0843d13972c7ffe1bd93b9888ff72210a5",
+          "bytes": 107008
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "bear",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "bear-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/bear-fluent.clipart.svg",
+          "sha256": "5c6da7889ecdf04c1dca938404545daafe5759bb4b222cab103b480f0dfa879b",
+          "bytes": 6385
+        },
+        "pes": {
+          "filename": "bear-fluent-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/bear-fluent-hatch.PES",
+          "sha256": "9947c188ff697e4ce69b537e70d95c58bf8ed2de59d38812776ab6e29670510e",
+          "bytes": 26031
+        },
+        "emb": {
+          "filename": "bear-fluent-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/bear-fluent-hatch.EMB",
+          "sha256": "d4e326c282d968a2c6baf91eeab5edbeed1e3d6007d96712198a194e4c91d31f",
+          "bytes": 103936
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "chipmunk",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "chipmunk-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/chipmunk-noto.clipart.svg",
+          "sha256": "c791490b8fc659e58debb9476653c8002e9af452efab8fbfed2bd244871eb82c",
+          "bytes": 13413
+        },
+        "pes": {
+          "filename": "chipmunk-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/chipmunk-noto-hatch.PES",
+          "sha256": "9ef8b794f0db46a3761c3ced0abf33404073a3a82cfaef2e552e5e6af14950be",
+          "bytes": 25904
+        },
+        "emb": {
+          "filename": "chipmunk-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/chipmunk-noto-hatch.EMB",
+          "sha256": "d6f7451a799b0de56e4a5b8380ec2ad9369370ddf20ec7968de863166ff0b4f7",
+          "bytes": 100352
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "dog",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "dog-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/dog-noto.clipart.svg",
+          "sha256": "0a1e042db2f3e11b8c7840ab74a053af4b6da5408b5b0ff735631afed6fdf43a",
+          "bytes": 9819
+        },
+        "pes": {
+          "filename": "dog-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/dog-noto-hatch.PES",
+          "sha256": "adf4603b1a5336363422bc87ae9fc5ee02931c0f59fbf5f23a01938cb4ed18ff",
+          "bytes": 24988
+        },
+        "emb": {
+          "filename": "dog-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/dog-noto-hatch.EMB",
+          "sha256": "fb74263d6f4762234aade2e91a9c32247ac9e1986cfcfc274d57f9f812b9926c",
+          "bytes": 118272
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "llama",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "llama-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/llama-fluent.clipart.svg",
+          "sha256": "a03917baaa9b9203958e88d8436cc7067368eb147bf19c3ed7bd755540568295",
+          "bytes": 6774
+        },
+        "pes": {
+          "filename": "llama-fluent-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/llama-fluent-hatch.PES",
+          "sha256": "4b010b9ff4b168f1c9c604efc4a9743fb1a1ddb4e381f2729b3ac8ac75368bc6",
+          "bytes": 18621
+        },
+        "emb": {
+          "filename": "llama-fluent-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/llama-fluent-hatch.EMB",
+          "sha256": "3d774133cee111a89a533ac84fff1109aded38101dc5e617c9c8379c54a53579",
+          "bytes": 87040
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/animal-mammal",
+      "motif": "dog-face",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "dog-face-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/dog-face-twemoji.clipart.svg",
+          "sha256": "542085c23f2c29760e7a5296cf9eacc2c7ee495c9fc9b7c815b3770f0c5adc2e",
+          "bytes": 7474
+        },
+        "pes": {
+          "filename": "dog-face-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/dog-face-twemoji-hatch.PES",
+          "sha256": "7f48526a1d6d1b8abbab659afc1fdb42fc77b2cef33bffe0706c935c7e69d17d",
+          "bytes": 28702
+        },
+        "emb": {
+          "filename": "dog-face-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/animal-mammal/dog-face-twemoji-hatch.EMB",
+          "sha256": "e810f7c1865759fd382f0d3995d61d674d215f7bec9bf28c9c3ae0ad2eafe69b",
+          "bytes": 106496
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "cherry-blossom",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "cherry-blossom-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/cherry-blossom-fluent.clipart.svg",
+          "sha256": "25d1e980bab60329e37e6b6c69e49788d4129f9f36d31e40c255282a4d9975f1",
+          "bytes": 4396
+        },
+        "pes": {
+          "filename": "cherry-blossom-fluent-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/cherry-blossom-fluent-hatch.PES",
+          "sha256": "ef11e2ad951cfdcdcf03ef7a9e219c021567172d741bef4024fc93c5a958edd5",
+          "bytes": 25884
+        },
+        "emb": {
+          "filename": "cherry-blossom-fluent-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/cherry-blossom-fluent-hatch.EMB",
+          "sha256": "b277d6e1629741300a01ece1b7770313f5fc55bb3bf57ee4c42d93bb607270d0",
+          "bytes": 94720
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "lotus",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "lotus-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/lotus-noto.clipart.svg",
+          "sha256": "0a3a029949c434eeb7f2223e0b3e7440571308e0f02fc3b8f98e65e286c917a9",
+          "bytes": 21070
+        },
+        "pes": {
+          "filename": "lotus-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/lotus-noto-hatch.PES",
+          "sha256": "cb71195346fc0d83db37a6303946dc7f2dbaf592151d77d41b65e1f054fa46d3",
+          "bytes": 28307
+        },
+        "emb": {
+          "filename": "lotus-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/lotus-noto-hatch.EMB",
+          "sha256": "326cbdaa76304e6ade8ce83f55b8eaf0b09f8f7c94728fc5f48ab9b7d4493c41",
+          "bytes": 90112
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "tulip",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "tulip-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/tulip-noto.clipart.svg",
+          "sha256": "a1801fec8fa63ef08f2347bb29271b1b4419de04088468a1c053e9c935985c36",
+          "bytes": 6724
+        },
+        "pes": {
+          "filename": "tulip-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/tulip-noto-hatch.PES",
+          "sha256": "f00a61e1537ae882f45130930be1f06a8a4d906cff67498b6fe851871ff8fce7",
+          "bytes": 17611
+        },
+        "emb": {
+          "filename": "tulip-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/tulip-noto-hatch.EMB",
+          "sha256": "be3932baf7a0c0a7ead86e1536beda9f70a4c7f48840ede6ee5578ff86c035f0",
+          "bytes": 97280
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "sunflower",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "sunflower-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/sunflower-noto.clipart.svg",
+          "sha256": "8b5d6b803363e0044b011eff7e558fe01ec36b91e88a51b8a35d043c5f8a4cb9",
+          "bytes": 8002
+        },
+        "pes": {
+          "filename": "sunflower-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/sunflower-noto-hatch.PES",
+          "sha256": "b8ae954042188a00a30b46d9771952f06995d87ee5ced9f4458b596218e1349a",
+          "bytes": 22144
+        },
+        "emb": {
+          "filename": "sunflower-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/sunflower-noto-hatch.EMB",
+          "sha256": "1d467dee05972f5f8b42c154fbc5fb865345dd7d1a21877985189a7b66d41135",
+          "bytes": 99328
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "blossom",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "blossom-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/blossom-noto.clipart.svg",
+          "sha256": "939828fa5e2b80fbbb9d151e0c5e2900fa7009b6f161f8f64e03525a8454b8ea",
+          "bytes": 21763
+        },
+        "pes": {
+          "filename": "blossom-noto-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/blossom-noto-inkstitch.pes",
+          "sha256": "85acb7f70879f725f6930fd2f3f6ebfe86ec4801e47d3fc0d9f01ebe9634d214",
+          "bytes": 43026
+        },
+        "inkstitch": {
+          "filename": "blossom-noto-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/blossom-noto-inkstitch.svg",
+          "sha256": "d43e30238a137522fd3ec9bdd6eba1c99e3fc1e6e14a12793fac071ba5bb8e8b",
+          "bytes": 18360
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "rose",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "rose-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/rose-twemoji.clipart.svg",
+          "sha256": "05ac8c19fdccd0a269c7ae5a53df9fa573c9a3f52b39eff08f8a99b44e6e8ee5",
+          "bytes": 2690
+        },
+        "pes": {
+          "filename": "rose-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/rose-twemoji-inkstitch.pes",
+          "sha256": "3c59e8924529bc841704e06fc74741a154f31c3fa7cc2d2619fb221cdeb756d3",
+          "bytes": 19869
+        },
+        "inkstitch": {
+          "filename": "rose-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/rose-twemoji-inkstitch.svg",
+          "sha256": "4cb4d697e759344e719405cf6b4ce8fca55e75aae88d69eb21af837dbee02270",
+          "bytes": 3259
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "wilted-flower",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "wilted-flower-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/wilted-flower-twemoji.clipart.svg",
+          "sha256": "f05385439f86792bffa6f2de623b956e366c99ad84577cdc398fd072865065f0",
+          "bytes": 4569
+        },
+        "pes": {
+          "filename": "wilted-flower-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/wilted-flower-twemoji-inkstitch.pes",
+          "sha256": "686b089c227fb94f53a7bb23622ed28b63830b4f91748927ff03ec0e3e53c7b8",
+          "bytes": 20594
+        },
+        "inkstitch": {
+          "filename": "wilted-flower-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/wilted-flower-twemoji-inkstitch.svg",
+          "sha256": "9986e4a8b450896bc83d39825ec5e93090eb40368661a0caf87cb569593f4bd6",
+          "bytes": 8509
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "bouquet",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "bouquet-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/bouquet-twemoji.clipart.svg",
+          "sha256": "665abdc771c71ad5f027af598abd9e13e7102e68302059a2d7b9b089cb9d1572",
+          "bytes": 6016
+        },
+        "pes": {
+          "filename": "bouquet-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/bouquet-twemoji-inkstitch.pes",
+          "sha256": "efced48e273ebed747000c55d90268a3e903d71f217bc87ebfaf806545922a64",
+          "bytes": 36318
+        },
+        "inkstitch": {
+          "filename": "bouquet-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/bouquet-twemoji-inkstitch.svg",
+          "sha256": "a708bec72565d4e243e766f24e9af239333ce0ddae06550afdd0262a02c214e5",
+          "bytes": 19958
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "rosette",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "rosette-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/rosette-noto.clipart.svg",
+          "sha256": "3d9cba337c9edcb303688a1969ae26bb237c83aa6c95da176172b3974d86b128",
+          "bytes": 11669
+        },
+        "pes": {
+          "filename": "rosette-noto-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/rosette-noto-inkstitch.pes",
+          "sha256": "ec3b146760527bfc7e9b1d12e6426e32347e90dd9dc1840c06e00e73aedfa08b",
+          "bytes": 39010
+        },
+        "inkstitch": {
+          "filename": "rosette-noto-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/rosette-noto-inkstitch.svg",
+          "sha256": "fabd46132f53e18f76cf8e93fc6b9f08d8b37e48181392f704db7d3f393f5fe7",
+          "bytes": 12408
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-flower",
+      "motif": "hibiscus",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "hibiscus-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/hibiscus-noto.clipart.svg",
+          "sha256": "52cdcd84efe7a02883ad80aaba7d593d48438fa1d27551b01c148131beb01b17",
+          "bytes": 16857
+        },
+        "pes": {
+          "filename": "hibiscus-noto.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-flower/hibiscus-noto.PES",
+          "sha256": "d4c135a320016b986f2f2d43260b5c24b32345b4b51332c948ff99bf240c863c",
+          "bytes": 44274
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "leafless-tree",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "leafless-tree-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/leafless-tree-noto.clipart.svg",
+          "sha256": "5e15d06e9b2c99ab7a96f647b31071326f9dad9f21ffcea8d04e7b4ba0b43c97",
+          "bytes": 5700
+        },
+        "pes": {
+          "filename": "leafless-tree-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/leafless-tree-noto-hatch.PES",
+          "sha256": "5b787fd7a8e8ee28624f2473326cb6765e6d37406cacb54b08460b75ab0d8d21",
+          "bytes": 20737
+        },
+        "emb": {
+          "filename": "leafless-tree-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/leafless-tree-noto-hatch.EMB",
+          "sha256": "a324b43f023d39c04e767c69687c3bd7be5249ef2ef024193dd32dbd42219f4a",
+          "bytes": 83968
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "herb",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "herb-noto12.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/herb-noto12.clipart.svg",
+          "sha256": "68af4bcd54451df8d24194de51cdbf14dfacdb54cf1d8939cada6d74f90bee3c",
+          "bytes": 9624
+        },
+        "pes": {
+          "filename": "herb-noto12-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/herb-noto12-hatch.PES",
+          "sha256": "bb401d4c61554ef5f46baa8289200c1bc350c16e4e0f322b23fb33d2e8ad24ad",
+          "bytes": 22505
+        },
+        "emb": {
+          "filename": "herb-noto12-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/herb-noto12-hatch.EMB",
+          "sha256": "696cb153442f61b9b3500169a2d5ca5507fdc94db3a540300539f8beb2593799",
+          "bytes": 81408
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "nest-with-eggs",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "nest-with-eggs-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/nest-with-eggs-noto.clipart.svg",
+          "sha256": "f7d745b827121033799248da87be7a83588baa41923c7eeae2e98176be1500b0",
+          "bytes": 17179
+        },
+        "pes": {
+          "filename": "nest-with-eggs-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/nest-with-eggs-noto-hatch.PES",
+          "sha256": "1e999c911943f960165f2226737a71e11b1e26c504f8beb9bbbfa0c39b5ddd9c",
+          "bytes": 38160
+        },
+        "emb": {
+          "filename": "nest-with-eggs-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/nest-with-eggs-noto-hatch.EMB",
+          "sha256": "5a4372cc44244a145f50c759374da7e0666233285b7a4b08dfe2bd2a789ea8bd",
+          "bytes": 135168
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "maple-leaf",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "maple-leaf-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/maple-leaf-noto.clipart.svg",
+          "sha256": "c5d9c7887dc4fc174a72348dec22894e675439cb3f0daed4366bdbf492d4b326",
+          "bytes": 7103
+        },
+        "pes": {
+          "filename": "maple-leaf-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/maple-leaf-noto-hatch.PES",
+          "sha256": "9c0671396ace662254c86752bfc5fb406931e9ed92df27b3230f8deb8958c0fc",
+          "bytes": 23141
+        },
+        "emb": {
+          "filename": "maple-leaf-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/maple-leaf-noto-hatch.EMB",
+          "sha256": "5ef52d98bc1e8cff59fdb39fde5e0c5c0ca5411fd6b4be32c1240a21999e0794",
+          "bytes": 70144
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "empty-nest",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "empty-nest-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/empty-nest-twemoji.clipart.svg",
+          "sha256": "43d248ad8302227f48c401aa631930e907890d4ed99b4b3081cda979153aa36e",
+          "bytes": 14204
+        },
+        "pes": {
+          "filename": "empty-nest-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/empty-nest-twemoji-hatch.PES",
+          "sha256": "11075940faf877b5b4cf6ce92f4f587047617b06c8f10edcc2babb6b005c21bc",
+          "bytes": 72017
+        },
+        "emb": {
+          "filename": "empty-nest-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/empty-nest-twemoji-hatch.EMB",
+          "sha256": "0202f479ddcdf992b10e2f46d960552e7e45d5883904c26656363f4a330cee2d",
+          "bytes": 138752
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "sheaf-of-rice",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "sheaf-of-rice-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/sheaf-of-rice-noto.clipart.svg",
+          "sha256": "c8bda7d396c703bc450eb825cd6407d6d251564e2dbd1f466297508ca101ea95",
+          "bytes": 18633
+        },
+        "pes": {
+          "filename": "sheaf-of-rice-noto.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/sheaf-of-rice-noto.PES",
+          "sha256": "7dec4fe5d53d0a7444d3b4532236e4ae5dbc884e0d3e35bb8dba4a8fa0f66b91",
+          "bytes": 15562
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "deciduous-tree",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "deciduous-tree-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/deciduous-tree-fluent.clipart.svg",
+          "sha256": "887eb8df58411d22d12cff74dfb84244b074bc09e3f9c1810f223dc69c81cad6",
+          "bytes": 1673
+        },
+        "pes": {
+          "filename": "deciduous-tree-fluent-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/deciduous-tree-fluent-inkstitch.pes",
+          "sha256": "faeac874e4cea87afb6e53442c1bfa242af2f9d807cc37e46cf97debc7fea86a",
+          "bytes": 16824
+        },
+        "inkstitch": {
+          "filename": "deciduous-tree-fluent-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/deciduous-tree-fluent-inkstitch.svg",
+          "sha256": "4acd943765fea96d09fbeccb8973d54c999fa2c525df88ec40e1627dc2ebd61f",
+          "bytes": 2471
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "fallen-leaf",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "fallen-leaf-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/fallen-leaf-noto.clipart.svg",
+          "sha256": "5995202ae32676a33e494f8ee3c4e456596af542003ed1d7c004150a7899ff9c",
+          "bytes": 8893
+        },
+        "pes": {
+          "filename": "fallen-leaf-noto-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/fallen-leaf-noto-inkstitch.pes",
+          "sha256": "d729b0012d8cc3eb15ac31c85aa5617216a24d6cadab7cd2386388e00eadc268",
+          "bytes": 33676
+        },
+        "inkstitch": {
+          "filename": "fallen-leaf-noto-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/fallen-leaf-noto-inkstitch.svg",
+          "sha256": "e97d224ed87a2fbf26acea25733c9f4572bd487ad28f96b7c2eb2bcf2fea3cc4",
+          "bytes": 15716
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "shamrock",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "shamrock-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/shamrock-twemoji.clipart.svg",
+          "sha256": "8d3ac7ed2a5c8565c0e76c1f90c0add97104041e93b04ab520ef73818c3d9515",
+          "bytes": 633
+        },
+        "pes": {
+          "filename": "shamrock-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/shamrock-twemoji-inkstitch.pes",
+          "sha256": "b47790cb42517c1bda782fa99fee6ae95b7ad597dc025c3bc007a9406db352bd",
+          "bytes": 22405
+        },
+        "inkstitch": {
+          "filename": "shamrock-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/shamrock-twemoji-inkstitch.svg",
+          "sha256": "e3eeced8960091f5625f47a4602dd9873c67d15944711c67a017eda61ca64ed0",
+          "bytes": 6205
+        }
+      }
+    },
+    {
+      "folder": "animals_nature/plant-other",
+      "motif": "seedling",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "seedling-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/seedling-noto.clipart.svg",
+          "sha256": "18d2730a2392fa94544ccc92febcbd2cd67e9f9e06cc94d7d15365f622e2c854",
+          "bytes": 13013
+        },
+        "pes": {
+          "filename": "seedling-noto.PES",
+          "url": "https://arbores.tech/e/e/animals_nature/plant-other/seedling-noto.PES",
+          "sha256": "3ddfe8947cfb5e4fd4eea71a6d9e5217807229a7120b9451037c144c4f04194d",
+          "bytes": 29270
+        }
+      }
+    },
+    {
+      "folder": "objects/office",
+      "motif": "tear-off-calendar",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "tear-off-calendar-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/office/tear-off-calendar-fluent.clipart.svg",
+          "sha256": "00860034ef1743d20a083baa26762b3dbe0ea1975df33b95848ef3767dc442b5",
+          "bytes": 7345
+        },
+        "pes": {
+          "filename": "tear-off-calendar-fluent-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/office/tear-off-calendar-fluent-hatch.PES",
+          "sha256": "d4be11f32722d530273d9c435ecd7d090c9d07802e1af62d10268b82dac2f40b",
+          "bytes": 32912
+        },
+        "emb": {
+          "filename": "tear-off-calendar-fluent-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/office/tear-off-calendar-fluent-hatch.EMB",
+          "sha256": "58929f58bcf780be0580fa23b6871e5436e117f4e4a1c569acccaba65fb0b94d",
+          "bytes": 110080
+        }
+      }
+    },
+    {
+      "folder": "objects/office",
+      "motif": "straight-ruler",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "straight-ruler-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/office/straight-ruler-twemoji.clipart.svg",
+          "sha256": "0c7d04ce2413eddcc620608710000af70adfd53fe2b59fa0970f7b67a61bcf4b",
+          "bytes": 3507
+        },
+        "pes": {
+          "filename": "straight-ruler-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/office/straight-ruler-twemoji-hatch.PES",
+          "sha256": "aba7ca89955880ee473072fb9cf1d5b2dcda352a64a4594f19ba57790790743b",
+          "bytes": 15899
+        },
+        "emb": {
+          "filename": "straight-ruler-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/office/straight-ruler-twemoji-hatch.EMB",
+          "sha256": "82dec333d3feacd4c82154795137e22168f89dd38fe46d00c8deb56cb58f0f9f",
+          "bytes": 82944
+        }
+      }
+    },
+    {
+      "folder": "objects/office",
+      "motif": "paperclip",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "paperclip-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/office/paperclip-twemoji.clipart.svg",
+          "sha256": "21730f869ee41154e867919029dda2dd8c518e2d383f9b51246798a85dcc4598",
+          "bytes": 2647
+        },
+        "pes": {
+          "filename": "paperclip-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/office/paperclip-twemoji-hatch.PES",
+          "sha256": "3f6eede53389e5209c7887e90f088ca8ca6a07c4e9d961c32c54499167c8298c",
+          "bytes": 8425
+        },
+        "emb": {
+          "filename": "paperclip-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/office/paperclip-twemoji-hatch.EMB",
+          "sha256": "64f29293095e67b2ed52b5b1d9978db8fc4b7f14b672900f7a24a7ecfcf29353",
+          "bytes": 69632
+        }
+      }
+    },
+    {
+      "folder": "objects/office",
+      "motif": "clipboard",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "clipboard-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/office/clipboard-twemoji.clipart.svg",
+          "sha256": "aa65c718125bce9f59e3b604c0ca8baec4c7363f0efd26c4dbb991a9638dd63a",
+          "bytes": 8636
+        },
+        "pes": {
+          "filename": "clipboard-twemoji.clipart.pes",
+          "url": "https://arbores.tech/e/e/objects/office/clipboard-twemoji.clipart.pes",
+          "sha256": "86dbd4c5ec5107f38aa4fab98ddeaaead9d87cbf21237961dc3f58bf939659c6",
+          "bytes": 26917
+        }
+      }
+    },
+    {
+      "folder": "objects/clothing",
+      "motif": "billed-cap",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "billed-cap-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/clothing/billed-cap-noto.clipart.svg",
+          "sha256": "a96a4825d0982ebaf4fad997ce1b30cd0bfbfac15febf6b60e637a0f0a612730",
+          "bytes": 4338
+        },
+        "pes": {
+          "filename": "billed-cap-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/clothing/billed-cap-noto-hatch.PES",
+          "sha256": "5633d4150e1eea1d617b6f46358b10f03e775b36d6de2e74bfcf1fb0fd0ec9af",
+          "bytes": 19807
+        },
+        "emb": {
+          "filename": "billed-cap-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/clothing/billed-cap-noto-hatch.EMB",
+          "sha256": "0ad420d9e4c24f1a619a5d85cf56a6764201fef18cd550b7cf8bab9c5bfa7289",
+          "bytes": 89088
+        }
+      }
+    },
+    {
+      "folder": "objects/clothing",
+      "motif": "high-heeled-shoe",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "high-heeled-shoe-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/clothing/high-heeled-shoe-noto.clipart.svg",
+          "sha256": "e7141560a81de6dff4b8b19bc2bc4aea9595332b88f260a6e3345750edfd1e43",
+          "bytes": 3835
+        },
+        "pes": {
+          "filename": "high-heeled-shoe-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/clothing/high-heeled-shoe-noto-hatch.PES",
+          "sha256": "13248fd6c80447e7f9d9e88fcac6037343fe09b012de372d9101e4bdb94e8448",
+          "bytes": 12766
+        },
+        "emb": {
+          "filename": "high-heeled-shoe-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/clothing/high-heeled-shoe-noto-hatch.EMB",
+          "sha256": "a7d5d2fb3db1a3be452026f758507d463a768e3f67e79bf1e39b1dd55a56e444",
+          "bytes": 82944
+        }
+      }
+    },
+    {
+      "folder": "objects/clothing",
+      "motif": "hair-pick",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "hair-pick-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/clothing/hair-pick-noto.clipart.svg",
+          "sha256": "dcf197eca4b9382807b67c25ba7082bb2aac7d368dac7b0f8157956343258ce6",
+          "bytes": 5732
+        },
+        "pes": {
+          "filename": "hair-pick-noto.PES",
+          "url": "https://arbores.tech/e/e/objects/clothing/hair-pick-noto.PES",
+          "sha256": "465d6a636ba4fe0afee3e50cc3070c7324ca418394ef68f2d869042f0a2b1a68",
+          "bytes": 21138
+        },
+        "emb": {
+          "filename": "hair-pick-noto.EMB",
+          "url": "https://arbores.tech/e/e/objects/clothing/hair-pick-noto.EMB",
+          "sha256": "26eabf9e94f369093b6f47e4735140ecb40f56fa2394fa75a7e20a44dcab9770",
+          "bytes": 90624
+        }
+      }
+    },
+    {
+      "folder": "objects/clothing",
+      "motif": "womans-boot",
+      "artwork_origin": "fluent",
+      "artwork_base_license": "MIT",
+      "files": {
+        "artwork": {
+          "filename": "womans-boot-fluent.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/clothing/womans-boot-fluent.clipart.svg",
+          "sha256": "facae030b5f87d02a18f9fa4c2de07edcf93f2dc8b9561e22b6d9f0bd05cc727",
+          "bytes": 2534
+        },
+        "pes": {
+          "filename": "womans-boot-fluent-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/clothing/womans-boot-fluent-hatch.PES",
+          "sha256": "e17161a620f0df61d7b79886875ea64257761999523e7f76ac234f6c4744ff07",
+          "bytes": 21482
+        },
+        "emb": {
+          "filename": "womans-boot-fluent-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/clothing/womans-boot-fluent-hatch.EMB",
+          "sha256": "e48c3fb8d3041ec5ad3bef8a19b735ee59449cbd2500e8a924a3e0ae736e6275",
+          "bytes": 87040
+        }
+      }
+    },
+    {
+      "folder": "objects/clothing",
+      "motif": "folding-hand-fan",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "folding-hand-fan-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/clothing/folding-hand-fan-noto.clipart.svg",
+          "sha256": "f22c7e4cc96802977336b72d30d3f569e5d83986053a6fd85aebe0f456680b66",
+          "bytes": 5919
+        },
+        "pes": {
+          "filename": "folding-hand-fan-noto-hatch.pes",
+          "url": "https://arbores.tech/e/e/objects/clothing/folding-hand-fan-noto-hatch.pes",
+          "sha256": "4b71c03685186dcdafeb9a95037b1fa421b97e1e8e0bd2edd333b245e748f781",
+          "bytes": 21879
+        },
+        "emb": {
+          "filename": "folding-hand-fan-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/clothing/folding-hand-fan-noto-hatch.EMB",
+          "sha256": "c8993705595b7768b1bb3dcbc7b99941f887a870b15f7fdd60c74d1735cbd72c",
+          "bytes": 96256
+        }
+      }
+    },
+    {
+      "folder": "objects/clothing",
+      "motif": "womans-hat",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "womans-hat-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/clothing/womans-hat-noto.clipart.svg",
+          "sha256": "f796aed65a518214bf6ab60d4ebf8031ebbfb130916c8b9210d7d6b34d542e21",
+          "bytes": 7834
+        },
+        "pes": {
+          "filename": "womans-hat-noto-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/objects/clothing/womans-hat-noto-inkstitch.pes",
+          "sha256": "f2a52ebb6a6a601afdba589a8428d50611aaaaa0619fcef799c3579a8e4b1fb1",
+          "bytes": 33895
+        },
+        "inkstitch": {
+          "filename": "womans-hat-noto-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/objects/clothing/womans-hat-noto-inkstitch.svg",
+          "sha256": "e0702bf7cc3a8612b28615311fa0619bdf977a83efaac01d76eb6d4edefc916b",
+          "bytes": 12390
+        }
+      }
+    },
+    {
+      "folder": "objects/light-video",
+      "motif": "candle",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "candle-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/light-video/candle-twemoji.clipart.svg",
+          "sha256": "cfd2df55a03be6679319770eee20f8d204439e2fa375d83503bd191822c2d78a",
+          "bytes": 3467
+        },
+        "pes": {
+          "filename": "candle-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/light-video/candle-twemoji-hatch.PES",
+          "sha256": "8bd49ec022080747ae7f0f2f52a9e4e5f25f61e3336f610ebb13679a3af7ba40",
+          "bytes": 16059
+        },
+        "emb": {
+          "filename": "candle-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/light-video/candle-twemoji-hatch.EMB",
+          "sha256": "5b17c1851d54d5f63a6ac9d400ce93238ae5203c096fe4647bb7a00326c08501",
+          "bytes": 81408
+        }
+      }
+    },
+    {
+      "folder": "objects/light-video",
+      "motif": "camera-with-flash",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "camera-with-flash-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/objects/light-video/camera-with-flash-twemoji.clipart.svg",
+          "sha256": "d8d6a00a7ccb48181579a54fef8c9671f278c45668be042236ddb88dcae9b2ec",
+          "bytes": 3823
+        },
+        "pes": {
+          "filename": "camera-with-flash-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/objects/light-video/camera-with-flash-twemoji-hatch.PES",
+          "sha256": "2172e08691ec737ea7376dd9f8ee62a4717b0a1d07a22ded2fb784ad18838891",
+          "bytes": 33814
+        },
+        "emb": {
+          "filename": "camera-with-flash-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/objects/light-video/camera-with-flash-twemoji-hatch.EMB",
+          "sha256": "4e57f0ac016e27bf6ac3106fba05d9426d383fc2db1ae4506c4c8e7a176a0803",
+          "bytes": 100352
+        }
+      }
+    },
+    {
+      "folder": "symbols/geometric",
+      "motif": "red-triangle-pointed-up",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "red-triangle-pointed-up-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/symbols/geometric/red-triangle-pointed-up-twemoji.clipart.svg",
+          "sha256": "9130c77be8d2a48f6715db5bc87e841b0872ffa1c19aba27b9db2194cc4e48b9",
+          "bytes": 1549
+        },
+        "pes": {
+          "filename": "red-triangle-pointed-up-twemoji-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/symbols/geometric/red-triangle-pointed-up-twemoji-inkstitch.pes",
+          "sha256": "b754ff8e42047752189887ee785a27bba7e9daf19ccb13575a69011aafe1f2ee",
+          "bytes": 15769
+        },
+        "inkstitch": {
+          "filename": "red-triangle-pointed-up-twemoji-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/symbols/geometric/red-triangle-pointed-up-twemoji-inkstitch.svg",
+          "sha256": "dc95ac588c0211bfa8cc1d064680dffc27ff2ed61c8453d652469e03a9b4580f",
+          "bytes": 3934
+        }
+      }
+    },
+    {
+      "folder": "symbols/geometric",
+      "motif": "radio-button",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "radio-button-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/symbols/geometric/radio-button-noto.clipart.svg",
+          "sha256": "b3c3b4bade960b25d7fa14f51351d7d664d9526c817de40ed9019192d26db9d7",
+          "bytes": 4252
+        },
+        "pes": {
+          "filename": "radio-button-noto-inkstitch.pes",
+          "url": "https://arbores.tech/e/e/symbols/geometric/radio-button-noto-inkstitch.pes",
+          "sha256": "2aed9484ad5ab033eb9cc23d4344e42ef9af5c7653394749cb5e9f56b54d898b",
+          "bytes": 32016
+        },
+        "inkstitch": {
+          "filename": "radio-button-noto-inkstitch.svg",
+          "url": "https://arbores.tech/e/e/symbols/geometric/radio-button-noto-inkstitch.svg",
+          "sha256": "61865ebb479b4003fe795eeea94026028fe533e0e12942c8b4e60091b291ca00",
+          "bytes": 5915
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "kick-scooter",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "kick-scooter-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/kick-scooter-noto.clipart.svg",
+          "sha256": "0e79739490facfef9bfc3fc5c45bc517dfac2caba353b716f8036cd6e8a048d7",
+          "bytes": 9412
+        },
+        "pes": {
+          "filename": "kick-scooter-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/kick-scooter-noto-hatch.PES",
+          "sha256": "cb072489ac9220b7d08524254d7b48b2fa11a20fe6619c3a58013d003ee61e65",
+          "bytes": 17763
+        },
+        "emb": {
+          "filename": "kick-scooter-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/kick-scooter-noto-hatch.EMB",
+          "sha256": "dfba940be55889692a02d73147fdbd27d139889b3f3b46249fd270a406a66c95",
+          "bytes": 93184
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "bus",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "bus-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/bus-twemoji.clipart.svg",
+          "sha256": "36c537af2c372861923a9f64de82c94aac384985a374fe4f600d3d8116cfe75f",
+          "bytes": 3083
+        },
+        "pes": {
+          "filename": "bus-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/bus-twemoji-hatch.PES",
+          "sha256": "6de652e4275bada538258e1c246d4e11115e1d6bf061a0435508e7d10eeae9c9",
+          "bytes": 26577
+        },
+        "emb": {
+          "filename": "bus-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/bus-twemoji-hatch.EMB",
+          "sha256": "72b9495ad7fb1f3ecfc8ea6c330b782da27171bc942ce8c8f53d09d59926605f",
+          "bytes": 95232
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "pickup-truck",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "pickup-truck-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/pickup-truck-noto.clipart.svg",
+          "sha256": "06bf845b49d27a4db079bf639a624fa2d17763576a55ae4b605fe11b67669381",
+          "bytes": 8978
+        },
+        "pes": {
+          "filename": "pickup-truck-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/pickup-truck-noto-hatch.PES",
+          "sha256": "014a77ad598fcdb1392a38ff0348d2ee310a48369170329e8b7e96dfb4e904bd",
+          "bytes": 29043
+        },
+        "emb": {
+          "filename": "pickup-truck-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/pickup-truck-noto-hatch.EMB",
+          "sha256": "fcb2fe0ff7467208d89f56ee70ff3f65278f5f2478fac83aaf26b6de72ad3bd0",
+          "bytes": 106496
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "stop-sign",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "stop-sign-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/stop-sign-noto.clipart.svg",
+          "sha256": "24933ccb5d60a26f61c901da8a91cbe17bf3930f0bb57433d646d289ee118e96",
+          "bytes": 2080
+        },
+        "pes": {
+          "filename": "stop-sign-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/stop-sign-noto-hatch.PES",
+          "sha256": "4c962954e2653b1fed0e2b8cbcf54a75aada5f51fa286f744f71a6dbb0f2c982",
+          "bytes": 21316
+        },
+        "emb": {
+          "filename": "stop-sign-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/stop-sign-noto-hatch.EMB",
+          "sha256": "51b280fbbd6054fc5edf16bdb7fa18816cb501ff9420eaaa9e2b0463a4718f3b",
+          "bytes": 80896
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "tram-car",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "tram-car-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/tram-car-twemoji.clipart.svg",
+          "sha256": "150e39e7a5d52d0d578048891c928269184250d1ea80c711e0e53db4a147dffa",
+          "bytes": 4684
+        },
+        "pes": {
+          "filename": "tram-car-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/tram-car-twemoji-hatch.PES",
+          "sha256": "25cdcf2d2fd788659a350cb3808889a0d839cfb881a520a3d5474b94342f823c",
+          "bytes": 35276
+        },
+        "emb": {
+          "filename": "tram-car-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/tram-car-twemoji-hatch.EMB",
+          "sha256": "923325b019746020dc85b0f592f1846301b4df7dd071ee636f75679d8a0c0632",
+          "bytes": 102400
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "racing-car",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "racing-car-noto12.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/racing-car-noto12.clipart.svg",
+          "sha256": "4bb0e40722ce82029ae4a867e96a098151e76e7eb1732f5b18438aa2055684a0",
+          "bytes": 12575
+        },
+        "pes": {
+          "filename": "racing-car-noto12-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/racing-car-noto12-hatch.PES",
+          "sha256": "eb5f99a2b2ace274446d11a2c673ac1d6eca1f04a370fcf4b2cb7aeecf9af3c6",
+          "bytes": 22913
+        },
+        "emb": {
+          "filename": "racing-car-noto12-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/racing-car-noto12-hatch.EMB",
+          "sha256": "90b515c8968cf1b3651f1141da10522d44bf0c47ff5796b3ccf5a2cd1ec007c8",
+          "bytes": 84992
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "tractor",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "tractor-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/tractor-noto.clipart.svg",
+          "sha256": "3d3c888e5239b2e1da877d55628cf784ba05d093c6cf3c33a511ff961445e917",
+          "bytes": 20955
+        },
+        "pes": {
+          "filename": "tractor-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/tractor-noto-hatch.PES",
+          "sha256": "4de545d803c8aaef008d9a5f44c366d884625f70c36cd3357d9d984a50d33e45",
+          "bytes": 40471
+        },
+        "emb": {
+          "filename": "tractor-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/tractor-noto-hatch.EMB",
+          "sha256": "2e89e25b5c8b850568e4d62d5223384e9da58a852e6995aad3ec3f3f45e553e0",
+          "bytes": 141824
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "wheel",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "wheel-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/wheel-noto.clipart.svg",
+          "sha256": "1224e6a2f577b2ad277d2a53a0cc6f45521c755e7b5fd5dea776df6c7d81f8de",
+          "bytes": 8325
+        },
+        "pes": {
+          "filename": "wheel-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/wheel-noto-hatch.PES",
+          "sha256": "99249c2ade3a14f24fde5c136590a2fa79d5a62aa7b60e7af1d76dc706eb5154",
+          "bytes": 21628
+        },
+        "emb": {
+          "filename": "wheel-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/wheel-noto-hatch.EMB",
+          "sha256": "09d810fd65694ae0a58851a0e69e133023c9dcf67791d2b19fc67d47a1ab8844",
+          "bytes": 248320
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "oncoming-police-car",
+      "artwork_origin": "twemoji",
+      "artwork_base_license": "CC-BY-4.0",
+      "files": {
+        "artwork": {
+          "filename": "oncoming-police-car-twemoji.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/oncoming-police-car-twemoji.clipart.svg",
+          "sha256": "fc21e818233be0c42577808ed62f6f3f267e33d0ea978b882de4bb41ef1e9667",
+          "bytes": 5141
+        },
+        "pes": {
+          "filename": "oncoming-police-car-twemoji-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/oncoming-police-car-twemoji-hatch.PES",
+          "sha256": "ba17be673a214211a6da60ff3e175878e95f40471552da22935914785984a8bc",
+          "bytes": 30040
+        },
+        "emb": {
+          "filename": "oncoming-police-car-twemoji-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/oncoming-police-car-twemoji-hatch.EMB",
+          "sha256": "16dc95beaf3df74cda81a527dc2a2402e23c601ad9bb4633bc8816cd8e5b2997",
+          "bytes": 100864
+        }
+      }
+    },
+    {
+      "folder": "travel_places/transport-ground",
+      "motif": "bicycle",
+      "artwork_origin": "noto",
+      "artwork_base_license": "Apache-2.0",
+      "files": {
+        "artwork": {
+          "filename": "bicycle-noto.clipart.svg",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/bicycle-noto.clipart.svg",
+          "sha256": "30acd55ce8673097a40a274fb98323fa0ae48de8458dfd816c34908a86b7320c",
+          "bytes": 8580
+        },
+        "pes": {
+          "filename": "bicycle-noto-hatch.PES",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/bicycle-noto-hatch.PES",
+          "sha256": "172e40fe1f8ade5e51e5d9e914d4b984b4432d61dd1f49e42b90b9c0fca98538",
+          "bytes": 21738
+        },
+        "emb": {
+          "filename": "bicycle-noto-hatch.EMB",
+          "url": "https://arbores.tech/e/e/travel_places/transport-ground/bicycle-noto-hatch.EMB",
+          "sha256": "39011be2f3ac935dcfd1b0fb04fc1de717431da5273a9f94ff609f8c9defbbac",
+          "bytes": 118784
+        }
+      }
+    }
+  ]
+}

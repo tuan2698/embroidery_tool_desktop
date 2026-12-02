@@ -1,0 +1,63 @@
+Huấn luyện loại mũi từ dữ liệu PES
+Nhãn được suy từ tọa độ và nhịp mũi, chưa được xác nhận bằng thuộc tính đối tượng.
+PES tìm thấy: 445. Bản trùng byte: 122.
+PES duy nhất đọc được: 323/323. Có vùng để học: 323.
+mau_theu: 94 PES tìm thấy, 94 PES duy nhất đọc được, 94 PES có vùng để học.
+mau_theu_2: 25 PES tìm thấy, 25 PES duy nhất đọc được, 25 PES có vùng để học.
+mau_theu_3: 326 PES tìm thấy, 204 PES duy nhất đọc được, 204 PES có vùng để học.
+EMB: 51 file, 22 file chưa thấy PES cùng tên.
+Danh sách EMB chưa thấy PES cùng tên:
+- mau_theu_2/BinhSua.EMB
+- mau_theu_2/banhchung.EMB
+- mau_theu_2/cannang.EMB
+- mau_theu_2/caynam.EMB
+- mau_theu_2/co 4 la.EMB
+- mau_theu_2/coca.EMB
+- mau_theu_2/con buom.EMB
+- mau_theu_2/conngua10.EMB
+- mau_theu_2/conngua8.EMB
+- mau_theu_2/conran.EMB
+- mau_theu_2/de 2027/bede3.EMB
+- mau_theu_2/de 2027/bede4.EMB
+- mau_theu_2/doreamon.EMB
+- mau_theu_2/em be banh bao.EMB
+- mau_theu_2/em be con ran - con gai.EMB
+- mau_theu_2/em be con ran - con trai.EMB
+- mau_theu_2/em be mam.EMB
+- mau_theu_2/mat em be banh bao.EMB
+- mau_theu_2/pepsi.EMB
+- mau_theu_2/rong mat vui.EMB
+- mau_theu_2/ronghong.EMB
+- mau_theu_2/unicorn.EMB
+Vùng được gán nhãn: 3020 · {'TATAMI': 914, 'SATIN': 1944, 'RUN': 162}.
+Đánh giá: 252 nhóm train / 53 nhóm kiểm tra.
+Macro F1 so với nhãn suy: 0.948.
+Macro F1 khi luôn chọn SATIN: 0.248.
+Ảnh ghép theo tên với 147 PES duy nhất. Ảnh được dùng để kiểm tra hình bóng.
+Đối chiếu .jpg: 91 cặp đo được, IoU trung vị 0.932.
+Đối chiếu .png: 56 cặp đo được, IoU trung vị 0.983.
+
+              precision    recall  f1-score   support
+
+         RUN       1.00      1.00      1.00        65
+       SATIN       0.97      0.92      0.95       297
+      TATAMI       0.85      0.95      0.90       141
+
+    accuracy                           0.94       503
+   macro avg       0.94      0.96      0.95       503
+weighted avg       0.94      0.94      0.94       503
+
+Tập kiểm tra chỉ gồm các nhóm mới so với thư mục dữ liệu của model cũ.
+Macro F1 model cũ trên cùng tập kiểm tra: 0.939.
+              precision    recall  f1-score   support
+
+         RUN       1.00      0.97      0.98        65
+       SATIN       0.96      0.93      0.94       297
+      TATAMI       0.86      0.93      0.89       141
+
+    accuracy                           0.93       503
+   macro avg       0.94      0.94      0.94       503
+weighted avg       0.94      0.93      0.93       503
+
+Nhóm giữ lại: 10, 19, 19.., 20.., 3.., 6, B1, B11, B2, BE13, BE14, BE19, BE32, BE39, CONEJO, DV76, K01, K03, K04, K10, K18, MochaBear01, P1, P15, P16, P2, P26, P3, P36, P4, P48, P5, TC02, TC07, TC13, TC15, TC17, b5, cho 5cm, chuot 5 cm, conngua2, conngua9, dinosaurio 2, dinosaurio 3, elefantita, em be cam lá cờ, embegaibo, embetraibo, ho 5 cm, logo, ngua 5cm, p23, trau 5 cm
+Mẫu lỗi: không có

@@ -1,0 +1,30 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Mẫu thêu: Chạy thử model Python",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/ve_theu.py",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": {
+        "python": "${workspaceFolder}/.venv/Scripts/python.exe"
+      },
+      "cwd": "${workspaceFolder}",
+      "args": ["vi_du.png", "--app", "pe-design", "--width-mm", "80", "--plan"],
+      "env": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Mẫu thêu: Debug WinForms (Windows)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Mẫu thêu: Chuẩn bị debug WinForms (Windows)",
+      "program": "${workspaceFolder}/winforms/src/MauTheu.WinForms/bin/Debug/net10.0-windows/MauTheu.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    }
+  ]
+}

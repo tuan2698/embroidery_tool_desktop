@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MauTheu.Domain/MauTheu.Domain.csproj" />
+    <Project Path="src/MauTheu.Application/MauTheu.Application.csproj" />
+    <Project Path="src/MauTheu.Infrastructure/MauTheu.Infrastructure.csproj" />
+    <Project Path="src/MauTheu.WinForms/MauTheu.WinForms.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MauTheu.Tests/MauTheu.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" PrivateAssets="all" />
+    <ProjectReference Include="../../src/MauTheu.Infrastructure/MauTheu.Infrastructure.csproj" />
+    <None Include="../../../vi_du.png" Link="fixtures/vi_du.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../mau_theu/C05.PNG" Link="fixtures/C05.PNG" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="fixtures/vi_du.svg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

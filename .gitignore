@@ -1,0 +1,26 @@
+# Local artwork and training datasets
+/anh_goc/
+/du_lieu/
+/ket_qua/
+/mau_theu/
+/mau_theu_2/
+/mau_theu_3/
+/mau_theu_geneva/*
+!/mau_theu_geneva/NGUON.md
+!/mau_theu_geneva/sources.json
+
+# Training outputs, with the files required by the Windows package
+/models/*
+!/models/loai-mui.json.gz
+!/models/bao-cao-train.txt
+
+# Local environments, build outputs, and caches
+/.venv/
+/dist/
+/.codegraph/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Nested clone of this repository
+/embroidery_tool_desktop/

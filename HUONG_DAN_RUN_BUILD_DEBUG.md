@@ -1,0 +1,140 @@
+# Chạy, build và debug Mẫu thêu trên macOS và Windows
+
+Chạy các lệnh từ thư mục gốc dự án, nơi có `ve_theu.py`, `models/` và `winforms/MauTheu.slnx`. Gói ZIP chứa app để chạy thử. Để sửa mã hoặc đặt breakpoint, cần mã nguồn solution.
+
+| Công việc | macOS Apple Silicon | Windows x64 |
+|---|---|---|
+| Chạy model local, phân tích PNG/SVG, huấn luyện | Có | Có |
+| Chạy và debug kiểm thử C# | Có | Có |
+| Build và publish WinForms cho Windows | Có | Có |
+| Mở và debug cửa sổ WinForms | Chạy trong môi trường Windows riêng | Có |
+| Kiểm tra thao tác vẽ trong Wilcom e2 và PE-DESIGN 11 | Chạy trong môi trường Windows có cài phần mềm | Có, trên bản cài đã hiệu chuẩn |
+
+Project WinForms nhắm `net10.0-windows` và đã bật `EnableWindowsTargeting`. Trên Mac, SDK có thể build mã Windows và lấy bộ runtime `win-x64` để publish. File `MauTheu.exe` chạy trong Windows. [Microsoft về build đích Windows trên macOS](https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/netsdk1100) · [Tổng quan Windows Forms](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/overview/)
+
+## macOS trên MacBook M3
+
+### Chuẩn bị
+
+Cài **.NET 10 SDK Arm64**, Python **3.13**, và VS Code nếu muốn debug bằng giao diện. Với VS Code, cài **C# Dev Kit**, **Python** và **Python Debugger**. Lần đầu cài Python dependencies, restore .NET hoặc publish cần tải thư viện. Model chạy local sau khi đã cài xong. [Cài .NET trên Mac](https://learn.microsoft.com/en-us/dotnet/core/install/macos) · [Chọn môi trường Python trong VS Code](https://code.visualstudio.com/docs/python/environments)
+
+```sh
+dotnet --version
+python3.13 --version
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Nếu `.venv` từ trước đã hoạt động với Python 3.13, dùng lại và chạy lệnh cài requirements. Khi chép mã nguồn sang máy khác, tạo môi trường mới trên máy đó.
+
+### Run model trên Mac
+
+Lệnh này đọc `vi_du.png`, chạy model đã đóng gói và in kế hoạch theo vùng dưới dạng JSON. Đổi `--app` thành `wilcom` nếu muốn xem kế hoạch của nhánh Wilcom. `--plan` chạy độc lập với ứng dụng thêu.
+
+```sh
+.venv/bin/python -B ve_theu.py vi_du.png --app pe-design --width-mm 80 --plan
+```
+
+Để thử ghi đè Tatami và góc 35°, chạy lệnh sau. Trong JSON, `prediction` là lựa chọn model, `applied` là loại mũi đưa vào kế hoạch và `angle` là hướng dự kiến của đối tượng phủ.
+
+```sh
+.venv/bin/python -B ve_theu.py vi_du.png --app wilcom --width-mm 80 --stitch TATAMI --fill-angle 35 --plan
+```
+
+### Debug model Python và C# trên Mac
+
+- **Python bằng Terminal.** Chạy lệnh dưới đây. Trong `pdb`, dùng `n` để qua dòng tiếp, `s` để đi vào hàm, `p args` để xem tham số sau khi đã parse, và `q` để thoát.
+- **Python bằng VS Code.** Mở thư mục gốc, chọn **Mẫu thêu: Chạy thử model Python** trong **Run and Debug** rồi bấm **F5**. Cấu hình dùng `.venv/bin/python` và phân tích `vi_du.png`. Đặt breakpoint ở `create_shapes` trong `native_shapes.py` để xem chia vùng, dự đoán và chọn biên. [Debug Python trong VS Code](https://code.visualstudio.com/docs/python/debugging)
+- **C# bằng VS Code.** Mở thư mục `winforms` để C# Dev Kit tải `MauTheu.slnx`. Trong **Testing**, chọn **Debug Test** ở một bài trong `MauTheu.Tests`. Đặt breakpoint ở `PreviewRequest` để kiểm tra đầu vào hoặc `PythonPlanContract.Decode` để kiểm tra JSON. Phần test không mở Form. [C# Dev Kit và Test Explorer](https://code.visualstudio.com/docs/csharp/cs-dev-kit-faq)
+
+```sh
+.venv/bin/python -B -m pdb ve_theu.py vi_du.png --app pe-design --width-mm 80 --plan
+```
+
+```sh
+dotnet test winforms/tests/MauTheu.Tests/MauTheu.Tests.csproj -c Debug
+dotnet build winforms/MauTheu.slnx -c Debug
+```
+
+### Publish Windows từ macOS
+
+Cần có `dist/Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`. Script dùng Python runtime Windows trong ZIP này, rồi lấy mã Python và model hiện tại từ workspace. Nếu ZIP nằm ở vị trí khác, truyền `--runtime-zip` với đường dẫn phù hợp. [Tùy chọn dotnet publish](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-publish)
+
+```sh
+dotnet publish winforms/src/MauTheu.WinForms/MauTheu.WinForms.csproj \
+  -c Release -r win-x64 --self-contained true -o dist/WinForms-build
+.venv/bin/python -B winforms/package.py --publish-dir dist/WinForms-build
+```
+
+Nếu dùng SDK giải nén vào một thư mục riêng và script không tự tìm được thông báo bản quyền .NET, truyền `--dotnet-root` trỏ vào thư mục có `LICENSE.txt` và `ThirdPartyNotices.txt`. Gói kết quả là `dist/Mau-Theu-WinForms-x64.zip`.
+
+## Windows x64
+
+### Chạy bản đã đóng gói
+
+Giải nén toàn bộ `Mau-Theu-WinForms-x64.zip`, mở `MauTheu.exe`, chọn `vi_du.png` rồi bấm **Phân tích ảnh**. Gói đã có .NET Desktop Runtime và Python runtime. Bản hiện tại xem trước kết quả và chạy độc lập với Wilcom hoặc PE-DESIGN.
+
+Nếu đang mở thư mục gốc của mã nguồn trong VS Code trên Windows, chọn **Terminal → Run Task → Mẫu thêu: Mở MauTheu.exe (Windows)**. Tác vụ tự giải nén ZIP từ `dist` khi cần rồi mở ứng dụng.
+
+### Build và debug từ mã nguồn
+
+Trong **VS Code**, cài **.NET 10 SDK** và extension **C#** (`ms-dotnettools.csharp`). Mở thư mục gốc, chọn **Mẫu thêu: Debug WinForms (Windows)** trong **Run and Debug** rồi bấm **F5**. Tác vụ đi kèm build project, chuẩn bị Python runtime từ ZIP và chép mã Python cùng model hiện tại vào thư mục Debug.
+
+#### Visual Studio
+
+Cài **Visual Studio 2026**, chọn workload **.NET desktop development** và component **.NET 10**. Chép mã nguồn và ZIP WinForms sang Windows. Mở `winforms\MauTheu.slnx`, chọn cấu hình **Debug**, đặt **MauTheu.WinForms** làm startup project rồi build. [Cài môi trường WinForms](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/get-started/create-app-visual-studio) · [Đặt startup project và chạy F5](https://learn.microsoft.com/en-us/visualstudio/get-started/csharp/run-program)
+
+Lần đầu cần đặt thư mục `runner` cạnh file `MauTheu.exe` do build Debug tạo. Các lệnh PowerShell dưới đây build project và đặt runner đúng chỗ cho cấu hình Debug mặc định. Nếu đã đổi Output path trong Visual Studio, dùng thư mục chứa `MauTheu.exe` của bạn.
+
+```powershell
+dotnet build .\winforms\src\MauTheu.WinForms\MauTheu.WinForms.csproj -c Debug
+Expand-Archive -LiteralPath .\dist\Mau-Theu-WinForms-x64.zip -DestinationPath .\dist\WinForms-extracted -Force
+
+$debugRunner = ".\winforms\src\MauTheu.WinForms\bin\Debug\net10.0-windows\runner"
+New-Item -ItemType Directory -Path $debugRunner -Force | Out-Null
+Copy-Item -Path ".\dist\WinForms-extracted\runner\*" -Destination $debugRunner -Recurse -Force
+```
+
+Khi sửa Python hoặc thay model trong mã nguồn, đồng bộ các tệp này vào runner Debug để lần chạy tiếp theo dùng nội dung mới.
+
+```powershell
+$runnerSources = @("ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py")
+Copy-Item -LiteralPath $runnerSources -Destination $debugRunner -Force
+Copy-Item -LiteralPath .\models\loai-mui.json.gz -Destination (Join-Path $debugRunner "models") -Force
+```
+
+Bấm **F5** trong Visual Studio. Đặt breakpoint ở `MainForm.Analyze` để xem dữ liệu từ giao diện, `PythonPreviewEngine.BuildCommand` để xem tham số gọi model, hoặc `PythonPlanContract.Decode` để xem kết quả trả về. Muốn khởi động bản Debug từ PowerShell, dùng lệnh sau.
+
+```powershell
+dotnet run --project .\winforms\src\MauTheu.WinForms\MauTheu.WinForms.csproj -c Debug --no-build
+dotnet test .\winforms\tests\MauTheu.Tests\MauTheu.Tests.csproj -c Debug
+```
+
+### Debug Python riêng trên Windows
+
+F5 theo dõi tiến trình C#. Model chạy trong một tiến trình Python riêng. Có thể tái hiện cùng yêu cầu với `pdb` và đúng runtime đang dùng trong Debug.
+
+```powershell
+& (Join-Path $debugRunner "runtime\python.exe") -B -X utf8 -m pdb (Join-Path $debugRunner "ve_theu.py") vi_du.png --app pe-design --width-mm 80 --plan
+```
+
+Để kiểm tra thao tác chuột trong Wilcom e2 hoặc PE-DESIGN 11, dùng [hướng dẫn bộ chạy vẽ trực tiếp](HUONG_DAN_WINDOWS.md) và thiết kế trống trong phần mềm. Nút vẽ trực tiếp chưa được nối vào màn hình WinForms.
+
+### Publish từ Windows
+
+Dùng cùng đích `win-x64`. Lệnh đóng gói bên dưới dùng Python đi kèm đã giải nén ở bước Debug. Script mặc định lấy runtime từ `dist\Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`.
+
+```powershell
+dotnet publish .\winforms\src\MauTheu.WinForms\MauTheu.WinForms.csproj -c Release -r win-x64 --self-contained true -o .\dist\WinForms-build
+& .\dist\WinForms-extracted\runner\runtime\python.exe -B .\winforms\package.py --publish-dir .\dist\WinForms-build
+```
+
+## Kiểm tra khi gặp lỗi
+
+| Dấu hiệu | Cách kiểm tra |
+|---|---|
+| `dotnet` không tìm thấy hoặc SDK thấp hơn 10 | Kiểm tra `dotnet --info` và cài .NET 10 SDK đúng kiến trúc. |
+| F5 mở Form nhưng báo thiếu bộ chạy model | Kiểm tra có `runner/runtime/python.exe`, `runner/ve_theu.py` và `runner/models/loai-mui.json.gz` cạnh bản `MauTheu.exe` đang chạy. |
+| Phiên bản kế hoạch thêu không tương thích | Dùng runner trong ZIP WinForms hiện tại hoặc đồng bộ mã nguồn mới vào runner Debug. |
+| Model cho kết quả khác giữa hai máy | Dùng cùng ảnh, cùng bề rộng, cùng model và cùng `--app`. So lại lựa chọn Auto hoặc ghi đè và hướng mũi. |
+| Không mở được `MauTheu.exe` trên Mac | Chạy model với `--plan` trên Mac. Mở app WinForms trên Windows. |

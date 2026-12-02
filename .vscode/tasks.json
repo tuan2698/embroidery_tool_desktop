@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Mẫu thêu: Mở MauTheu.exe (Windows)",
+      "type": "process",
+      "command": "/bin/sh",
+      "args": ["-c", "echo 'Open this workspace in VS Code on Windows to run MauTheu.exe.' >&2; exit 1"],
+      "windows": {
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/.vscode/run-winforms.ps1"]
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Mẫu thêu: Chuẩn bị debug WinForms (Windows)",
+      "type": "process",
+      "command": "/bin/sh",
+      "args": ["-c", "echo 'Open this workspace in VS Code on Windows to debug WinForms.' >&2; exit 1"],
+      "windows": {
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/.vscode/run-winforms.ps1", "-PrepareDebug"]
+      },
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}
