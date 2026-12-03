@@ -414,11 +414,13 @@ def _segment_preview_colors(image, background_color=None):
                     rem_explained |= _explain_against_color(rem_coords, rem_bgr, color, clean_bgrs, near, near_bg, bg_bgr)
                 unexplained[rem_coords[0][rem_explained], rem_coords[1][rem_explained]] = False
 
-    # Preserve genuine 1-2px fine details (such as dark outlines or whiskers) not explained by neighbor blends.
-    while unexplained.any() and len(clean_bgrs) < MAX_COLOR_CLUSTERS:
+    # Preserve genuine 1-2px fine details (such as dark outlines or whiskers) not explained by neighbor blends,
+    # even when gradients or light noise filled all provisional interior slots before merging.
+    detail_colors = 0
+    while unexplained.any() and detail_colors < MAX_COLOR_CLUSTERS:
         unex_coords = np.nonzero(unexplained)
         unex_lab = lab_u8[unex_coords]
-        remaining_slots = MAX_COLOR_CLUSTERS - len(clean_bgrs)
+        remaining_slots = MAX_COLOR_CLUSTERS - detail_colors
         candidate_lab = _cluster_lab(unex_lab, min(remaining_slots, 4))
         candidate_assign = _assign_lab(unex_lab, candidate_lab)
         candidate_counts = np.bincount(candidate_assign, minlength=len(candidate_lab))
@@ -441,6 +443,7 @@ def _segment_preview_colors(image, background_color=None):
         new_id = len(clean_bgrs)
         clean_bgrs.append(new_bgr)
         clean_labs.append(new_lab)
+        detail_colors += 1
         clean_labels[core_mask > 0] = new_id
         unexplained[core_mask > 0] = False
         near.append(cv2.dilate(core_mask, kernel7) > 0)
@@ -476,6 +479,33 @@ def _segment_preview_colors(image, background_color=None):
     return labels
 
 
+def _reduce_palette(labels, image, max_colors):
+    """Merge perceptually closest remaining colors until at most max_colors remain, preserving high-contrast details."""
+    counts = np.bincount(labels[labels >= 0]).astype(np.int64)
+    active = list(np.flatnonzero(counts))
+    if len(active) <= max_colors:
+        return False
+    palette = np.zeros((1, len(counts), 3), dtype=np.float32)
+    for color in active:
+        palette[0, color] = np.median(image[labels == color, :3], axis=0) / 255
+    lab = cv2.cvtColor(palette, cv2.COLOR_BGR2LAB)[0]
+    while len(active) > max_colors:
+        _, first, second = min(
+            ((color_difference(lab[a], lab[b]), a, b)
+             for index, a in enumerate(active)
+             for b in active[index + 1:]),
+            key=lambda entry: entry[0],
+        )
+        winner, loser = (first, second) if counts[first] >= counts[second] else (second, first)
+        labels[labels == loser] = winner
+        counts[winner] += counts[loser]
+        counts[loser] = 0
+        active.remove(loser)
+        merged_bgr = (np.median(image[labels == winner, :3], axis=0) / 255).astype(np.float32).reshape(1, 1, 3)
+        lab[winner] = cv2.cvtColor(merged_bgr, cv2.COLOR_BGR2LAB)[0, 0]
+    return True
+
+
 def preview_color_map(image, width_mm, colors, *, raster, background_color=None):
     labels = _segment_preview_colors(image, background_color=background_color)
     counts = np.bincount(labels[labels >= 0])
@@ -489,15 +519,8 @@ def preview_color_map(image, width_mm, colors, *, raster, background_color=None)
             labels[np.isin(labels, similar)] = dominant
     # Clear artwork and luma texture have different tolerances. Texture needs local evidence.
     flattened = raster and len(groups) > 1 and flatten_texture(labels, groups, lab, width_mm)
-    if colors < len(groups):
-        remaining = np.flatnonzero(np.bincount(labels[labels >= 0]))
-        if len(remaining) > colors:
-            # Apply an explicit budget after cleanup so fine texture uses fewer palette slots.
-            recolored = image.copy()
-            for color in remaining:
-                mask = labels == color
-                recolored[mask, :3] = np.median(image[mask, :3], axis=0).astype(np.uint8)
-            return segment_colors(recolored, colors), True
+    if _reduce_palette(labels, image, colors):
+        return labels, True
     return labels, flattened
 
 

@@ -368,6 +368,109 @@ public sealed class PythonIntegrationTests
         finally { Directory.Delete(temp, recursive: true); }
     }
 
+    [PythonTheory]
+    [InlineData(TargetSoftware.Wilcom)]
+    [InlineData(TargetSoftware.PeDesign)]
+    public async Task ContrastingFineDetailSurvivesWideGradientWhenProvisionalClustersFill(TargetSoftware software)
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-p2-grad-").FullName;
+        try
+        {
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(60));
+            PreviewService service = CreateService();
+
+            // Wide smooth gradient (>250 distinct interior Lab shades, filling all 12 provisional clusters and
+            // producing 13 pre-cap groups to exercise the 12-color palette cap) with a 2px red (#DD2222) line.
+            string gradientPath = Path.Combine(temp, "gradient-2px-detail.png");
+            byte[] grad = CreateRgbaCanvas(400, 400);
+            for (int y = 20; y < 380; y++)
+            for (int x = 20; x < 380; x++)
+            {
+                float t = (x - 20) / 359f;
+                int offset = (y * 400 + x) * 4;
+                if (t < 0.5f)
+                {
+                    float u = t * 2f;
+                    grad[offset] = (byte)Math.Round(255 * (1 - u) + 64 * u);
+                    grad[offset + 1] = (byte)Math.Round(249 * (1 - u) + 208 * u);
+                    grad[offset + 2] = (byte)Math.Round(208 * (1 - u) + 232 * u);
+                }
+                else
+                {
+                    float u = (t - 0.5f) * 2f;
+                    grad[offset] = (byte)Math.Round(64 * (1 - u) + 16 * u);
+                    grad[offset + 1] = (byte)Math.Round(208 * (1 - u) + 32 * u);
+                    grad[offset + 2] = (byte)Math.Round(232 * (1 - u) + 120 * u);
+                }
+                grad[offset + 3] = 255;
+            }
+            FillRect(grad, 400, 400, 70, 199, 330, 201, 0xDD, 0x22, 0x22, 0xFF);
+            WritePng(gradientPath, 400, 400, grad);
+
+            EmbroideryPlan gradPlan = await service.AnalyzeAsync(gradientPath, software, 80, null, null, timeout.Token);
+            Assert.Equal(12, gradPlan.ColorCount);
+            Assert.True(gradPlan.Simplified);
+            RegionAdvice redDetail = Assert.Single(gradPlan.Regions, region => region.ThreadColor == "#DD2222");
+            AssertHorizontalDetailSpan(gradPlan, redDetail.Region, minSpanMm: 50f);
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    [PythonTheory]
+    [InlineData(TargetSoftware.Wilcom)]
+    [InlineData(TargetSoftware.PeDesign)]
+    public async Task ContrastingFineDetailSurvivesLightNoiseWhenProvisionalClustersFill(TargetSoftware software)
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-p2-noise-").FullName;
+        try
+        {
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(60));
+            PreviewService service = CreateService();
+
+            // Deterministic light-noise cream fill (>20 distinct interior Lab shades within delta-E <= 5,
+            // filling all 12 provisional clusters before near-duplicate merging) with a 2px dark (#141414) line.
+            string noisePath = Path.Combine(temp, "light-noise-2px-detail.png");
+            byte[] noise = CreateRgbaCanvas(400, 400);
+            for (int y = 20; y < 380; y++)
+            for (int x = 20; x < 380; x++)
+            {
+                int v = ((x / 3) * 7 + (y / 3) * 13) % 11 - 5;
+                int d = ((x / 5) + (y / 5)) % 3 - 1;
+                int offset = (y * 400 + x) * 4;
+                noise[offset] = (byte)(240 + v);
+                noise[offset + 1] = (byte)(230 + v + d);
+                noise[offset + 2] = (byte)(210 + v);
+                noise[offset + 3] = 255;
+            }
+            FillRect(noise, 400, 400, 70, 199, 330, 201, 0x14, 0x14, 0x14, 0xFF);
+            WritePng(noisePath, 400, 400, noise);
+
+            EmbroideryPlan noisePlan = await service.AnalyzeAsync(noisePath, software, 80, null, null, timeout.Token);
+            Assert.False(noisePlan.Simplified);
+            Assert.Equal(2, noisePlan.ColorCount);
+            Assert.Equal(2, noisePlan.Regions.Count);
+            RegionAdvice darkDetail = Assert.Single(noisePlan.Regions, region => region.ThreadColor == "#141414");
+            AssertHorizontalDetailSpan(noisePlan, darkDetail.Region, minSpanMm: 50f);
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    private static void AssertHorizontalDetailSpan(EmbroideryPlan plan, int regionId, float minSpanMm)
+    {
+        DesignPoint[] points = plan.Shapes
+            .Where(shape => shape.Region == regionId)
+            .SelectMany(shape => shape.Outline)
+            .ToArray();
+        Assert.NotEmpty(points);
+        float minX = points.Min(point => point.X);
+        float maxX = points.Max(point => point.X);
+        float minY = points.Min(point => point.Y);
+        float maxY = points.Max(point => point.Y);
+        Assert.True(maxX - minX >= minSpanMm, $"Expected detail span >= {minSpanMm} mm, got {maxX - minX:F2} mm.");
+        Assert.InRange(minY, -2f, 2f);
+        Assert.InRange(maxY, -2f, 2f);
+    }
+
     private static byte[] CreateRgbaCanvas(int width, int height) => new byte[width * height * 4];
 
     private static void FillRect(byte[] rgba, int width, int height, int x0, int y0, int x1, int y1,
