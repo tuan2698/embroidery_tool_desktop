@@ -164,9 +164,14 @@ public sealed class PythonIntegrationTests
             string image = Path.Combine(temp, "Ảnh hỏng.png");
             await File.WriteAllTextAsync(image, "Not a PNG.");
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            PreviewFailure error = await Assert.ThrowsAsync<PreviewFailure>(() =>
                 CreateService().AnalyzeAsync(image, TargetSoftware.PeDesign, 80, null, null, timeout.Token));
+            Assert.Equal(PreviewError.ImageUnreadable, error.Code);
+            Assert.Equal("Ảnh hỏng.png", error.FileName);
             Assert.Contains("Ảnh hỏng.png", error.Message);
+            PreviewFailure sourceError = await Assert.ThrowsAsync<PreviewFailure>(() =>
+                CreateEngine().LoadArtworkAsync(image, timeout.Token));
+            Assert.Equal(error.Code, sourceError.Code);
         }
         finally
         {
@@ -209,10 +214,55 @@ public sealed class PythonIntegrationTests
         }
     }
 
-    private static PreviewService CreateService()
+    [PythonTheory]
+    [InlineData(FixturePng)]
+    [InlineData(FixtureSvg)]
+    [InlineData("mau-phang.png")]
+    public async Task SourcePreviewRetainsPngAndRegistersToThePlan(string fixture)
+    {
+        string image = Path.Combine(AppContext.BaseDirectory, "fixtures", fixture);
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        PythonPreviewEngine engine = CreateEngine();
+        ArtworkPreview original = await engine.LoadArtworkAsync(image, timeout.Token);
+        Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, original.Png[..8]);
+        int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(original.Png.AsSpan(16, 4));
+        int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(original.Png.AsSpan(20, 4));
+        EmbroideryPlan plan = await new PreviewService(engine).AnalyzeAsync(image, TargetSoftware.Wilcom,
+            80, StitchKind.Tatami, null, timeout.Token);
+
+        float frameAspect = original.Frame.Height * height / (original.Frame.Width * width);
+        Assert.InRange(Math.Abs(plan.HeightMm / plan.WidthMm - frameAspect), 0, 0.0001f);
+        if (fixture != FixturePng)
+            Assert.Contains(plan.Shapes, shape => shape.Holes.Count > 0);
+    }
+
+    [PythonFact]
+    public async Task ArtworkHeightLimitHasAParameterForLocalizedWidthError()
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-height-").FullName;
+        try
+        {
+            string tall = Path.Combine(temp, "Ảnh dọc.svg");
+            await File.WriteAllTextAsync(tall, """
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200">
+                  <rect x="10" y="10" width="80" height="180" fill="red" />
+                </svg>
+                """);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+            PreviewFailure error = await Assert.ThrowsAsync<PreviewFailure>(() =>
+                CreateService().AnalyzeAsync(tall, TargetSoftware.Wilcom, 400, null, null, timeout.Token));
+            Assert.Equal(PreviewError.HeightLimit, error.Code);
+            Assert.Equal(400, error.Limit);
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    private static PreviewService CreateService() => new(CreateEngine());
+
+    private static PythonPreviewEngine CreateEngine()
     {
         string runner = Path.GetFullPath(Environment.GetEnvironmentVariable(RunnerVariable)!);
-        return new PreviewService(new PythonPreviewEngine(runner, ResolvePython(runner)));
+        return new PythonPreviewEngine(runner, ResolvePython(runner));
     }
 
     private static string ResolvePython(string runner)

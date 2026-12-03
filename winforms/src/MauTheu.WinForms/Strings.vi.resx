@@ -1,0 +1,357 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Mẫu thêu</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Cài đặ&amp;t</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>&amp;Ngôn ngữ</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>&amp;English</value>
+  </data>
+  <data name="Vietnamese" xml:space="preserve">
+    <value>&amp;Tiếng Việt</value>
+  </data>
+  <data name="LanguageSaveError" xml:space="preserve">
+    <value>Ngôn ngữ đã đổi trong phiên này. Kiểm tra quyền ghi vào thư mục cài đặt cá nhân để lưu lựa chọn.</value>
+  </data>
+  <data name="Setup" xml:space="preserve">
+    <value>Thiết lập</value>
+  </data>
+  <data name="Artwork" xml:space="preserve">
+    <value>Ảnh gốc</value>
+  </data>
+  <data name="NoArtwork" xml:space="preserve">
+    <value>Chưa chọn tệp</value>
+  </data>
+  <data name="FileAccessible" xml:space="preserve">
+    <value>Tệp nguồn: {0}</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>&amp;Chọn ảnh…</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Đổ&amp;i ảnh…</value>
+  </data>
+  <data name="DropHint" xml:space="preserve">
+    <value>Kéo một ảnh PNG hoặc SVG vào đây.</value>
+  </data>
+  <data name="DropError" xml:space="preserve">
+    <value>Hãy thả một tệp PNG hoặc SVG.</value>
+  </data>
+  <data name="DialogTitle" xml:space="preserve">
+    <value>Chọn ảnh gốc</value>
+  </data>
+  <data name="DialogFilter" xml:space="preserve">
+    <value>Ảnh PNG hoặc SVG (*.png;*.svg)|*.png;*.svg</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>&amp;Phần mềm đích</value>
+  </data>
+  <data name="Wilcom" xml:space="preserve">
+    <value>Wilcom e2</value>
+  </data>
+  <data name="PeDesign" xml:space="preserve">
+    <value>PE-DESIGN 11</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Chiều &amp;rộng (mm)</value>
+  </data>
+  <data name="Fabric" xml:space="preserve">
+    <value>Loại &amp;vải</value>
+  </data>
+  <data name="FabricCotton" xml:space="preserve">
+    <value>Cotton dệt thoi</value>
+  </data>
+  <data name="FabricPique" xml:space="preserve">
+    <value>Polo / piqué</value>
+  </data>
+  <data name="FabricJersey" xml:space="preserve">
+    <value>Jersey / thun co giãn</value>
+  </data>
+  <data name="FabricDenim" xml:space="preserve">
+    <value>Denim / twill dày</value>
+  </data>
+  <data name="FabricFleece" xml:space="preserve">
+    <value>Fleece / nỉ lông</value>
+  </data>
+  <data name="FabricTerry" xml:space="preserve">
+    <value>Terry / khăn bông</value>
+  </data>
+  <data name="FabricTrial" xml:space="preserve">
+    <value>Khoảng cách hàng Tatami thử nghiệm {0:0.00} mm. {1}</value>
+  </data>
+  <data name="NoteCotton" xml:space="preserve">
+    <value>Bắt đầu với lớp lót nhẹ theo bề rộng vùng.</value>
+  </data>
+  <data name="NotePique" xml:space="preserve">
+    <value>Thử lớp ổn định cắt bỏ và lót viền. Vùng rộng có thể cần thêm zigzag.</value>
+  </data>
+  <data name="NoteJersey" xml:space="preserve">
+    <value>Thử lớp ổn định cắt bỏ mềm và giữ vải ở trạng thái tự nhiên khi căng khung.</value>
+  </data>
+  <data name="NoteDenim" xml:space="preserve">
+    <value>Thử tăng khoảng cách hàng và tránh chồng nhiều lớp lên đường may dày.</value>
+  </data>
+  <data name="NoteFleece" xml:space="preserve">
+    <value>Thử lớp ổn định cắt bỏ và lớp phủ tan trong nước để chỉ nổi trên lông.</value>
+  </data>
+  <data name="NoteTerry" xml:space="preserve">
+    <value>Thử lớp phủ tan trong nước và lớp lót đủ giữ mũi trên vòng sợi.</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>Nân&amp;g cao</value>
+  </data>
+  <data name="CollapsedAutoAngle" xml:space="preserve">
+    <value>{0} · hướng tự động</value>
+  </data>
+  <data name="CollapsedFixedAngle" xml:space="preserve">
+    <value>{0} · hướng {1:0}°</value>
+  </data>
+  <data name="StitchType" xml:space="preserve">
+    <value>&amp;Loại mũi</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Tự động theo từng vùng</value>
+  </data>
+  <data name="Tatami" xml:space="preserve">
+    <value>Tatami</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>Mũi phủ</value>
+  </data>
+  <data name="Satin" xml:space="preserve">
+    <value>Satin</value>
+  </data>
+  <data name="PeSatin" xml:space="preserve">
+    <value>Mũi Satin</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Mũi chạy</value>
+  </data>
+  <data name="PeRun" xml:space="preserve">
+    <value>Mũi chạy</value>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>Bỏ qua</value>
+  </data>
+  <data name="PeStitchNote" xml:space="preserve">
+    <value>Mũi phủ và Satin áp dụng cho vùng. Mũi chạy đi theo đường.</value>
+  </data>
+  <data name="FixedAngle" xml:space="preserve">
+    <value>Đặt &amp;hướng cố định</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Góc &amp;xoay (°)</value>
+  </data>
+  <data name="RunAngleNote" xml:space="preserve">
+    <value>Mũi chạy đi theo đường nét nên không dùng góc phủ.</value>
+  </data>
+  <data name="AutoAngleNote" xml:space="preserve">
+    <value>Hướng tự động dựa vào hình dạng mỗi vùng.</value>
+  </data>
+  <data name="FixedAngleNote" xml:space="preserve">
+    <value>Góc đã nhập áp dụng cho các đối tượng mũi phủ trong bản xem trước.</value>
+  </data>
+  <data name="Analyze" xml:space="preserve">
+    <value>Phân tích ả&amp;nh</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>&amp;Dừng phân tích</value>
+  </data>
+  <data name="Stopping" xml:space="preserve">
+    <value>Đang dừng…</value>
+  </data>
+  <data name="AnalyzeTip" xml:space="preserve">
+    <value>Phân tích ảnh bằng model chạy trên máy.</value>
+  </data>
+  <data name="StopTip" xml:space="preserve">
+    <value>Dừng lần phân tích hiện tại và giữ các thông số đã nhập.</value>
+  </data>
+  <data name="Welcome" xml:space="preserve">
+    <value>Chọn ảnh để bắt đầu.</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Sẵn sàng phân tích.</value>
+  </data>
+  <data name="Analyzing" xml:space="preserve">
+    <value>Đang phân tích trên máy…</value>
+  </data>
+  <data name="Cancelling" xml:space="preserve">
+    <value>Đang dừng phân tích…</value>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>Đã dừng phân tích. Bạn có thể phân tích lại.</value>
+  </data>
+  <data name="AnalysisTimeout" xml:space="preserve">
+    <value>Phân tích quá thời gian. Thử lại hoặc dùng ảnh đơn giản hơn.</value>
+  </data>
+  <data name="AnalysisComplete" xml:space="preserve">
+    <value>Đã phân tích xong. Chọn một vùng để kiểm tra.</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Xem trước</value>
+  </data>
+  <data name="Original" xml:space="preserve">
+    <value>Ảnh ng&amp;uyên gốc</value>
+  </data>
+  <data name="Plan" xml:space="preserve">
+    <value>&amp;Kế hoạch vùng</value>
+  </data>
+  <data name="OriginalTip" xml:space="preserve">
+    <value>Hiện ảnh gốc ở mức zoom và vị trí hiện tại.</value>
+  </data>
+  <data name="PlanTip" xml:space="preserve">
+    <value>Hiện biên và màu dự kiến ở mức zoom và vị trí hiện tại.</value>
+  </data>
+  <data name="Fit" xml:space="preserve">
+    <value>C&amp;o vừa khung</value>
+  </data>
+  <data name="FitTip" xml:space="preserve">
+    <value>Đưa ảnh về vừa khung xem.</value>
+  </data>
+  <data name="ZoomIn" xml:space="preserve">
+    <value>+</value>
+  </data>
+  <data name="ZoomOut" xml:space="preserve">
+    <value>−</value>
+  </data>
+  <data name="ZoomInTip" xml:space="preserve">
+    <value>Phóng to</value>
+  </data>
+  <data name="ZoomOutTip" xml:space="preserve">
+    <value>Thu nhỏ</value>
+  </data>
+  <data name="ZoomPercent" xml:space="preserve">
+    <value>{0:P0}</value>
+  </data>
+  <data name="Directions" xml:space="preserve">
+    <value>Hướng &amp;mũi</value>
+  </data>
+  <data name="DirectionsTip" xml:space="preserve">
+    <value>Hiện hướng phủ dự kiến. Chọn một vùng để xem riêng hướng phủ của vùng đó.</value>
+  </data>
+  <data name="CanvasAccessible" xml:space="preserve">
+    <value>Khung xem artwork</value>
+  </data>
+  <data name="CanvasTip" xml:space="preserve">
+    <value>Cuộn để zoom. Kéo hoặc dùng phím mũi tên để dịch khung. Chọn vùng ở đây hoặc trong danh sách vùng.</value>
+  </data>
+  <data name="EmptyCanvas" xml:space="preserve">
+    <value>Chọn ảnh PNG hoặc SVG để xem trước.</value>
+  </data>
+  <data name="LoadingSource" xml:space="preserve">
+    <value>Đang mở ảnh gốc…</value>
+  </data>
+  <data name="SourceUnavailable" xml:space="preserve">
+    <value>Chưa xem được ảnh gốc. Xem thông báo trong phần thiết lập.</value>
+  </data>
+  <data name="SourceTimeout" xml:space="preserve">
+    <value>Mở ảnh quá thời gian. Chọn lại ảnh để thử lại.</value>
+  </data>
+  <data name="NoSize" xml:space="preserve">
+    <value>Khổ (mm): —</value>
+  </data>
+  <data name="NoRegionsMetric" xml:space="preserve">
+    <value>Vùng: —</value>
+  </data>
+  <data name="NoObjects" xml:space="preserve">
+    <value>Đối tượng: —</value>
+  </data>
+  <data name="DesignSize" xml:space="preserve">
+    <value>Khổ: {0:0.#} × {1:0.#} mm</value>
+  </data>
+  <data name="RegionCount" xml:space="preserve">
+    <value>Vùng: {0:N0}</value>
+  </data>
+  <data name="ObjectCount" xml:space="preserve">
+    <value>Đối tượng: {0:N0}</value>
+  </data>
+  <data name="Simplified" xml:space="preserve">
+    <value>Đã giản lược một số màu hoặc chi tiết nhỏ. Đối chiếu với ảnh gốc.</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Thông số đã đổi. Phân tích lại để cập nhật bản xem trước.</value>
+  </data>
+  <data name="StaleSimplified" xml:space="preserve">
+    <value>Thông số đã đổi. Phân tích lại để cập nhật. Kế hoạch đang hiện đã được giản lược chi tiết.</value>
+  </data>
+  <data name="Regions" xml:space="preserve">
+    <value>Vùng</value>
+  </data>
+  <data name="EmptyRegions" xml:space="preserve">
+    <value>Phân tích ảnh để xem các vùng.</value>
+  </data>
+  <data name="RegionsAccessible" xml:space="preserve">
+    <value>Vùng trên ảnh, nhóm theo màu chỉ</value>
+  </data>
+  <data name="RegionsDescription" xml:space="preserve">
+    <value>Dùng phím mũi tên để chọn vùng và làm nổi các đối tượng trong khung xem.</value>
+  </data>
+  <data name="Thread" xml:space="preserve">
+    <value>Màu chỉ</value>
+  </data>
+  <data name="ThreadGroup" xml:space="preserve">
+    <value>Chỉ {0}</value>
+  </data>
+  <data name="Region" xml:space="preserve">
+    <value>Vùng</value>
+  </data>
+  <data name="RegionId" xml:space="preserve">
+    <value>{0:0}</value>
+  </data>
+  <data name="AiSuggests" xml:space="preserve">
+    <value>AI gợi ý</value>
+  </data>
+  <data name="AppliedStitch" xml:space="preserve">
+    <value>Mũi xem trước</value>
+  </data>
+  <data name="ImageFormat" xml:space="preserve">
+    <value>Hãy chọn tệp PNG hoặc SVG.</value>
+  </data>
+  <data name="ImageMissing" xml:space="preserve">
+    <value>Không tìm thấy “{0}”. Hãy chọn lại tệp.</value>
+  </data>
+  <data name="ImageUnreadable" xml:space="preserve">
+    <value>Không đọc được “{0}”. Xuất lại ảnh ở dạng PNG hoặc SVG, hoặc chọn tệp khác.</value>
+  </data>
+  <data name="ImageEmpty" xml:space="preserve">
+    <value>Không còn hình sau khi bỏ nền. Thử xuất ảnh với nền trong suốt.</value>
+  </data>
+  <data name="ImageTooSmall" xml:space="preserve">
+    <value>Ảnh quá nhỏ hoặc mảnh để phân tích. Thử xuất ảnh lớn hơn.</value>
+  </data>
+  <data name="HeightLimit" xml:space="preserve">
+    <value>Chiều cao vượt {0} mm. Hãy giảm chiều rộng.</value>
+  </data>
+  <data name="NoRegions" xml:space="preserve">
+    <value>Không tìm thấy vùng đủ lớn để thêu. Thử tăng chiều rộng hoặc dùng ảnh đơn giản hơn.</value>
+  </data>
+  <data name="ModelUnavailable" xml:space="preserve">
+    <value>Model local bị thiếu hoặc không tương thích. Giải nén đầy đủ gói ứng dụng đúng phiên bản rồi thử lại.</value>
+  </data>
+  <data name="RunnerUnavailable" xml:space="preserve">
+    <value>Không khởi động được bộ chạy xem trước. Giải nén đầy đủ gói ứng dụng rồi thử lại.</value>
+  </data>
+  <data name="InvalidResult" xml:space="preserve">
+    <value>Bộ chạy xem trước trả dữ liệu không hợp lệ. Kiểm tra bộ chạy có cùng phiên bản với ứng dụng.</value>
+  </data>
+  <data name="AnalysisFailed" xml:space="preserve">
+    <value>Không hoàn tất được phân tích. Thử lại hoặc chọn ảnh đơn giản hơn.</value>
+  </data>
+</root>

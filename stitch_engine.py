@@ -1,5 +1,6 @@
 """Prepare artwork and classify regions for native digitizing."""
 
+import base64
 import gzip
 import json
 import math
@@ -11,7 +12,7 @@ import cv2
 import numpy as np
 
 
-from mau_theu import OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError, extract_regions, segment_colors
+from mau_theu import ArtworkError, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError, extract_regions, segment_colors
 
 
 MAX_COLOR_CLUSTERS = 12
@@ -43,14 +44,19 @@ def rasterize_svg(path):
     return svg_to_bytes(svg_string=markup, **size)
 
 
-def read_image(path, background):
+def decode_artwork(path):
     suffix = path.suffix.lower()
     if suffix not in (".png", ".svg"):
-        raise ValueError("Chỉ nhận ảnh PNG hoặc SVG.")
-    data = rasterize_svg(path) if suffix == ".svg" else path.read_bytes()
-    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
+        raise ArtworkError("image_format", "Chỉ nhận ảnh PNG hoặc SVG.")
+    try:
+        data = rasterize_svg(path) if suffix == ".svg" else path.read_bytes()
+        image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) if data else None
+    except FileNotFoundError as error:
+        raise ArtworkError("image_missing", str(error), file=path.name) from error
+    except (OSError, ValueError, RuntimeError, ElementTree.ParseError, cv2.error) as error:
+        raise ArtworkError("image_unreadable", str(error), file=path.name) from error
     if image is None:
-        raise ValueError(f"Không mở được {path}.")
+        raise ArtworkError("image_unreadable", f"Không mở được {path}.", file=path.name)
     if image.dtype == np.uint16:
         image = (image >> 8).astype(np.uint8)
     if image.ndim == 2:
@@ -63,6 +69,10 @@ def read_image(path, background):
         image = cv2.resize(image, (max(1, round(width * scale)), max(1, round(height * scale))),
                            interpolation=cv2.INTER_AREA)
 
+    return image
+
+
+def visible_pixels(image, background):
     visible = image[:, :, 3] >= 128
     opaque = image[:, :, 3] >= OPAQUE_ALPHA
     if opaque.sum() >= 0.80 * visible.sum():
@@ -85,12 +95,28 @@ def read_image(path, background):
                                                 components[:, 0], components[:, -1])))
             visible &= ~np.isin(components, edge_ids[edge_ids != 0])
 
+    return visible
+
+
+def source_preview(path):
+    image = decode_artwork(path)
+    height, width = image.shape[:2]
+    visible = visible_pixels(image, "auto")
+    x, y, artwork_width, artwork_height = cv2.boundingRect(visible.astype(np.uint8)) if visible.any() else (0, 0, width, height)
+    _, png = cv2.imencode(".png", image)
+    return {"png": base64.b64encode(png).decode("ascii"),
+            "frame": [x / width, y / height, artwork_width / width, artwork_height / height]}
+
+
+def read_image(path, background):
+    image = decode_artwork(path)
+    visible = visible_pixels(image, background)
     if not visible.any():
-        raise ValueError("Ảnh rỗng sau khi bỏ nền. Nếu cả ảnh là vùng cần thêu, dùng --background keep.")
+        raise ArtworkError("image_empty", "Ảnh rỗng sau khi bỏ nền. Nếu cả ảnh là vùng cần thêu, dùng --background keep.")
     image[:, :, 3] = np.where(visible, 255, 0)
     x, y, width, height = cv2.boundingRect(visible.astype(np.uint8))
     if min(width, height) < 4:
-        raise ValueError("Hình quá mảnh hoặc quá nhỏ để chia vùng.")
+        raise ArtworkError("image_too_small", "Hình quá mảnh hoặc quá nhỏ để chia vùng.")
     return image[y:y + height, x:x + width].copy()
 
 

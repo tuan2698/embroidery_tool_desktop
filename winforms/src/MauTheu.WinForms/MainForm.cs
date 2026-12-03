@@ -1,237 +1,391 @@
-using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json;
 using MauTheu.Application;
 using MauTheu.Domain;
+using MauTheu.Infrastructure;
 
 namespace MauTheu.WinForms;
 
 internal sealed class MainForm : Form
 {
-    private sealed record Choice<T>(string Label, T Value);
-
+    private const int WideWorkspace = 740;
+    private const int MinimumPreview = 320;
+    private const int MinimumRegions = 300;
     private readonly PreviewService previewService;
-    private readonly TextBox imagePath = new() { ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Ảnh PNG hoặc SVG" };
-    private readonly Button browse = new() { Text = "Chọn ảnh…", AutoSize = true };
-    private readonly ComboBox app = Choices<Choice<TargetSoftware>>([new("Wilcom e2", TargetSoftware.Wilcom), new("PE-DESIGN 11", TargetSoftware.PeDesign)]);
-    private readonly ComboBox fabric = Choices(FabricCatalog.TrialPresets.Select(preset => new Choice<FabricPreset>(preset.Name, preset)));
-    private readonly ComboBox stitch = Choices<Choice<StitchKind?>>([
-        new("Tự động theo từng vùng", null), new("Tatami / Fill", StitchKind.Tatami),
-        new("Satin", StitchKind.Satin), new("Mũi chạy", StitchKind.Run)]);
-    private readonly NumericUpDown width = new() { Minimum = 1, Maximum = 400, Value = 80, DecimalPlaces = 1, Dock = DockStyle.Fill };
-    private readonly CheckBox customAngle = new() { Text = "Đặt hướng phủ cố định", AutoSize = true };
-    private readonly NumericUpDown angle = new() { Minimum = 0, Maximum = 179, Value = 45, Dock = DockStyle.Fill };
-    private readonly Label fabricNote = new() { Dock = DockStyle.Fill, AutoSize = true, ForeColor = Color.FromArgb(75, 89, 97) };
-    private readonly Label status = new() { Dock = DockStyle.Fill, AutoSize = true, Text = "Chưa có ảnh để phân tích." };
-    private readonly Button analyze = new() { Text = "Phân tích ảnh", AutoSize = true, Enabled = false };
-    private readonly PlanCanvas preview = new();
-    private readonly DataGridView regions = new()
+    private readonly IArtworkPreviewEngine artworkEngine;
+    private readonly LanguagePreference languagePreference;
+    private readonly SetupPanel setup = new();
+    private readonly PreviewPanel preview = new();
+    private readonly RegionList regions = new();
+    private readonly Panel workspace = new() { Dock = DockStyle.Fill, Margin = Padding.Empty, TabIndex = 1 };
+    private readonly SplitContainer split = new()
     {
-        Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
-        RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-        AccessibleName = "Loại mũi cho từng vùng"
+        Dock = DockStyle.Fill, Margin = Padding.Empty, FixedPanel = FixedPanel.Panel2,
+        Panel1MinSize = 0, Panel2MinSize = 0, SplitterWidth = Style.Sm
     };
-    private CancellationTokenSource? currentAnalysis;
+    private readonly TableLayoutPanel stacked = Ui.Table();
+    private readonly TabControl tabs = new() { Dock = DockStyle.Fill, Margin = Padding.Empty, TabIndex = 1 };
+    private readonly TabPage regionsTab = new();
+    private readonly MenuStrip menu = new() { RenderMode = ToolStripRenderMode.System, TabIndex = 0 };
+    private readonly ToolStripMenuItem settings = new();
+    private readonly ToolStripMenuItem language = new();
+    private readonly ToolStripMenuItem english = new();
+    private readonly ToolStripMenuItem vietnamese = new();
+    private CancellationTokenSource? sourceLoad;
+    private CancellationTokenSource? analysis;
+    private bool cancelling;
+    private bool closing;
+    private bool? wide;
+    private int regionWidth = 400;
+    private string? artworkPath;
+    private string statusKey = "Welcome";
+    private string? inputErrorKey;
+    private PreviewFailure? artworkFailure;
+    private PreviewFailure? analysisFailure;
+    private string? selectedArtworkMessage;
 
-    public MainForm(PreviewService previewService)
+    public MainForm(PreviewService previewService, IArtworkPreviewEngine artworkEngine, LanguagePreference languagePreference)
     {
         this.previewService = previewService;
-        Text = "Mẫu thêu";
+        this.artworkEngine = artworkEngine;
+        this.languagePreference = languagePreference;
+        SuspendLayout();
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 10f);
-        ClientSize = new Size(1050, 690);
-        MinimumSize = new Size(830, 580);
-        BackColor = Color.FromArgb(245, 247, 246);
+        AutoScaleDimensions = new SizeF(96, 96);
+        Font = Style.Body;
+        ClientSize = new Size(1260, 760);
+        MinimumSize = new Size(700, 480);
 
-        TableLayoutPanel layout = new() { Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 2, RowCount = 2 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 324));
+        TableLayoutPanel layout = Ui.Table(2);
+        layout.Padding = new Padding(Style.Md);
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 296));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.Add(BuildSidebar(), 0, 0);
-        layout.Controls.Add(BuildPreview(), 1, 0);
-        status.Padding = new Padding(0, 9, 0, 0);
-        layout.Controls.Add(status, 0, 1);
-        layout.SetColumnSpan(status, 2);
+        setup.Margin = new Padding(0, 0, Style.Md, 0);
+        setup.TabIndex = 0;
+        layout.Controls.Add(setup, 0, 0);
+        layout.Controls.Add(workspace, 1, 0);
         Controls.Add(layout);
 
-        app.SelectedIndexChanged += (_, _) => ClearPreview();
-        width.ValueChanged += (_, _) => ClearPreview();
-        stitch.SelectedIndexChanged += (_, _) => { UpdateControls(); ClearPreview(); };
-        customAngle.CheckedChanged += (_, _) => { UpdateControls(); ClearPreview(); };
-        angle.ValueChanged += (_, _) => ClearPreview();
-        fabric.SelectedIndexChanged += (_, _) => UpdateFabric();
-        analyze.Click += Analyze;
-        FormClosing += (_, _) => currentAnalysis?.Cancel();
-        AcceptButton = analyze;
-        UpdateControls();
-        UpdateFabric();
-    }
+        stacked.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
+        stacked.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
+        tabs.TabPages.Add(regionsTab);
+        stacked.Controls.Add(tabs, 0, 1);
 
-    private Control BuildSidebar()
-    {
-        Panel scroll = new() { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0, 0, 16, 0) };
-        TableLayoutPanel panel = new() { Dock = DockStyle.Top, Padding = new Padding(0, 0, 8, 0),
-                                                     ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        void Add(Control item)
+        language.DropDownItems.AddRange([english, vietnamese]);
+        settings.DropDownItems.Add(language);
+        menu.Items.Add(settings);
+        Controls.Add(menu);
+        MainMenuStrip = menu;
+        english.Click += (_, _) => ChooseLanguage("en");
+        vietnamese.Click += (_, _) => ChooseLanguage("vi");
+        setup.ArtworkPicked += SelectArtwork;
+        setup.ArtworkRejected += key => { inputErrorKey = key; UpdateFeedback(); };
+        setup.InputChanged += InputsChanged;
+        setup.AnalyzeRequested += Analyze;
+        preview.RegionPicked += id => SelectRegion(id, fromList: false);
+        regions.RegionPicked += id => SelectRegion(id, fromList: true);
+        split.SplitterMoving += (_, e) =>
         {
-            panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            panel.Controls.Add(item, 0, panel.RowCount++);
-        }
-        void Field(string name, Control control)
-        {
-            Add(new Label { Text = name, AutoSize = true, Margin = new Padding(0, 12, 0, 2) });
-            Add(control);
-        }
-
-        Add(new Label { Text = "Chuẩn bị mẫu thêu", AutoSize = true, Font = new Font(Font.FontFamily, 16f, FontStyle.Bold) });
-        TableLayoutPanel artwork = new() { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2 };
-        artwork.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        artwork.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        browse.Click += (_, _) => ChooseFile();
-        artwork.Controls.Add(imagePath, 0, 0);
-        artwork.Controls.Add(browse, 1, 0);
-        Field("Ảnh gốc", artwork);
-        Field("Phần mềm thêu", app);
-        Field("Chiều rộng thêu (mm)", width);
-        Field("Loại vải", fabric);
-        panel.SizeChanged += (_, _) => fabricNote.MaximumSize = new Size(Math.Max(160, panel.ClientSize.Width - 10), 0);
-        Add(fabricNote);
-        Field("Loại mũi", stitch);
-        Add(customAngle);
-        Field("Hướng phủ (°)", angle);
-        analyze.Margin = new Padding(0, 16, 0, 8);
-        Add(analyze);
-        scroll.Controls.Add(panel);
-        return scroll;
-    }
-
-    private Control BuildPreview()
-    {
-        TableLayoutPanel panel = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.White };
-        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 145));
-        panel.Controls.Add(new Label
-        {
-            Text = "Biên vùng và hướng mũi dự kiến", Dock = DockStyle.Fill, AutoSize = true,
-            Margin = new Padding(12), Font = new Font(Font, FontStyle.Bold)
-        }, 0, 0);
-        panel.Controls.Add(preview, 0, 1);
-        regions.Columns.Add("region", "Vùng");
-        regions.Columns.Add("model", "AI gợi ý");
-        regions.Columns.Add("current", "Mũi xem trước");
-        regions.Columns.Add("color", "Màu");
-        panel.Controls.Add(regions, 0, 2);
-        return panel;
-    }
-
-    private static ComboBox Choices<T>(IEnumerable<T> options)
-    {
-        ComboBox field = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, DisplayMember = "Label" };
-        field.Items.AddRange(options.Cast<object>().ToArray());
-        field.SelectedIndex = 0;
-        return field;
-    }
-
-    private void ChooseFile()
-    {
-        using OpenFileDialog dialog = new()
-        {
-            Title = "Chọn artwork gốc",
-            Filter = "Artwork PNG hoặc SVG (*.png;*.svg)|*.png;*.svg",
-            CheckFileExists = true
+            if (e.SplitX < Style.Dip(split, MinimumPreview)
+                || split.Width - e.SplitX - split.SplitterWidth < Style.Dip(split, MinimumRegions))
+                e.Cancel = true;
         };
-        if (dialog.ShowDialog(this) == DialogResult.OK)
+        split.SplitterMoved += (_, _) =>
         {
-            imagePath.Text = dialog.FileName;
-            ClearPreview();
-            UpdateControls();
+            if (wide == true)
+                regionWidth = (int)Math.Round(split.Panel2.Width * 96.0 / split.DeviceDpi);
+        };
+        workspace.SizeChanged += (_, _) => ApplyLayout();
+        workspace.DpiChangedAfterParent += (_, _) => ApplyLayout();
+
+        ApplyLanguage();
+        ApplyPalette();
+        UpdateControls();
+        ResumeLayout(true);
+        ApplyLayout();
+    }
+
+    private void ApplyLayout()
+    {
+        if (workspace.ClientSize.Width <= 1) return;
+        bool nextWide = workspace.ClientSize.Width >= Style.Dip(workspace, WideWorkspace);
+        if (nextWide == wide)
+        {
+            if (nextWide) KeepSplitterUsable();
+            return;
+        }
+
+        bool focusPreview = preview.ContainsFocus;
+        bool focusRegions = regions.ContainsFocus;
+        wide = nextWide;
+        workspace.SuspendLayout();
+        try
+        {
+            workspace.Controls.Clear();
+            if (nextWide)
+            {
+                workspace.Controls.Add(split);
+                split.Panel1.Controls.Add(preview);
+                split.Panel2.Controls.Add(regions);
+                regions.ShowHeading(true);
+            }
+            else
+            {
+                workspace.Controls.Add(stacked);
+                stacked.Controls.Add(preview, 0, 0);
+                regionsTab.Controls.Add(regions);
+                regions.ShowHeading(false);
+            }
+        }
+        finally { workspace.ResumeLayout(true); }
+        if (nextWide) KeepSplitterUsable(restore: true);
+        if (focusPreview) preview.SelectNextControl(null, true, true, true, false);
+        if (focusRegions) regions.SelectNextControl(null, true, true, true, false);
+    }
+
+    private void KeepSplitterUsable(bool restore = false)
+    {
+        int minimum = Style.Dip(split, MinimumPreview);
+        int maximum = split.Width - split.SplitterWidth - Style.Dip(split, MinimumRegions);
+        if (maximum < minimum) return;
+        int desired = restore ? split.Width - split.SplitterWidth - Style.Dip(split, regionWidth) : split.SplitterDistance;
+        int clamped = Math.Clamp(desired, minimum, maximum);
+        if (clamped != split.SplitterDistance) split.SplitterDistance = clamped;
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        Rectangle workArea = Screen.FromControl(this).WorkingArea;
+        int margin = Style.Dip(this, Style.Lg);
+        Size size = new(Math.Min(Width, workArea.Width - margin), Math.Min(Height, workArea.Height - margin));
+        if (size != Size)
+            Bounds = new Rectangle(workArea.X + (workArea.Width - size.Width) / 2,
+                workArea.Y + (workArea.Height - size.Height) / 2, size.Width, size.Height);
+    }
+
+    private void ChooseLanguage(string cultureName)
+    {
+        CultureInfo culture = LanguagePreference.Resolve(cultureName);
+        if (Ui.Language.Name == culture.Name) return;
+
+        CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        ApplyLanguage();
+        try { languagePreference.Save(culture); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError(error.ToString());
+            MessageBox.Show(this, Ui.Text("LanguageSaveError"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
-    private void ClearPreview()
+    private void ApplyLanguage()
     {
-        preview.SetPlan(null);
-        regions.Rows.Clear();
-        if (currentAnalysis is null)
-            status.Text = imagePath.Text.Length > 0 ? "Sẵn sàng phân tích bằng model local." : "Chưa có ảnh để phân tích.";
+        SuspendLayout();
+        try
+        {
+            Text = Ui.Text("Title");
+            settings.Text = Ui.Text("Settings");
+            language.Text = Ui.Text("Language");
+            english.Text = Ui.Text("English");
+            vietnamese.Text = Ui.Text("Vietnamese");
+            english.Checked = Ui.Language.TwoLetterISOLanguageName == "en";
+            vietnamese.Checked = !english.Checked;
+            regionsTab.Text = Ui.Text("Regions");
+            setup.ApplyLanguage();
+            preview.ApplyLanguage();
+            regions.ApplyLanguage();
+            UpdateFeedback();
+        }
+        finally { ResumeLayout(true); }
     }
 
-    private void UpdateControls()
+    private void ApplyPalette()
     {
-        bool busy = currentAnalysis is not null;
-        app.Enabled = fabric.Enabled = stitch.Enabled = width.Enabled = browse.Enabled = !busy;
-        customAngle.Enabled = !busy && ((Choice<StitchKind?>)stitch.SelectedItem!).Value != StitchKind.Run;
-        angle.Enabled = customAngle.Enabled && customAngle.Checked;
-        analyze.Text = busy ? "Dừng phân tích" : "Phân tích ảnh";
-        analyze.Enabled = busy || imagePath.Text.Length > 0;
+        BackColor = Style.Background;
+        ForeColor = Style.Text;
+        menu.BackColor = Style.Background;
+        setup.ApplyPalette();
+        preview.ApplyPalette();
+        regions.ApplyPalette();
+        UpdateFeedback();
     }
 
-    private void UpdateFabric()
+    protected override void OnSystemColorsChanged(EventArgs e)
     {
-        FabricPreset value = ((Choice<FabricPreset>)fabric.SelectedItem!).Value;
-        string spacing = value.TrialTatamiSpacingMm.ToString("0.00", CultureInfo.GetCultureInfo("vi-VN"));
-        fabricNote.Text = $"Tatami thử {spacing} mm · Satin ưu tiên tự động. {value.TrialNote}";
+        base.OnSystemColorsChanged(e);
+        ApplyPalette();
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        ApplyLayout();
+    }
+
+    private async void SelectArtwork(string path)
+    {
+        sourceLoad?.Cancel();
+        artworkPath = path;
+        artworkFailure = analysisFailure = null;
+        inputErrorKey = null;
+        setup.SetArtwork(path);
+        preview.ResetArtwork();
+        regions.SetPlan(null, setup.Target);
+        selectedArtworkMessage = "LoadingSource";
+        statusKey = "Ready";
+        UpdateFeedback();
+        UpdateControls();
+
+        using CancellationTokenSource operation = new(TimeSpan.FromSeconds(30));
+        sourceLoad = operation;
+        try
+        {
+            ArtworkPreview artwork = await artworkEngine.LoadArtworkAsync(path, operation.Token);
+            if (!IsCurrentSource(operation)) return;
+            preview.SetSource(artwork);
+            selectedArtworkMessage = null;
+        }
+        catch (OperationCanceledException)
+        {
+            if (IsCurrentSource(operation))
+                selectedArtworkMessage = "SourceTimeout";
+        }
+        catch (Exception error) when (error is PreviewFailure or ArgumentException or IOException
+                                      or System.Runtime.InteropServices.ExternalException)
+        {
+            if (IsCurrentSource(operation))
+            {
+                artworkFailure = error as PreviewFailure
+                    ?? new PreviewFailure(PreviewError.ImageUnreadable, error.Message, Path.GetFileName(path), inner: error);
+                Trace.TraceError(error.ToString());
+                selectedArtworkMessage = "SourceUnavailable";
+            }
+        }
+        finally
+        {
+            if (IsCurrentSource(operation))
+            {
+                sourceLoad = null;
+                UpdateFeedback();
+            }
+        }
+    }
+
+    private bool IsCurrentSource(CancellationTokenSource operation) => !closing && !IsDisposed && sourceLoad == operation;
+
+    private void InputsChanged()
+    {
+        analysisFailure = null;
+        inputErrorKey = null;
+        preview.MarkStale();
+        statusKey = artworkPath is null ? "Welcome" : "Ready";
+        UpdateFeedback();
+    }
+
+    private void SelectRegion(int? id, bool fromList)
+    {
+        if (!fromList) regions.SelectRegion(id);
+        preview.SelectRegion(id, showPlan: fromList);
     }
 
     private async void Analyze(object? sender, EventArgs e)
     {
-        if (currentAnalysis is { } running)
+        if (analysis is { } running)
         {
+            cancelling = true;
+            statusKey = "Cancelling";
+            UpdateControls();
+            UpdateFeedback();
             running.Cancel();
             return;
         }
+        if (artworkPath is null || closing) return;
 
-        string selectedImage = imagePath.Text;
-        StitchKind? selectedStitch = ((Choice<StitchKind?>)stitch.SelectedItem!).Value;
-        TargetSoftware selectedApp = ((Choice<TargetSoftware>)app.SelectedItem!).Value;
-        decimal? fixedAngle = customAngle.Enabled && customAngle.Checked ? angle.Value : null;
-        ClearPreview();
         using CancellationTokenSource operation = new(TimeSpan.FromMinutes(1));
-        currentAnalysis = operation;
+        analysis = operation;
+        analysisFailure = null;
+        inputErrorKey = null;
+        statusKey = "Analyzing";
         UpdateControls();
-        status.Text = "Đang phân tích trên máy…";
+        UpdateFeedback();
         try
         {
-            EmbroideryPlan plan = await previewService.AnalyzeAsync(selectedImage, selectedApp, width.Value,
-                                                              selectedStitch, fixedAngle, operation.Token);
-            if (IsDisposed || imagePath.Text != selectedImage)
-                return;
-            preview.SetPlan(plan);
-            foreach (RegionAdvice region in plan.Regions.OrderBy(region => region.Region))
-                regions.Rows.Add(region.Region, StitchName(region.Prediction), StitchName(region.Applied), region.ThreadColor);
-            status.Text = $"{plan.WidthMm:0.#} × {plan.HeightMm:0.#} mm · {plan.ColorCount} màu · {plan.Regions.Count} vùng nguồn · "
-                        + $"{plan.Shapes.Count} đối tượng dự kiến. "
-                        + (plan.Simplified ? "Đã giản lược màu hoặc chi tiết nhỏ trong ảnh." : "Thông số theo vải dùng để thêu thử.");
+            EmbroideryPlan result = await previewService.AnalyzeAsync(artworkPath, setup.Target, setup.DesignWidth,
+                setup.StitchOverride, setup.FixedAngle, operation.Token);
+            if (closing || IsDisposed) return;
+            operation.Token.ThrowIfCancellationRequested();
+            preview.SetPlan(result);
+            regions.SetPlan(result, setup.Target);
+            preview.SelectRegion(null);
+            statusKey = "AnalysisComplete";
         }
         catch (OperationCanceledException)
         {
-            if (!IsDisposed)
-                status.Text = "Đã dừng hoặc quá thời gian phân tích.";
+            statusKey = cancelling ? "Cancelled" : "AnalysisTimeout";
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or Win32Exception
-                                         or InvalidOperationException or ArgumentException or JsonException)
+        catch (Exception error) when (error is PreviewFailure or ArgumentException or IOException)
         {
-            if (!IsDisposed)
-                status.Text = error.Message;
+            Trace.TraceError(error.ToString());
+            analysisFailure = error as PreviewFailure
+                ?? new PreviewFailure(PreviewError.AnalysisFailed, error.Message, inner: error);
+            statusKey = "Ready";
         }
         finally
         {
-            currentAnalysis = null;
-            if (!IsDisposed)
+            analysis = null;
+            cancelling = false;
+            if (!closing && !IsDisposed)
+            {
                 UpdateControls();
+                UpdateFeedback();
+            }
         }
     }
 
-    private static string StitchName(StitchKind? name) => name switch
+    private void UpdateControls()
     {
-        StitchKind.Tatami => "Tatami / Fill",
-        StitchKind.Satin => "Satin",
-        StitchKind.Run => "Mũi chạy",
-        _ => "Bỏ qua"
-    };
+        setup.SetBusy(analysis is not null, cancelling);
+        AcceptButton = analysis is null ? setup.AnalyzeButton : null;
+    }
+
+    private void UpdateFeedback()
+    {
+        PreviewFailure? failure = analysisFailure ?? artworkFailure;
+        bool imageFailure = failure?.Code is PreviewError.ImageFormat or PreviewError.ImageMissing
+            or PreviewError.ImageUnreadable or PreviewError.ImageEmpty or PreviewError.ImageTooSmall;
+        bool widthFailure = failure?.Code == PreviewError.HeightLimit;
+        string? fieldMessage = inputErrorKey is not null ? Ui.Text(inputErrorKey) : imageFailure ? Ui.Failure(failure!) : null;
+        setup.SetArtworkError(fieldMessage);
+        setup.SetWidthError(widthFailure ? Ui.Failure(failure!) : null);
+        bool operationFailure = failure is not null && !imageFailure && !widthFailure && analysis is null;
+        string status = operationFailure ? Ui.Failure(failure!)
+            : analysis is null && (imageFailure || widthFailure) ? "" : Ui.Text(statusKey);
+        setup.SetStatus(status, operationFailure || statusKey == "AnalysisTimeout");
+        preview.SetSourceMessage(selectedArtworkMessage ?? "EmptyCanvas");
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (!e.Cancel)
+        {
+            closing = true;
+            analysis?.Cancel();
+            sourceLoad?.Cancel();
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            if (split.Parent is null) split.Dispose();
+            if (stacked.Parent is null) stacked.Dispose();
+        }
+        base.Dispose(disposing);
+    }
 }

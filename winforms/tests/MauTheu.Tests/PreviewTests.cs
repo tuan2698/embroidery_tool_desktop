@@ -27,7 +27,7 @@ public sealed class PreviewTests
         var arguments = PythonPreviewEngine.BuildCommand("runner", request).ArgumentList;
         Assert.Equal(new[]
         {
-            "-B", "-X", "utf8", Path.Combine("runner", "ve_theu.py"), request.ArtworkPath,
+            "-B", "-X", "utf8", Path.Combine("runner", "ve_theu.py"), request.ArtworkPath, "--json-errors",
             "--app", cliValue, "--width-mm", "80.5", "--stitch", "TATAMI", "--plan", "--fill-angle", "35.5"
         }, arguments.ToArray());
     }

@@ -1,0 +1,357 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Embroidery Artwork</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settin&amp;gs</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>&amp;Language</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>&amp;English</value>
+  </data>
+  <data name="Vietnamese" xml:space="preserve">
+    <value>&amp;Tiếng Việt</value>
+  </data>
+  <data name="LanguageSaveError" xml:space="preserve">
+    <value>The display language changed for this session. Check that the app can write to your local settings folder to save it.</value>
+  </data>
+  <data name="Setup" xml:space="preserve">
+    <value>Setup</value>
+  </data>
+  <data name="Artwork" xml:space="preserve">
+    <value>Source artwork</value>
+  </data>
+  <data name="NoArtwork" xml:space="preserve">
+    <value>No file selected</value>
+  </data>
+  <data name="FileAccessible" xml:space="preserve">
+    <value>Source file: {0}</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>&amp;Choose image…</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>&amp;Change image…</value>
+  </data>
+  <data name="DropHint" xml:space="preserve">
+    <value>Drop one PNG or SVG here.</value>
+  </data>
+  <data name="DropError" xml:space="preserve">
+    <value>Drop a single PNG or SVG file.</value>
+  </data>
+  <data name="DialogTitle" xml:space="preserve">
+    <value>Choose source artwork</value>
+  </data>
+  <data name="DialogFilter" xml:space="preserve">
+    <value>PNG or SVG artwork (*.png;*.svg)|*.png;*.svg</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>&amp;Target software</value>
+  </data>
+  <data name="Wilcom" xml:space="preserve">
+    <value>Wilcom e2</value>
+  </data>
+  <data name="PeDesign" xml:space="preserve">
+    <value>PE-DESIGN 11</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>&amp;Width (mm)</value>
+  </data>
+  <data name="Fabric" xml:space="preserve">
+    <value>Fa&amp;bric</value>
+  </data>
+  <data name="FabricCotton" xml:space="preserve">
+    <value>Woven cotton</value>
+  </data>
+  <data name="FabricPique" xml:space="preserve">
+    <value>Polo / piqué</value>
+  </data>
+  <data name="FabricJersey" xml:space="preserve">
+    <value>Jersey / stretch knit</value>
+  </data>
+  <data name="FabricDenim" xml:space="preserve">
+    <value>Heavy denim / twill</value>
+  </data>
+  <data name="FabricFleece" xml:space="preserve">
+    <value>Fleece</value>
+  </data>
+  <data name="FabricTerry" xml:space="preserve">
+    <value>Terry cloth</value>
+  </data>
+  <data name="FabricTrial" xml:space="preserve">
+    <value>Trial Tatami spacing {0:0.00} mm. {1}</value>
+  </data>
+  <data name="NoteCotton" xml:space="preserve">
+    <value>Start with light underlay suited to the region width.</value>
+  </data>
+  <data name="NotePique" xml:space="preserve">
+    <value>Try cut-away backing and edge-run underlay. Wide areas may need zigzag.</value>
+  </data>
+  <data name="NoteJersey" xml:space="preserve">
+    <value>Try soft cut-away backing and hoop the fabric without stretching it.</value>
+  </data>
+  <data name="NoteDenim" xml:space="preserve">
+    <value>Try wider row spacing. Keep overlapping layers off thick seams.</value>
+  </data>
+  <data name="NoteFleece" xml:space="preserve">
+    <value>Try cut-away backing and water-soluble topping to keep stitches above the pile.</value>
+  </data>
+  <data name="NoteTerry" xml:space="preserve">
+    <value>Try water-soluble topping and enough underlay to carry the stitches over the loops.</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>Ad&amp;vanced</value>
+  </data>
+  <data name="CollapsedAutoAngle" xml:space="preserve">
+    <value>{0} · automatic direction</value>
+  </data>
+  <data name="CollapsedFixedAngle" xml:space="preserve">
+    <value>{0} · {1:0}° direction</value>
+  </data>
+  <data name="StitchType" xml:space="preserve">
+    <value>&amp;Stitch type</value>
+  </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Automatic per region</value>
+  </data>
+  <data name="Tatami" xml:space="preserve">
+    <value>Tatami</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>Fill Stitch</value>
+  </data>
+  <data name="Satin" xml:space="preserve">
+    <value>Satin</value>
+  </data>
+  <data name="PeSatin" xml:space="preserve">
+    <value>Satin Stitch</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="PeRun" xml:space="preserve">
+    <value>Running Stitch</value>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="PeStitchNote" xml:space="preserve">
+    <value>Fill and Satin apply to regions. Running Stitch follows a line.</value>
+  </data>
+  <data name="FixedAngle" xml:space="preserve">
+    <value>Fi&amp;xed direction</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>A&amp;ngle (°)</value>
+  </data>
+  <data name="RunAngleNote" xml:space="preserve">
+    <value>Run follows the outlines, so the angle is unavailable.</value>
+  </data>
+  <data name="AutoAngleNote" xml:space="preserve">
+    <value>Automatic direction follows the shape of each region.</value>
+  </data>
+  <data name="FixedAngleNote" xml:space="preserve">
+    <value>The entered angle applies to fill objects in the preview.</value>
+  </data>
+  <data name="Analyze" xml:space="preserve">
+    <value>&amp;Analyze image</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Sto&amp;p analysis</value>
+  </data>
+  <data name="Stopping" xml:space="preserve">
+    <value>Stopping…</value>
+  </data>
+  <data name="AnalyzeTip" xml:space="preserve">
+    <value>Analyze the artwork using the offline model.</value>
+  </data>
+  <data name="StopTip" xml:space="preserve">
+    <value>Stop the current analysis and keep your inputs.</value>
+  </data>
+  <data name="Welcome" xml:space="preserve">
+    <value>Choose an artwork file to begin.</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Ready to analyze.</value>
+  </data>
+  <data name="Analyzing" xml:space="preserve">
+    <value>Analyzing on this computer…</value>
+  </data>
+  <data name="Cancelling" xml:space="preserve">
+    <value>Stopping analysis…</value>
+  </data>
+  <data name="Cancelled" xml:space="preserve">
+    <value>Analysis stopped. You can analyze again.</value>
+  </data>
+  <data name="AnalysisTimeout" xml:space="preserve">
+    <value>Analysis timed out. Try again or use simpler artwork.</value>
+  </data>
+  <data name="AnalysisComplete" xml:space="preserve">
+    <value>Analysis complete. Select a region to review it.</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Original" xml:space="preserve">
+    <value>&amp;Original</value>
+  </data>
+  <data name="Plan" xml:space="preserve">
+    <value>Region p&amp;lan</value>
+  </data>
+  <data name="OriginalTip" xml:space="preserve">
+    <value>Show the source artwork at the current zoom and position.</value>
+  </data>
+  <data name="PlanTip" xml:space="preserve">
+    <value>Show the planned outlines and colors at the current zoom and position.</value>
+  </data>
+  <data name="Fit" xml:space="preserve">
+    <value>&amp;Fit</value>
+  </data>
+  <data name="FitTip" xml:space="preserve">
+    <value>Fit the artwork in the preview.</value>
+  </data>
+  <data name="ZoomIn" xml:space="preserve">
+    <value>+</value>
+  </data>
+  <data name="ZoomOut" xml:space="preserve">
+    <value>−</value>
+  </data>
+  <data name="ZoomInTip" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="ZoomOutTip" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="ZoomPercent" xml:space="preserve">
+    <value>{0:P0}</value>
+  </data>
+  <data name="Directions" xml:space="preserve">
+    <value>Stitch &amp;direction</value>
+  </data>
+  <data name="DirectionsTip" xml:space="preserve">
+    <value>Show estimated fill directions. Select a region to see its directions alone.</value>
+  </data>
+  <data name="CanvasAccessible" xml:space="preserve">
+    <value>Artwork preview canvas</value>
+  </data>
+  <data name="CanvasTip" xml:space="preserve">
+    <value>Scroll to zoom. Drag or use arrow keys to pan. Select a region here or in the regions list.</value>
+  </data>
+  <data name="EmptyCanvas" xml:space="preserve">
+    <value>Choose a PNG or SVG to preview it.</value>
+  </data>
+  <data name="LoadingSource" xml:space="preserve">
+    <value>Loading source artwork…</value>
+  </data>
+  <data name="SourceUnavailable" xml:space="preserve">
+    <value>Source preview unavailable. Check the setup panel for details.</value>
+  </data>
+  <data name="SourceTimeout" xml:space="preserve">
+    <value>Artwork preview timed out. Choose the image again to retry.</value>
+  </data>
+  <data name="NoSize" xml:space="preserve">
+    <value>Size (mm): —</value>
+  </data>
+  <data name="NoRegionsMetric" xml:space="preserve">
+    <value>Regions: —</value>
+  </data>
+  <data name="NoObjects" xml:space="preserve">
+    <value>Objects: —</value>
+  </data>
+  <data name="DesignSize" xml:space="preserve">
+    <value>Size: {0:0.#} × {1:0.#} mm</value>
+  </data>
+  <data name="RegionCount" xml:space="preserve">
+    <value>Regions: {0:N0}</value>
+  </data>
+  <data name="ObjectCount" xml:space="preserve">
+    <value>Objects: {0:N0}</value>
+  </data>
+  <data name="Simplified" xml:space="preserve">
+    <value>The analysis simplified some colors or small details. Compare with the original.</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Settings changed. Analyze again to update this preview.</value>
+  </data>
+  <data name="StaleSimplified" xml:space="preserve">
+    <value>Settings changed. Analyze again to update this preview. The displayed plan has simplified details.</value>
+  </data>
+  <data name="Regions" xml:space="preserve">
+    <value>Regions</value>
+  </data>
+  <data name="EmptyRegions" xml:space="preserve">
+    <value>Analyze the artwork to see its regions.</value>
+  </data>
+  <data name="RegionsAccessible" xml:space="preserve">
+    <value>Artwork regions grouped by thread color</value>
+  </data>
+  <data name="RegionsDescription" xml:space="preserve">
+    <value>Use the arrow keys to select a region and highlight its objects in the preview.</value>
+  </data>
+  <data name="Thread" xml:space="preserve">
+    <value>Thread</value>
+  </data>
+  <data name="ThreadGroup" xml:space="preserve">
+    <value>Thread {0}</value>
+  </data>
+  <data name="Region" xml:space="preserve">
+    <value>Region</value>
+  </data>
+  <data name="RegionId" xml:space="preserve">
+    <value>{0:0}</value>
+  </data>
+  <data name="AiSuggests" xml:space="preserve">
+    <value>AI suggests</value>
+  </data>
+  <data name="AppliedStitch" xml:space="preserve">
+    <value>Preview stitch</value>
+  </data>
+  <data name="ImageFormat" xml:space="preserve">
+    <value>Choose a PNG or SVG file.</value>
+  </data>
+  <data name="ImageMissing" xml:space="preserve">
+    <value>Could not find “{0}”. Choose the file again.</value>
+  </data>
+  <data name="ImageUnreadable" xml:space="preserve">
+    <value>Could not read “{0}”. Re-export it as PNG or SVG, or choose another file.</value>
+  </data>
+  <data name="ImageEmpty" xml:space="preserve">
+    <value>No visible artwork remained after background removal. Try exporting with a transparent background.</value>
+  </data>
+  <data name="ImageTooSmall" xml:space="preserve">
+    <value>The artwork is too small or thin to analyze. Try a larger export.</value>
+  </data>
+  <data name="HeightLimit" xml:space="preserve">
+    <value>The resulting height exceeds {0} mm. Reduce the width.</value>
+  </data>
+  <data name="NoRegions" xml:space="preserve">
+    <value>No regions large enough to embroider were found. Try a larger width or simpler artwork.</value>
+  </data>
+  <data name="ModelUnavailable" xml:space="preserve">
+    <value>The local model is missing or incompatible. Extract the complete matching app package and try again.</value>
+  </data>
+  <data name="RunnerUnavailable" xml:space="preserve">
+    <value>The local preview runner could not start. Extract the complete app package and try again.</value>
+  </data>
+  <data name="InvalidResult" xml:space="preserve">
+    <value>The preview runner returned invalid data. Check that the runner matches this app version.</value>
+  </data>
+  <data name="AnalysisFailed" xml:space="preserve">
+    <value>Analysis could not finish. Try again or choose simpler artwork.</value>
+  </data>
+</root>

@@ -6,6 +6,7 @@ import math
 import cv2
 import numpy as np
 
+from mau_theu import ArtworkError
 from stitch_engine import artwork_regions, classify, running_paths
 
 
@@ -77,7 +78,7 @@ def create_shapes(args, model):
     height, width = image.shape[:2]
     scale = args.width_mm / width
     if height * scale > 400:
-        raise ValueError("Chiều cao vượt 400 mm. Giảm --width-mm.")
+        raise ArtworkError("height_limit", "Chiều cao vượt 400 mm. Giảm --width-mm.", limit=400)
     center = np.asarray(((width - 1) / 2, (height - 1) / 2))
     shapes = []
     summary = []
@@ -141,7 +142,7 @@ def create_shapes(args, model):
 
     shapes.extend(outline_shapes)
     if not shapes:
-        raise ValueError("Không tìm thấy hình có thể vẽ.")
+        raise ArtworkError("no_regions", "Không tìm thấy hình có thể vẽ.")
     # These limits bound the number of mouse actions in native drawing.
     if not args.plan:
         points = sum(len(shape.outline) + sum(map(len, shape.holes)) for shape in shapes)

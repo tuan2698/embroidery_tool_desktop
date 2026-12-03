@@ -50,4 +50,4 @@ public sealed class PreviewRequest
     public decimal? AngleOverride { get; }
 }
 
-public sealed record FabricPreset(string Name, decimal TrialTatamiSpacingMm, string TrialNote);
+public sealed record FabricPreset(string Id, decimal TrialTatamiSpacingMm);
