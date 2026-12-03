@@ -88,10 +88,11 @@ def measure_region(mask, mm_per_pixel):
     ], distance
 
 
-def extract_regions(args, image=None, *, trim_excess=False):
+def extract_regions(args, image=None, *, trim_excess=False, color_map=None):
     if image is None:
         image = read_artwork(args.image)
-    color_map = segment_colors(image, args.colors)
+    if color_map is None:
+        color_map = segment_colors(image, args.colors)
     _, _, artwork_width, _ = cv2.boundingRect((color_map >= 0).astype(np.uint8))
     mm_per_pixel = args.width_mm / artwork_width
     min_area_px = max(3, math.ceil(args.min_area_mm2 / mm_per_pixel ** 2))

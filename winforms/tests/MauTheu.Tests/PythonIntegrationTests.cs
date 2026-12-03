@@ -66,6 +66,95 @@ public sealed class PythonIntegrationTests
         Assert.NotEmpty(plan.Shapes);
     }
 
+    [PythonTheory]
+    [InlineData(TargetSoftware.Wilcom, 6)]
+    [InlineData(TargetSoftware.PeDesign, 9)]
+    public async Task TextureFlattensToTheSameRegionsAsFlatArtwork(TargetSoftware software, int objectCount)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        PreviewService service = CreateService();
+        EmbroideryPlan flat = await AnalyzeFixture(service, software, "mau-phang.png", timeout.Token);
+        EmbroideryPlan textured = await AnalyzeFixture(service, software, "mau-co-texture.png", timeout.Token);
+
+        Assert.False(flat.Simplified);
+        Assert.True(textured.Simplified);
+        Assert.Equal(4, flat.ColorCount);
+        Assert.Equal(flat.ColorCount, textured.ColorCount);
+        Assert.Equal(6, flat.Regions.Count);
+        Assert.Equal(flat.Regions.Count, textured.Regions.Count);
+        Assert.Equal(objectCount, textured.Shapes.Count);
+        Assert.Equal(flat.Shapes.Count, textured.Shapes.Count);
+
+        // Probe the rendered geometry at the centers of the fixture details, in design millimeters.
+        Assert.DoesNotContain(textured.Shapes, shape => Covers(shape, new(-0.7f, 18.5f)));
+        Assert.Single(textured.Shapes, shape => Covers(shape, new(0, 7)));
+        EmbroideryShape leftEye = Assert.Single(textured.Shapes, shape => Covers(shape, new(-14, -7.3f)));
+        EmbroideryShape rightEye = Assert.Single(textured.Shapes, shape => Covers(shape, new(10.7f, -7.3f)));
+        Assert.Equal("#2D303D", leftEye.ThreadColor);
+        Assert.Equal(leftEye.ThreadColor, rightEye.ThreadColor);
+        Assert.NotEqual(leftEye.Region, rightEye.Region);
+        Assert.Equal("#F09A9D", Assert.Single(textured.Shapes, shape => Covers(shape, new(-20.5f, 0.8f))).ThreadColor);
+        Assert.Equal("#F09A9D", Assert.Single(textured.Shapes, shape => Covers(shape, new(17.4f, 0.8f))).ThreadColor);
+        Assert.Equal("#F2C75D", Assert.Single(textured.Shapes, shape => Covers(shape, new(35.5f, 23.8f))).ThreadColor);
+    }
+
+    [PythonTheory]
+    [InlineData(TargetSoftware.Wilcom)]
+    [InlineData(TargetSoftware.PeDesign)]
+    public async Task NearColorsShareThreadWithoutJoiningSeparatedRegions(TargetSoftware software)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        EmbroideryPlan plan = await AnalyzeFixture(CreateService(), software, "mau-gan-mau.png", timeout.Token);
+
+        Assert.Equal(2, plan.ColorCount);
+        Assert.Equal(3, plan.Regions.Count);
+        Assert.Equal(3, plan.Shapes.Count);
+        EmbroideryShape left = Assert.Single(plan.Shapes, shape => Covers(shape, new(-29, 0)));
+        EmbroideryShape right = Assert.Single(plan.Shapes, shape => Covers(shape, new(4.4f, 0)));
+        Assert.Equal(left.ThreadColor, right.ThreadColor);
+        Assert.NotEqual(left.Region, right.Region);
+        Assert.DoesNotContain(plan.Shapes, shape => Covers(shape, new(-12, 0)));
+    }
+
+    [PythonTheory]
+    [InlineData(TargetSoftware.Wilcom)]
+    [InlineData(TargetSoftware.PeDesign)]
+    public async Task DistinctColorsAndSmallContrastAccentAreKept(TargetSoftware software)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        EmbroideryPlan plan = await AnalyzeFixture(CreateService(), software, "mau-nhieu-mau.png", timeout.Token);
+
+        Assert.Equal(8, plan.ColorCount);
+        Assert.Equal(8, plan.Regions.Count);
+        EmbroideryShape accent = Assert.Single(plan.Shapes, shape => Covers(shape, new(-0.15f, -0.37f)));
+        Assert.Equal("#20171B", accent.ThreadColor);
+    }
+
+    private static Task<EmbroideryPlan> AnalyzeFixture(PreviewService service, TargetSoftware software,
+                                                       string name, CancellationToken token)
+        => service.AnalyzeAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", name), software, 80, null, null, token);
+
+    private static bool Covers(EmbroideryShape shape, DesignPoint point)
+        => shape.Stitch != StitchKind.Run && IsInside(shape.Outline, point)
+            && !shape.Holes.Any(hole => IsInside(hole, point));
+
+    private static bool IsInside(IReadOnlyList<DesignPoint> polygon, DesignPoint point)
+    {
+        bool inside = false;
+        DesignPoint previous = polygon[^1];
+        foreach (DesignPoint vertex in polygon)
+        {
+            if ((vertex.Y > point.Y) != (previous.Y > point.Y))
+            {
+                float intersection = vertex.X + (point.Y - vertex.Y) * (previous.X - vertex.X) / (previous.Y - vertex.Y);
+                if (point.X < intersection)
+                    inside = !inside;
+            }
+            previous = vertex;
+        }
+        return inside;
+    }
+
     [PythonFact]
     public async Task CorruptImageReturnsRunnerError()
     {

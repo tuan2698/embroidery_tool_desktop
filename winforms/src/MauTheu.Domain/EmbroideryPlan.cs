@@ -12,6 +12,7 @@ public sealed record EmbroideryPlan(float WidthMm, float HeightMm,
     IReadOnlyList<EmbroideryShape> Shapes, IReadOnlyList<RegionAdvice> Regions)
 {
     public bool Simplified { get; init; }
+    public int ColorCount => Shapes.Select(shape => shape.ThreadColor).Distinct(StringComparer.OrdinalIgnoreCase).Count();
 }
 
 public sealed class PreviewRequest

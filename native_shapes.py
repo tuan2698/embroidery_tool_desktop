@@ -148,7 +148,8 @@ def create_shapes(args, model):
         if len(shapes) > 350 or points > 10000:
             raise ValueError("Artwork có quá nhiều điểm để vẽ. Hãy bớt màu hoặc tăng --min-area-mm2.")
     plan = {"image": args.image.name, "width_mm": args.width_mm, "height_mm": round(height * scale, 2),
-            "colors": colors, "regions": summary, "simplified": simplified}
+            "colors": len({shape.color for shape in shapes}) if args.plan else colors,
+            "regions": summary, "simplified": simplified}
     return shapes, plan
 
 

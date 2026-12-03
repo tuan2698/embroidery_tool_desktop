@@ -204,9 +204,9 @@ internal sealed class MainForm : Form
             preview.SetPlan(plan);
             foreach (RegionAdvice region in plan.Regions.OrderBy(region => region.Region))
                 regions.Rows.Add(region.Region, StitchName(region.Prediction), StitchName(region.Applied), region.ThreadColor);
-            status.Text = $"{plan.WidthMm:0.#} × {plan.HeightMm:0.#} mm · {plan.Regions.Count} vùng nguồn · "
+            status.Text = $"{plan.WidthMm:0.#} × {plan.HeightMm:0.#} mm · {plan.ColorCount} màu · {plan.Regions.Count} vùng nguồn · "
                         + $"{plan.Shapes.Count} đối tượng dự kiến. "
-                        + (plan.Simplified ? "Đã giản lược các chi tiết nhỏ trong ảnh." : "Thông số theo vải dùng để thêu thử.");
+                        + (plan.Simplified ? "Đã giản lược màu hoặc chi tiết nhỏ trong ảnh." : "Thông số theo vải dùng để thêu thử.");
         }
         catch (OperationCanceledException)
         {

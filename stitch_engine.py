@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import math
 import re
 from types import SimpleNamespace
 from xml.etree import ElementTree
@@ -10,7 +11,10 @@ import cv2
 import numpy as np
 
 
-from mau_theu import OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError, extract_regions
+from mau_theu import OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError, extract_regions, segment_colors
+
+
+MAX_COLOR_CLUSTERS = 12
 
 
 def rasterize_svg(path):
@@ -95,7 +99,7 @@ def estimate_colors(image):
     points = lab[image[:, :, 3] >= OPAQUE_ALPHA]
     rng = np.random.default_rng(42)
     points = points[rng.choice(len(points), min(len(points), 4000), replace=False)].astype(np.float32)
-    maximum = min(len(np.unique(points, axis=0)), 12)
+    maximum = min(len(np.unique(points, axis=0)), MAX_COLOR_CLUSTERS)
     cv2.setRNGSeed(42)
     for count in range(1, maximum):
         _, labels, centers = cv2.kmeans(points, count, None,
@@ -105,6 +109,127 @@ def estimate_colors(image):
         if np.percentile(errors, 99) <= 15:
             return count
     return maximum
+
+
+def color_difference(first, second):
+    """CIEDE2000 for two colors in floating-point CIELAB."""
+    light1, a1, b1 = map(float, first)
+    light2, a2, b2 = map(float, second)
+    mean_chroma = (math.hypot(a1, b1) + math.hypot(a2, b2)) / 2
+    compensation = 1.5 - 0.5 * math.sqrt(mean_chroma**7 / (mean_chroma**7 + 25**7))
+    a1 *= compensation
+    a2 *= compensation
+    chroma1, chroma2 = math.hypot(a1, b1), math.hypot(a2, b2)
+    hue1 = math.degrees(math.atan2(b1, a1)) % 360
+    hue2 = math.degrees(math.atan2(b2, a2)) % 360
+    mean_light = (light1 + light2) / 2
+    mean_chroma = (chroma1 + chroma2) / 2
+    hue_delta = 0.0
+    mean_hue = hue1 + hue2
+    if chroma1 * chroma2:
+        hue_delta = hue2 - hue1
+        if abs(hue_delta) > 180:
+            hue_delta -= math.copysign(360, hue_delta)
+            mean_hue += 360 if mean_hue < 360 else -360
+        mean_hue /= 2
+
+    hue_radians = math.radians(mean_hue)
+    hue_weight = (1 - 0.17 * math.cos(hue_radians - math.radians(30)) + 0.24 * math.cos(2 * hue_radians)
+                  + 0.32 * math.cos(3 * hue_radians + math.radians(6))
+                  - 0.20 * math.cos(4 * hue_radians - math.radians(63)))
+    light_offset = (mean_light - 50)**2
+    light = (light2 - light1) / (1 + 0.015 * light_offset / math.sqrt(20 + light_offset))
+    chroma = (chroma2 - chroma1) / (1 + 0.045 * mean_chroma)
+    hue = (2 * math.sqrt(chroma1 * chroma2) * math.sin(math.radians(hue_delta / 2))
+           / (1 + 0.015 * mean_chroma * hue_weight))
+    rotation_angle = math.radians(60 * math.exp(-((mean_hue - 275) / 25)**2))
+    rotation = (-2 * math.sqrt(mean_chroma**7 / (mean_chroma**7 + 25**7))
+                * math.sin(rotation_angle))
+    return math.sqrt(light**2 + chroma**2 + hue**2 + rotation * chroma * hue)
+
+
+def group_colors(counts, compatible):
+    groups = []
+    for color in np.argsort(-counts, kind="stable"):
+        if not counts[color]:
+            break
+        # Compare to every member so consecutive merges cannot drift to a distant color.
+        for group in groups:
+            if all(compatible(color, member) for member in group):
+                group.append(color)
+                break
+        else:
+            groups.append([color])
+    return groups
+
+
+def flatten_texture(labels, groups, lab, width_mm):
+    """Merge interleaved shades within each connected patch of the motif."""
+    color_count = len(lab)
+    counts = np.bincount(labels[labels >= 0], minlength=color_count)
+    radius = max(1, min(12, round(0.65 * labels.shape[1] / width_mm)))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
+    fragmented = set()
+    contacts = np.zeros((color_count, color_count), dtype=np.int32)
+    for color in np.flatnonzero(counts):
+        mask = (labels == color).astype(np.uint8)
+        # Use opening as a texture signal. The output keeps the original foreground mask.
+        if cv2.connectedComponents(mask)[0] > 8:
+            opened = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+            if cv2.countNonZero(opened) < 0.5 * counts[color]:
+                fragmented.add(color)
+        border = labels[(cv2.dilate(mask, None) != 0) & (mask == 0)]
+        contacts[color] = np.bincount(border[border >= 0], minlength=color_count)
+
+    source_colors = {group[0]: group for group in groups}
+
+    def compatible(first, second):
+        if (first not in fragmented and second not in fragmented
+                or contacts[first, second] + contacts[second, first] < max(8, 2 * radius)):
+            return False
+        return all(abs(lab[a, 0] - lab[b, 0]) <= 28 and np.linalg.norm(lab[a, 1:] - lab[b, 1:]) <= 7
+                   and color_difference(lab[a], lab[b]) <= 23
+                   for a in source_colors[first] for b in source_colors[second])
+
+    changed = False
+    for group in group_colors(counts, compatible):
+        if len(group) == 1:
+            continue
+        family = np.isin(labels, group).astype(np.uint8)
+        component_count, components = cv2.connectedComponents(family)
+        areas = [np.bincount(components[labels == color], minlength=component_count) for color in group]
+        dominant = np.asarray(group)[np.argmax(areas, axis=0)]
+        foreground = family != 0
+        replacements = dominant[components[foreground]]
+        if np.any(replacements != labels[foreground]):
+            labels[foreground] = replacements
+            changed = True
+    return changed
+
+
+def preview_color_map(image, width_mm, colors, *, raster):
+    labels = segment_colors(image, MAX_COLOR_CLUSTERS)
+    counts = np.bincount(labels[labels >= 0])
+    palette = np.zeros((1, len(counts), 3), dtype=np.float32)
+    for color in np.flatnonzero(counts):
+        palette[0, color] = np.median(image[labels == color, :3], axis=0) / 255
+    lab = cv2.cvtColor(palette, cv2.COLOR_BGR2LAB)[0]
+    groups = group_colors(counts, lambda a, b: color_difference(lab[a], lab[b]) <= 5)
+    for dominant, *similar in groups:
+        if similar:
+            labels[np.isin(labels, similar)] = dominant
+    # Clear artwork and luma texture have different tolerances. Texture needs local evidence.
+    flattened = raster and len(groups) > 1 and flatten_texture(labels, groups, lab, width_mm)
+    if colors < len(groups):
+        remaining = np.flatnonzero(np.bincount(labels[labels >= 0]))
+        if len(remaining) > colors:
+            # Apply an explicit budget after cleanup so fine texture uses fewer palette slots.
+            recolored = image.copy()
+            for color in remaining:
+                mask = labels == color
+                recolored[mask, :3] = np.median(image[mask, :3], axis=0).astype(np.uint8)
+            return segment_colors(recolored, colors), True
+    return labels, flattened
 
 
 def load_model(path):
@@ -199,16 +324,23 @@ def smooth_visible_colors(image, width_mm):
 
 def artwork_regions(args):
     image = read_image(args.image, args.background)
-    options = SimpleNamespace(width_mm=args.width_mm, min_area_mm2=args.min_area_mm2,
-                              colors=args.colors or estimate_colors(image))
-    try:
+    options = SimpleNamespace(width_mm=args.width_mm, min_area_mm2=args.min_area_mm2)
+    if not args.plan:
+        options.colors = args.colors or estimate_colors(image)
         _, regions = extract_regions(options, image)
+        return image, regions, options.colors, False
+
+    raster = args.image.suffix.lower() == ".png"
+    color_count = args.colors or MAX_COLOR_CLUSTERS
+    color_map, flattened = preview_color_map(image, args.width_mm, color_count, raster=raster)
+    try:
+        _, regions = extract_regions(options, image, color_map=color_map)
     except TooManyRegionsError:
-        if not args.plan:
-            raise
-        if args.image.suffix.lower() == ".png":
+        # Keep the established preview fallback for artwork beyond the region limit.
+        if raster:
             image = smooth_visible_colors(image, args.width_mm)
-            options.colors = args.colors or estimate_colors(image)
+        options.colors = args.colors or estimate_colors(image)
         _, regions = extract_regions(options, image, trim_excess=True)
         return image, regions, options.colors, True
-    return image, regions, options.colors, False
+    colors = len({region["color_index"] for region in regions})
+    return image, regions, colors, flattened

@@ -13,5 +13,6 @@
     <None Remove="fixtures/nhieu-chi-tiet.png" />
     <None Include="$(Phase1DetailedArtwork)" Link="fixtures/nhieu-chi-tiet.png" CopyToOutputDirectory="Always" />
     <None Update="fixtures/vi_du.svg" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="fixtures/mau-*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

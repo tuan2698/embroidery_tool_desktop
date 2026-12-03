@@ -17,7 +17,8 @@ DOCS = (
     "HUONG_DAN_WINDOWS.md", "HUONG_DAN_RUN_BUILD_DEBUG.md", "CHECKLIST_PHASE_1.md",
     "THIET_KE_GIAO_DIEN_WINFORMS.md", "REVIEWER.md",
 )
-TEST_ARTWORK = ("vi_du.svg", "nhieu-chi-tiet.png")
+TEST_ARTWORK = ("vi_du.svg", "nhieu-chi-tiet.png", "mau-phang.png", "mau-co-texture.png",
+                "mau-gan-mau.png", "mau-nhieu-mau.png")
 
 
 def windows_x64(path):
