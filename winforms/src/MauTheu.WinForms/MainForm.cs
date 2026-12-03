@@ -15,11 +15,8 @@ internal sealed class MainForm : Form
     private readonly PreviewPanel preview = new();
     private readonly RegionList regions = new();
     private readonly Panel workspace = new() { Dock = DockStyle.Fill, Margin = Padding.Empty, TabIndex = 1 };
-    private readonly SplitContainer split = new()
-    {
-        Dock = DockStyle.Fill, Margin = Padding.Empty, FixedPanel = FixedPanel.Panel2,
-        Panel1MinSize = 0, Panel2MinSize = 0, SplitterWidth = Style.Sm
-    };
+    private readonly WorkspaceSplitter splitter = new();
+    private readonly RegionSplitContainer split;
     private readonly TableLayoutPanel stacked = Ui.Table();
     private readonly TabControl tabs = new() { Dock = DockStyle.Fill, Margin = Padding.Empty, TabIndex = 1 };
     private readonly TabPage regionsTab = new();
@@ -33,7 +30,6 @@ internal sealed class MainForm : Form
     private bool cancelling;
     private bool closing;
     private bool? wide;
-    private readonly WorkspaceSplitter splitter = new();
     private string? artworkPath;
     private string statusKey = "Welcome";
     private string? inputErrorKey;
@@ -46,6 +42,11 @@ internal sealed class MainForm : Form
         this.previewService = previewService;
         this.artworkEngine = artworkEngine;
         this.languagePreference = languagePreference;
+        split = new RegionSplitContainer(splitter)
+        {
+            Dock = DockStyle.Fill, Margin = Padding.Empty, FixedPanel = FixedPanel.Panel2,
+            Panel1MinSize = 0, Panel2MinSize = 0, SplitterWidth = Style.Sm
+        };
         SuspendLayout();
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -88,19 +89,12 @@ internal sealed class MainForm : Form
             if (!splitter.AllowMove(e.SplitX, split.Width, split.SplitterWidth, split.DeviceDpi))
                 e.Cancel = true;
         };
-        split.SplitterMoved += (_, _) => splitter.RecordMoved(wide == true, split.Panel2.Width, split.DeviceDpi);
-        split.MouseUp += (_, _) => splitter.CancelMove();
-        split.KeyUp += (_, e) =>
+        split.SplitterMoved += (_, _) =>
         {
-            if (e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.Return or Keys.Escape)
-                splitter.CancelMove();
+            if (splitter.RecordMoved(wide == true, split.Width, split.SplitterWidth, split.Panel2.Width, split.DeviceDpi)
+                && splitter.IsOutOfBounds(split.SplitterDistance, split.Width, split.SplitterWidth, split.DeviceDpi))
+                KeepSplitterUsable();
         };
-        split.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Escape)
-                splitter.CancelMove();
-        };
-        split.LostFocus += (_, _) => splitter.CancelMove();
         workspace.SizeChanged += (_, _) => ApplyLayout();
         workspace.DpiChangedAfterParent += (_, _) => ApplyLayout();
 
@@ -123,6 +117,7 @@ internal sealed class MainForm : Form
 
         bool focusPreview = preview.ContainsFocus;
         bool focusRegions = regions.ContainsFocus;
+        splitter.CancelMove();
         splitter.RunLayout(() =>
         {
             wide = nextWide;
@@ -391,5 +386,41 @@ internal sealed class MainForm : Form
             if (stacked.Parent is null) stacked.Dispose();
         }
         base.Dispose(disposing);
+    }
+
+    private sealed class RegionSplitContainer(WorkspaceSplitter state) : SplitContainer
+    {
+        protected override void OnLayout(LayoutEventArgs e) =>
+            state.RunLayout(() => base.OnLayout(e));
+
+        protected override void OnMouseUp(MouseEventArgs e) =>
+            state.CommitMouseMove(() => base.OnMouseUp(e));
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyData == Keys.Escape)
+                state.CancelMove();
+            else if (Focused && e.KeyData is Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+                state.BeginKeyboardMove();
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnKeyUp(KeyEventArgs e)
+        {
+            if (e.KeyData is Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+                state.CommitKeyboardMove(() => base.OnKeyUp(e));
+            else
+            {
+                if (e.KeyData == Keys.Escape)
+                    state.CancelMove();
+                base.OnKeyUp(e);
+            }
+        }
+
+        protected override void OnLostFocus(EventArgs e)
+        {
+            state.CancelMove();
+            base.OnLostFocus(e);
+        }
     }
 }

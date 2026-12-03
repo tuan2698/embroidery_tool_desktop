@@ -106,68 +106,301 @@ public sealed class PhaseTwoTests
     [InlineData(96)]
     [InlineData(120)]
     [InlineData(144)]
-    public void SplitterPreservesPreferredRegionWidthAcrossDockingResizeAndDpi(int dpi)
+    public void MouseDragCommitsPreferredWidthWhenMouseUpFiresBeforeSplitterMoved(int dpi)
     {
-        WorkspaceSplitter splitter = new();
         int splitterWidth = (int)Math.Round(8 * dpi / 96.0);
         int wideSplit = (int)Math.Round(960 * dpi / 96.0);
         int tightSplit = (int)Math.Round(750 * dpi / 96.0);
+        SimulatedSplitContainer split = new(wideSplit, splitterWidth, dpi);
 
-        // Initial docking and programmatic layout must not overwrite the 400 DIP default.
-        splitter.RunLayout(() =>
-        {
-            splitter.RecordMoved(isWide: true, panel2Width: 96, deviceDpi: dpi);
-            splitter.RunLayout(() => splitter.RecordMoved(isWide: true, panel2Width: 120, deviceDpi: dpi));
-            // Still inside outer RunLayout after inner RunLayout returns.
-            splitter.RecordMoved(isWide: true, panel2Width: 140, deviceDpi: dpi);
-        });
-        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
-        Assert.Equal(wideSplit - splitterWidth - (int)Math.Round(400 * dpi / 96.0),
-            splitter.ComputeDistance(wideSplit, splitterWidth, dpi));
+        // 1. Initial docking OnLayout -> ResizeSplitContainer -> SplitterMoved must not overwrite 400 DIP default.
+        split.DockAndLayout(initialPanel2Width: 96);
+        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, split.State.RegionWidthDip);
+        Assert.Equal(wideSplit - splitterWidth - (int)Math.Round(400 * dpi / 96.0), split.SplitterDistance);
 
-        // A real user drag within bounds updates the preferred region width.
-        int targetPanel2Px = (int)Math.Round(460 * dpi / 96.0);
-        int userSplitX = wideSplit - splitterWidth - targetPanel2Px;
-        Assert.True(splitter.AllowMove(userSplitX, wideSplit, splitterWidth, dpi));
-        splitter.RecordMoved(isWide: true, panel2Width: targetPanel2Px, deviceDpi: dpi);
-        Assert.Equal(460, splitter.RegionWidthDip);
+        // 2. Real mouse drag: MouseUp and MouseCaptureChanged fire BEFORE SplitEnd(true) -> SplitterMoved.
+        int draggedPanel2 = (int)Math.Round(460 * dpi / 96.0);
+        int draggedDistance = wideSplit - splitterWidth - draggedPanel2;
+        List<string> trace = [];
+        split.MouseDragCommit(draggedDistance, trace);
+        Assert.Equal(["SplitterMoving", "MouseUp", "MouseCaptureChanged", "SplitterMoved"], trace);
+        Assert.Equal(460, split.State.RegionWidthDip);
+        Assert.Equal(draggedDistance, split.SplitterDistance);
 
-        // Programmatic resize / narrowing clamps Panel2 temporarily without overwriting preferred width.
+        // 3. Narrowing window triggers OnLayout -> ResizeSplitContainer -> SplitterMoved and clamps Panel2
+        // without overwriting the user's preferred 460 DIP width.
         int minPreviewPx = (int)Math.Round(WorkspaceSplitter.MinimumPreview * dpi / 96.0);
-        int? clamped = splitter.ComputeDistance(tightSplit, splitterWidth, dpi);
-        Assert.Equal(minPreviewPx, clamped);
-        splitter.RecordMoved(isWide: true, panel2Width: tightSplit - splitterWidth - minPreviewPx, deviceDpi: dpi);
-        Assert.Equal(460, splitter.RegionWidthDip);
+        split.ResizeWindow(tightSplit);
+        Assert.Equal(minPreviewPx, split.SplitterDistance);
+        Assert.Equal(460, split.State.RegionWidthDip);
 
-        // Widening again or returning from narrow mode restores the user's preferred 460 DIP width.
-        splitter.RunLayout(() => splitter.RecordMoved(isWide: true, panel2Width: 100, deviceDpi: dpi));
-        Assert.Equal(460, splitter.RegionWidthDip);
-        Assert.Equal(wideSplit - splitterWidth - targetPanel2Px,
-            splitter.ComputeDistance(wideSplit, splitterWidth, dpi));
+        // 4. Widening window back or returning from narrow mode restores the user's preferred 460 DIP width.
+        split.ResizeWindow(wideSplit);
+        Assert.Equal(draggedDistance, split.SplitterDistance);
+        Assert.Equal(460, split.State.RegionWidthDip);
+
+        split.SwitchNarrowThenWide(wideSplit);
+        Assert.Equal(draggedDistance, split.SplitterDistance);
+        Assert.Equal(460, split.State.RegionWidthDip);
+
+        // 5. An OnLayout occurring mid-drag must ignore its layout SplitterMoved without cancelling the live drag.
+        int secondPanel2 = (int)Math.Round(380 * dpi / 96.0);
+        int secondDistance = wideSplit - splitterWidth - secondPanel2;
+        split.MouseDragWithMidDragLayout(secondDistance);
+        Assert.Equal(380, split.State.RegionWidthDip);
+        Assert.Equal(secondDistance, split.SplitterDistance);
     }
 
     [Fact]
-    public void SplitterIgnoresCancelledAndOutOfBoundsMoves()
+    public void KeyboardSingleTapAndRepeatedArrowMovesPreserveOrderingAndClamping()
     {
-        WorkspaceSplitter splitter = new();
-        const int dpi = 96;
-        const int splitWidth = 960;
-        const int splitterWidth = 8;
+        SimulatedSplitContainer split = new(width: 960, splitterWidth: 8, deviceDpi: 96);
+        split.DockAndLayout(initialPanel2Width: 96);
+        Assert.Equal(552, split.SplitterDistance); // 960 - 8 - 400
 
-        // Out-of-bounds drag (preview too narrow or regions too narrow) is rejected and does not arm RecordMoved.
-        Assert.False(splitter.AllowMove(200, splitWidth, splitterWidth, dpi));
-        splitter.RecordMoved(isWide: true, panel2Width: 752, deviceDpi: dpi);
-        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
+        // Single arrow tap: SplitContainer.OnKeyDown does NOT raise SplitterMoving; OnKeyUp raises KeyUp BEFORE SplitterMoved.
+        List<string> singleTapTrace = [];
+        split.KeyboardArrowMove(steps: [551], singleTapTrace);
+        Assert.Equal(["KeyDown", "KeyUp", "SplitterMoved"], singleTapTrace);
+        Assert.Equal(401, split.State.RegionWidthDip);
+        Assert.Equal(551, split.SplitterDistance);
 
-        Assert.False(splitter.AllowMove(splitWidth - splitterWidth - 200, splitWidth, splitterWidth, dpi));
-        splitter.RecordMoved(isWide: true, panel2Width: 200, deviceDpi: dpi);
-        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
+        // Repeated arrow key presses: 2nd+ KeyDown raises SplitterMoving; OnKeyUp raises KeyUp BEFORE SplitterMoved.
+        List<string> repeatTrace = [];
+        split.KeyboardArrowMove(steps: [550, 500], repeatTrace);
+        Assert.Equal(["KeyDown", "KeyDown", "SplitterMoving", "KeyUp", "SplitterMoved"], repeatTrace);
+        Assert.Equal(452, split.State.RegionWidthDip);
+        Assert.Equal(500, split.SplitterDistance);
 
-        // Cancelled drag (e.g. Escape / MouseUp without move) must not leak into a later resize SplitterMoved.
-        Assert.True(splitter.AllowMove(500, splitWidth, splitterWidth, dpi));
-        splitter.CancelMove();
-        splitter.RecordMoved(isWide: true, panel2Width: 340, deviceDpi: dpi);
-        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
+        // Repeated arrow key crossing minimum: SplitterMoving sets e.Cancel = true -> SplitEnd(false) reverts,
+        // and even if OnKeyUp still calls ApplySplitterDistance (_splitBegin remained true), preferred width stays intact.
+        List<string> cancelledRepeatTrace = [];
+        split.KeyboardArrowMove(steps: [499, 250], cancelledRepeatTrace);
+        Assert.Contains("SplitterMoving:Cancel", cancelledRepeatTrace);
+        Assert.Equal(452, split.State.RegionWidthDip);
+        Assert.Equal(500, split.SplitterDistance);
+
+        // Single arrow tap at MinimumPreview boundary (320 -> 319) skips SplitterMoving in WinForms;
+        // RecordMoved clamps RegionWidthDip and KeepSplitterUsable snaps SplitterDistance back to 320.
+        split.MouseDragCommit(320, []);
+        Assert.Equal(632, split.State.RegionWidthDip);
+        split.KeyboardArrowMove(steps: [319], []);
+        Assert.Equal(632, split.State.RegionWidthDip);
+        Assert.Equal(320, split.SplitterDistance);
+    }
+
+    [Fact]
+    public void CancelledMouseAndKeyboardMovesNeverLeakIntoSubsequentResize()
+    {
+        SimulatedSplitContainer split = new(width: 960, splitterWidth: 8, deviceDpi: 96);
+        split.DockAndLayout(initialPanel2Width: 96);
+        split.MouseDragCommit(492, []); // Panel2 = 460 DIP
+        Assert.Equal(460, split.State.RegionWidthDip);
+
+        // 1. Click without drag -> MouseUp -> SplitEnd(false) -> resize must not overwrite.
+        split.MouseClickWithoutDrag();
+        split.ResizeWindow(800);
+        Assert.Equal(460, split.State.RegionWidthDip);
+        split.ResizeWindow(960);
+        Assert.Equal(460, split.State.RegionWidthDip);
+
+        // 2. Mouse drag out of bounds -> SplitterMoving cancels -> SplitEnd(false) -> MouseUp -> resize must not overwrite.
+        split.MouseDragCancelledByBounds(validX: 520, outOfBoundsX: 200);
+        Assert.Equal(460, split.State.RegionWidthDip);
+        split.ResizeWindow(760);
+        Assert.Equal(460, split.State.RegionWidthDip);
+
+        // 3. Mouse drag cancelled by Escape (SplitContainerMessageFilter swallows WM_KEYDOWN without KeyDown) -> MouseUp.
+        split.ResizeWindow(960);
+        split.MouseDragCancelledByEscapeMessageFilter(validX: 520);
+        Assert.Equal(460, split.State.RegionWidthDip);
+        split.ResizeWindow(760);
+        Assert.Equal(460, split.State.RegionWidthDip);
+
+        // 4. Keyboard move cancelled by Escape -> OnKeyUp(Escape) -> resize must not overwrite.
+        split.ResizeWindow(960);
+        split.KeyboardMoveCancelledByEscape(stepX: 510);
+        Assert.Equal(460, split.State.RegionWidthDip);
+        split.ResizeWindow(760);
+        Assert.Equal(460, split.State.RegionWidthDip);
+
+        // 5. Focus lost mid-move -> synthetic SplitterMoved outside commit window must not overwrite.
+        split.ResizeWindow(960);
+        split.State.BeginKeyboardMove();
+        split.State.CancelMove(); // OnLostFocus
+        Assert.False(split.State.RecordMoved(isWide: true, split.Width, split.SplitterWidth, panel2Width: 320, split.DeviceDpi));
+        Assert.Equal(460, split.State.RegionWidthDip);
+    }
+
+    /// <summary>
+    /// Replays dotnet/winforms SplitContainer event ordering (OnLayout, OnMouseUp, OnKeyDown/OnKeyUp, SplitEnd)
+    /// against WorkspaceSplitter using the same delegation pattern as MainForm.RegionSplitContainer.
+    /// </summary>
+    private sealed class SimulatedSplitContainer
+    {
+        private bool isWide;
+        public WorkspaceSplitter State { get; } = new();
+        public int Width { get; private set; }
+        public int SplitterWidth { get; }
+        public int DeviceDpi { get; }
+        public int SplitterDistance { get; private set; }
+        public int Panel2Width => Width - SplitterDistance - SplitterWidth;
+
+        public SimulatedSplitContainer(int width, int splitterWidth, int deviceDpi)
+        {
+            Width = width;
+            SplitterWidth = splitterWidth;
+            DeviceDpi = deviceDpi;
+        }
+
+        public void DockAndLayout(int initialPanel2Width)
+        {
+            State.CancelMove();
+            State.RunLayout(() =>
+            {
+                isWide = true;
+                // WinForms ResizeSplitContainer inside OnLayout fires SplitterMoved with pre-restore Panel2 width.
+                State.RunLayout(() =>
+                {
+                    SplitterDistance = Width - SplitterWidth - initialPanel2Width;
+                    RaiseSplitterMoved();
+                });
+                KeepSplitterUsable();
+            });
+        }
+
+        public void ResizeWindow(int nextWidth)
+        {
+            Width = nextWidth;
+            // WinForms OnLayout -> ResizeSplitContainer fires SplitterMoved before MainForm.ApplyLayout clamps.
+            State.RunLayout(() =>
+            {
+                SplitterDistance = Math.Max(0, Width - SplitterWidth - Panel2Width);
+                RaiseSplitterMoved();
+            });
+            KeepSplitterUsable();
+        }
+
+        public void SwitchNarrowThenWide(int wideWidth)
+        {
+            State.CancelMove();
+            State.RunLayout(() => isWide = false);
+            Width = wideWidth;
+            DockAndLayout(initialPanel2Width: 100);
+        }
+
+        public void MouseDragCommit(int targetDistance, List<string> trace)
+        {
+            trace.Add("SplitterMoving");
+            bool allowed = State.AllowMove(targetDistance, Width, SplitterWidth, DeviceDpi);
+            Assert.True(allowed);
+
+            // Mirrors SplitContainer.OnMouseUp: base.OnMouseUp (MouseUp) -> Capture=false -> SplitEnd(true) -> SplitterMoved.
+            State.CommitMouseMove(() =>
+            {
+                trace.Add("MouseUp");
+                trace.Add("MouseCaptureChanged");
+                SplitterDistance = targetDistance;
+                trace.Add("SplitterMoved");
+                RaiseSplitterMoved();
+            });
+        }
+
+        public void MouseDragWithMidDragLayout(int targetDistance)
+        {
+            Assert.True(State.AllowMove(targetDistance, Width, SplitterWidth, DeviceDpi));
+            // Simulate an intervening OnLayout firing SplitterMoved mid-drag.
+            State.RunLayout(() => RaiseSplitterMoved());
+            State.CommitMouseMove(() =>
+            {
+                SplitterDistance = targetDistance;
+                RaiseSplitterMoved();
+            });
+        }
+
+        public void MouseClickWithoutDrag()
+        {
+            State.CommitMouseMove(() => { /* MouseUp -> Capture=false -> SplitEnd(false): no SplitterMoved */ });
+        }
+
+        public void MouseDragCancelledByBounds(int validX, int outOfBoundsX)
+        {
+            Assert.True(State.AllowMove(validX, Width, SplitterWidth, DeviceDpi));
+            Assert.False(State.AllowMove(outOfBoundsX, Width, SplitterWidth, DeviceDpi));
+            // SplitEnd(false) runs inside OnMouseMove and clears _splitterClick; subsequent OnMouseUp does not commit.
+            State.CommitMouseMove(() => { });
+        }
+
+        public void MouseDragCancelledByEscapeMessageFilter(int validX)
+        {
+            Assert.True(State.AllowMove(validX, Width, SplitterWidth, DeviceDpi));
+            // SplitContainerMessageFilter intercepts WM_KEYDOWN(Escape) without raising KeyDown and clears _splitterClick.
+            State.CommitMouseMove(() => { /* OnMouseUp after Escape sees _splitterClick == false */ });
+        }
+
+        public void KeyboardArrowMove(int[] steps, List<string> trace)
+        {
+            int initialDistance = SplitterDistance;
+            int pendingDistance = initialDistance;
+            bool splitBegin = false;
+            bool splitMove = false;
+            foreach (int step in steps)
+            {
+                trace.Add("KeyDown");
+                State.BeginKeyboardMove();
+                if (splitBegin)
+                    splitMove = true;
+                else
+                    splitBegin = true;
+
+                pendingDistance = step;
+                if (splitMove)
+                {
+                    bool allowed = State.AllowMove(step, Width, SplitterWidth, DeviceDpi);
+                    trace.Add(allowed ? "SplitterMoving" : "SplitterMoving:Cancel");
+                    if (!allowed)
+                        pendingDistance = initialDistance; // SplitEnd(false) reverts distance but leaves _splitBegin = true.
+                }
+            }
+
+            // Mirrors SplitContainer.OnKeyUp: base.OnKeyUp (KeyUp) -> ApplySplitterDistance -> SplitterMoved.
+            State.CommitKeyboardMove(() =>
+            {
+                trace.Add("KeyUp");
+                if (splitBegin)
+                {
+                    SplitterDistance = pendingDistance;
+                    trace.Add("SplitterMoved");
+                    RaiseSplitterMoved();
+                }
+            });
+        }
+
+        public void KeyboardMoveCancelledByEscape(int stepX)
+        {
+            State.BeginKeyboardMove();
+            // OnKeyDown(Escape) -> CancelMove; OnKeyUp(Escape) -> CancelMove, SplitEnd(false) (not CommitKeyboardMove).
+            State.CancelMove();
+            _ = stepX;
+        }
+
+        private void RaiseSplitterMoved()
+        {
+            if (State.RecordMoved(isWide, Width, SplitterWidth, Panel2Width, DeviceDpi)
+                && State.IsOutOfBounds(SplitterDistance, Width, SplitterWidth, DeviceDpi))
+                KeepSplitterUsable();
+        }
+
+        private void KeepSplitterUsable()
+        {
+            int? distance = State.ComputeDistance(Width, SplitterWidth, DeviceDpi);
+            if (distance is not int clamped || clamped == SplitterDistance) return;
+            State.RunLayout(() =>
+            {
+                SplitterDistance = clamped;
+                RaiseSplitterMoved();
+            });
+        }
     }
 
     private static Dictionary<string, string> ReadResources(string path) =>
