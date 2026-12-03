@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
 using MauTheu.Application;
 using MauTheu.Domain;
 using MauTheu.Infrastructure;
@@ -255,6 +257,246 @@ public sealed class PythonIntegrationTests
             Assert.Equal(400, error.Limit);
         }
         finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    [PythonTheory]
+    [InlineData(TargetSoftware.Wilcom)]
+    [InlineData(TargetSoftware.PeDesign)]
+    public async Task AntialiasedTouchingEdgesAndDownsamplingDoNotCreateHaloColors(TargetSoftware software)
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-aa-").FullName;
+        try
+        {
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(60));
+            PreviewService service = CreateService();
+
+            // 1. Red circle touching Yellow square with 2px antialiased orange edge + separate real Orange circle.
+            string threeColor = Path.Combine(temp, "red-yellow-orange-aa.png");
+            byte[] ryo = CreateRgbaCanvas(600, 400);
+            FillRect(ryo, 600, 400, 20, 20, 360, 380, 0xFA, 0xE6, 0x1E, 0xFF);
+            FillAntialiasedCircle(ryo, 600, 400, 190, 200, 100, 0xE6, 0x14, 0x14);
+            FillAntialiasedCircle(ryo, 600, 400, 490, 200, 80, 0xF0, 0x7D, 0x19);
+            WritePng(threeColor, 600, 400, ryo);
+
+            EmbroideryPlan ryoPlan = await service.AnalyzeAsync(threeColor, software, 80, null, null, timeout.Token);
+            Assert.False(ryoPlan.Simplified);
+            Assert.Equal(3, ryoPlan.ColorCount);
+            Assert.Equal(3, ryoPlan.Regions.Count);
+
+            // 2. High-res (>1200px) crisp 2-color PNG downsampled by decode_artwork (INTER_AREA).
+            string hiRes = Path.Combine(temp, "hires-2color.png");
+            byte[] hi = CreateRgbaCanvas(1600, 1600);
+            FillRect(hi, 1600, 1600, 100, 100, 1500, 1500, 0x11, 0x44, 0xAA, 0xFF);
+            FillAntialiasedCircle(hi, 1600, 1600, 800, 800, 400, 0xDD, 0x22, 0x22, antiAliased: false);
+            WritePng(hiRes, 1600, 1600, hi);
+
+            EmbroideryPlan hiPlan = await service.AnalyzeAsync(hiRes, software, 80, null, null, timeout.Token);
+            Assert.False(hiPlan.Simplified);
+            Assert.Equal(2, hiPlan.ColorCount);
+            Assert.Equal(2, hiPlan.Regions.Count);
+
+            // 3. Antialiased SVG with Black touching White + separate Gray + transparent hole.
+            string svgPath = Path.Combine(temp, "bwg-hole.svg");
+            await File.WriteAllTextAsync(svgPath, """
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200">
+                  <path fill-rule="evenodd" fill="#FFFFFF" d="M10,10 H170 V190 H10 Z M90,75 a25,25 0 1,0 0,50 a25,25 0 1,0 0,-50 Z"/>
+                  <path fill-rule="evenodd" fill="#101010" d="M90,45 a55,55 0 1,0 0,110 a55,55 0 1,0 0,-110 Z M90,75 a25,25 0 1,0 0,50 a25,25 0 1,0 0,-50 Z"/>
+                  <circle cx="235" cy="100" r="45" fill="#808080"/>
+                </svg>
+                """);
+
+            EmbroideryPlan svgPlan = await service.AnalyzeAsync(svgPath, software, 80, null, null, timeout.Token);
+            Assert.False(svgPlan.Simplified);
+            Assert.Equal(3, svgPlan.ColorCount);
+            Assert.Equal(3, svgPlan.Regions.Count);
+            // Center of the transparent hole at x=90 out of [10..280] -> design x = ((90 - 145) / 270) * 80 ≈ -16.3 mm.
+            Assert.DoesNotContain(svgPlan.Shapes, shape => Covers(shape, new(-16.3f, 0)));
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    [PythonTheory]
+    [InlineData(TargetSoftware.Wilcom)]
+    [InlineData(TargetSoftware.PeDesign)]
+    public async Task EdgeCleanupPreservesFineDetailsHolesSubtleColorsAndOpaqueBackgrounds(TargetSoftware software)
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-details-").FullName;
+        try
+        {
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(60));
+            PreviewService service = CreateService();
+
+            // 1. Thin 2px dark outline between touching Red and Blue + transparent center hole.
+            string outlined = Path.Combine(temp, "thin-outline-hole.png");
+            byte[] outlineImg = CreateRgbaCanvas(400, 400);
+            FillRect(outlineImg, 400, 400, 20, 20, 380, 380, 0x11, 0x44, 0xAA, 0xFF);
+            FillAntialiasedCircle(outlineImg, 400, 400, 200, 200, 110, 0xDD, 0x22, 0x22);
+            StrokeRing(outlineImg, 400, 400, 200, 200, 109, 111, 0x14, 0x14, 0x14);
+            PunchTransparentCircle(outlineImg, 400, 400, 200, 200, 35);
+            WritePng(outlined, 400, 400, outlineImg);
+
+            EmbroideryPlan outlinePlan = await service.AnalyzeAsync(outlined, software, 80, null, null, timeout.Token);
+            Assert.False(outlinePlan.Simplified);
+            Assert.Equal(3, outlinePlan.ColorCount);
+            Assert.Contains(outlinePlan.Regions, region => region.ThreadColor == "#141414");
+            Assert.DoesNotContain(outlinePlan.Shapes, shape => Covers(shape, new(0, 0)));
+
+            // 2. Subtle touching colors (cream #F5EED8 vs beige #DFD1B4, delta-E ~ 9) remain distinct.
+            string subtle = Path.Combine(temp, "subtle-colors.png");
+            byte[] subImg = CreateRgbaCanvas(400, 400);
+            FillRect(subImg, 400, 400, 20, 20, 200, 380, 0xF5, 0xEE, 0xD8, 0xFF);
+            FillRect(subImg, 400, 400, 200, 20, 380, 380, 0xDF, 0xD1, 0xB4, 0xFF);
+            WritePng(subtle, 400, 400, subImg);
+
+            EmbroideryPlan subtlePlan = await service.AnalyzeAsync(subtle, software, 80, null, null, timeout.Token);
+            Assert.False(subtlePlan.Simplified);
+            Assert.Equal(2, subtlePlan.ColorCount);
+            Assert.Equal(2, subtlePlan.Regions.Count);
+
+            // 3. Opaque white-background PNG with antialiased red circle does not leave a pink halo color.
+            string opaqueBg = Path.Combine(temp, "white-bg-aa.png");
+            byte[] wbgImg = CreateRgbaCanvas(400, 400);
+            FillRect(wbgImg, 400, 400, 0, 0, 400, 400, 0xFF, 0xFF, 0xFF, 0xFF);
+            FillAntialiasedCircle(wbgImg, 400, 400, 200, 200, 110, 0xDD, 0x22, 0x22);
+            WritePng(opaqueBg, 400, 400, wbgImg);
+
+            EmbroideryPlan wbgPlan = await service.AnalyzeAsync(opaqueBg, software, 80, null, null, timeout.Token);
+            Assert.False(wbgPlan.Simplified);
+            Assert.Equal(1, wbgPlan.ColorCount);
+            Assert.Single(wbgPlan.Regions);
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    private static byte[] CreateRgbaCanvas(int width, int height) => new byte[width * height * 4];
+
+    private static void FillRect(byte[] rgba, int width, int height, int x0, int y0, int x1, int y1,
+        byte r, byte g, byte b, byte a)
+    {
+        for (int y = Math.Max(0, y0); y < Math.Min(height, y1); y++)
+        for (int x = Math.Max(0, x0); x < Math.Min(width, x1); x++)
+        {
+            int offset = (y * width + x) * 4;
+            rgba[offset] = r;
+            rgba[offset + 1] = g;
+            rgba[offset + 2] = b;
+            rgba[offset + 3] = a;
+        }
+    }
+
+    private static void FillAntialiasedCircle(byte[] rgba, int width, int height, float cx, float cy, float radius,
+        byte r, byte g, byte b, bool antiAliased = true)
+    {
+        int x0 = Math.Max(0, (int)Math.Floor(cx - radius - 2));
+        int x1 = Math.Min(width, (int)Math.Ceiling(cx + radius + 2));
+        int y0 = Math.Max(0, (int)Math.Floor(cy - radius - 2));
+        int y1 = Math.Min(height, (int)Math.Ceiling(cy + radius + 2));
+        for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            float dist = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            float coverage = antiAliased ? Math.Clamp(radius + 1f - dist, 0f, 1f) : (dist <= radius ? 1f : 0f);
+            if (coverage <= 0f) continue;
+            int offset = (y * width + x) * 4;
+            if (rgba[offset + 3] == 0)
+            {
+                rgba[offset] = r;
+                rgba[offset + 1] = g;
+                rgba[offset + 2] = b;
+                rgba[offset + 3] = (byte)Math.Round(coverage * 255);
+            }
+            else
+            {
+                rgba[offset] = (byte)Math.Round(rgba[offset] * (1 - coverage) + r * coverage);
+                rgba[offset + 1] = (byte)Math.Round(rgba[offset + 1] * (1 - coverage) + g * coverage);
+                rgba[offset + 2] = (byte)Math.Round(rgba[offset + 2] * (1 - coverage) + b * coverage);
+                rgba[offset + 3] = 255;
+            }
+        }
+    }
+
+    private static void StrokeRing(byte[] rgba, int width, int height, float cx, float cy, float innerRadius,
+        float outerRadius, byte r, byte g, byte b)
+    {
+        int x0 = Math.Max(0, (int)Math.Floor(cx - outerRadius - 2));
+        int x1 = Math.Min(width, (int)Math.Ceiling(cx + outerRadius + 2));
+        int y0 = Math.Max(0, (int)Math.Floor(cy - outerRadius - 2));
+        int y1 = Math.Min(height, (int)Math.Ceiling(cy + outerRadius + 2));
+        for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            float dist = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            if (dist < innerRadius || dist > outerRadius) continue;
+            int offset = (y * width + x) * 4;
+            rgba[offset] = r;
+            rgba[offset + 1] = g;
+            rgba[offset + 2] = b;
+            rgba[offset + 3] = 255;
+        }
+    }
+
+    private static void PunchTransparentCircle(byte[] rgba, int width, int height, float cx, float cy, float radius)
+    {
+        int x0 = Math.Max(0, (int)Math.Floor(cx - radius - 1));
+        int x1 = Math.Min(width, (int)Math.Ceiling(cx + radius + 1));
+        int y0 = Math.Max(0, (int)Math.Floor(cy - radius - 1));
+        int y1 = Math.Min(height, (int)Math.Ceiling(cy + radius + 1));
+        for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            float dist = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            if (dist > radius) continue;
+            int offset = (y * width + x) * 4;
+            rgba[offset] = rgba[offset + 1] = rgba[offset + 2] = rgba[offset + 3] = 0;
+        }
+    }
+
+    private static void WritePng(string path, int width, int height, byte[] rgba)
+    {
+        using MemoryStream output = new();
+        output.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+
+        byte[] ihdr = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0, 4), width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4, 4), height);
+        ihdr[8] = 8; // 8-bit
+        ihdr[9] = 6; // RGBA
+        WriteChunk(output, "IHDR"u8, ihdr);
+
+        byte[] raw = new byte[height * (width * 4 + 1)];
+        int stride = width * 4;
+        for (int y = 0; y < height; y++)
+            Buffer.BlockCopy(rgba, y * stride, raw, y * (stride + 1) + 1, stride);
+        using MemoryStream compressed = new();
+        using (ZLibStream zlib = new(compressed, CompressionLevel.Fastest, leaveOpen: true))
+            zlib.Write(raw, 0, raw.Length);
+        WriteChunk(output, "IDAT"u8, compressed.ToArray());
+        WriteChunk(output, "IEND"u8, []);
+        File.WriteAllBytes(path, output.ToArray());
+    }
+
+    private static void WriteChunk(Stream stream, ReadOnlySpan<byte> type, byte[] data)
+    {
+        Span<byte> header = stackalloc byte[8];
+        BinaryPrimitives.WriteInt32BigEndian(header[..4], data.Length);
+        type.CopyTo(header[4..]);
+        stream.Write(header);
+        stream.Write(data);
+
+        uint crc = 0xFFFFFFFFu;
+        foreach (byte b in type) crc = UpdateCrc(crc, b);
+        foreach (byte b in data) crc = UpdateCrc(crc, b);
+        Span<byte> checksum = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(checksum, ~crc);
+        stream.Write(checksum);
+    }
+
+    private static uint UpdateCrc(uint crc, byte value)
+    {
+        crc ^= value;
+        for (int bit = 0; bit < 8; bit++)
+            crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+        return crc;
     }
 
     private static PreviewService CreateService() => new(CreateEngine());

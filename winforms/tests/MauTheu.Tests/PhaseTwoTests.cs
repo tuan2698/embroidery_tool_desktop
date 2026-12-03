@@ -102,6 +102,74 @@ public sealed class PhaseTwoTests
         Assert.All(plan.Shapes, part => Assert.Equal(7, part.Region));
     }
 
+    [Theory]
+    [InlineData(96)]
+    [InlineData(120)]
+    [InlineData(144)]
+    public void SplitterPreservesPreferredRegionWidthAcrossDockingResizeAndDpi(int dpi)
+    {
+        WorkspaceSplitter splitter = new();
+        int splitterWidth = (int)Math.Round(8 * dpi / 96.0);
+        int wideSplit = (int)Math.Round(960 * dpi / 96.0);
+        int tightSplit = (int)Math.Round(750 * dpi / 96.0);
+
+        // Initial docking and programmatic layout must not overwrite the 400 DIP default.
+        splitter.RunLayout(() =>
+        {
+            splitter.RecordMoved(isWide: true, panel2Width: 96, deviceDpi: dpi);
+            splitter.RunLayout(() => splitter.RecordMoved(isWide: true, panel2Width: 120, deviceDpi: dpi));
+            // Still inside outer RunLayout after inner RunLayout returns.
+            splitter.RecordMoved(isWide: true, panel2Width: 140, deviceDpi: dpi);
+        });
+        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
+        Assert.Equal(wideSplit - splitterWidth - (int)Math.Round(400 * dpi / 96.0),
+            splitter.ComputeDistance(wideSplit, splitterWidth, dpi));
+
+        // A real user drag within bounds updates the preferred region width.
+        int targetPanel2Px = (int)Math.Round(460 * dpi / 96.0);
+        int userSplitX = wideSplit - splitterWidth - targetPanel2Px;
+        Assert.True(splitter.AllowMove(userSplitX, wideSplit, splitterWidth, dpi));
+        splitter.RecordMoved(isWide: true, panel2Width: targetPanel2Px, deviceDpi: dpi);
+        Assert.Equal(460, splitter.RegionWidthDip);
+
+        // Programmatic resize / narrowing clamps Panel2 temporarily without overwriting preferred width.
+        int minPreviewPx = (int)Math.Round(WorkspaceSplitter.MinimumPreview * dpi / 96.0);
+        int? clamped = splitter.ComputeDistance(tightSplit, splitterWidth, dpi);
+        Assert.Equal(minPreviewPx, clamped);
+        splitter.RecordMoved(isWide: true, panel2Width: tightSplit - splitterWidth - minPreviewPx, deviceDpi: dpi);
+        Assert.Equal(460, splitter.RegionWidthDip);
+
+        // Widening again or returning from narrow mode restores the user's preferred 460 DIP width.
+        splitter.RunLayout(() => splitter.RecordMoved(isWide: true, panel2Width: 100, deviceDpi: dpi));
+        Assert.Equal(460, splitter.RegionWidthDip);
+        Assert.Equal(wideSplit - splitterWidth - targetPanel2Px,
+            splitter.ComputeDistance(wideSplit, splitterWidth, dpi));
+    }
+
+    [Fact]
+    public void SplitterIgnoresCancelledAndOutOfBoundsMoves()
+    {
+        WorkspaceSplitter splitter = new();
+        const int dpi = 96;
+        const int splitWidth = 960;
+        const int splitterWidth = 8;
+
+        // Out-of-bounds drag (preview too narrow or regions too narrow) is rejected and does not arm RecordMoved.
+        Assert.False(splitter.AllowMove(200, splitWidth, splitterWidth, dpi));
+        splitter.RecordMoved(isWide: true, panel2Width: 752, deviceDpi: dpi);
+        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
+
+        Assert.False(splitter.AllowMove(splitWidth - splitterWidth - 200, splitWidth, splitterWidth, dpi));
+        splitter.RecordMoved(isWide: true, panel2Width: 200, deviceDpi: dpi);
+        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
+
+        // Cancelled drag (e.g. Escape / MouseUp without move) must not leak into a later resize SplitterMoved.
+        Assert.True(splitter.AllowMove(500, splitWidth, splitterWidth, dpi));
+        splitter.CancelMove();
+        splitter.RecordMoved(isWide: true, panel2Width: 340, deviceDpi: dpi);
+        Assert.Equal(WorkspaceSplitter.DefaultRegionWidth, splitter.RegionWidthDip);
+    }
+
     private static Dictionary<string, string> ReadResources(string path) =>
         XDocument.Load(Path.Combine(AppContext.BaseDirectory, "fixtures", path))
             .Descendants("data").ToDictionary(entry => entry.Attribute("name")!.Value, entry => entry.Element("value")!.Value);

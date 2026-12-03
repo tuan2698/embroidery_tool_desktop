@@ -8,9 +8,6 @@ namespace MauTheu.WinForms;
 
 internal sealed class MainForm : Form
 {
-    private const int WideWorkspace = 740;
-    private const int MinimumPreview = 320;
-    private const int MinimumRegions = 300;
     private readonly PreviewService previewService;
     private readonly IArtworkPreviewEngine artworkEngine;
     private readonly LanguagePreference languagePreference;
@@ -36,7 +33,7 @@ internal sealed class MainForm : Form
     private bool cancelling;
     private bool closing;
     private bool? wide;
-    private int regionWidth = 400;
+    private readonly WorkspaceSplitter splitter = new();
     private string? artworkPath;
     private string statusKey = "Welcome";
     private string? inputErrorKey;
@@ -88,15 +85,22 @@ internal sealed class MainForm : Form
         regions.RegionPicked += id => SelectRegion(id, fromList: true);
         split.SplitterMoving += (_, e) =>
         {
-            if (e.SplitX < Style.Dip(split, MinimumPreview)
-                || split.Width - e.SplitX - split.SplitterWidth < Style.Dip(split, MinimumRegions))
+            if (!splitter.AllowMove(e.SplitX, split.Width, split.SplitterWidth, split.DeviceDpi))
                 e.Cancel = true;
         };
-        split.SplitterMoved += (_, _) =>
+        split.SplitterMoved += (_, _) => splitter.RecordMoved(wide == true, split.Panel2.Width, split.DeviceDpi);
+        split.MouseUp += (_, _) => splitter.CancelMove();
+        split.KeyUp += (_, e) =>
         {
-            if (wide == true)
-                regionWidth = (int)Math.Round(split.Panel2.Width * 96.0 / split.DeviceDpi);
+            if (e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.Return or Keys.Escape)
+                splitter.CancelMove();
         };
+        split.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Escape)
+                splitter.CancelMove();
+        };
+        split.LostFocus += (_, _) => splitter.CancelMove();
         workspace.SizeChanged += (_, _) => ApplyLayout();
         workspace.DpiChangedAfterParent += (_, _) => ApplyLayout();
 
@@ -110,7 +114,7 @@ internal sealed class MainForm : Form
     private void ApplyLayout()
     {
         if (workspace.ClientSize.Width <= 1) return;
-        bool nextWide = workspace.ClientSize.Width >= Style.Dip(workspace, WideWorkspace);
+        bool nextWide = splitter.IsWide(workspace.ClientSize.Width, workspace.DeviceDpi);
         if (nextWide == wide)
         {
             if (nextWide) KeepSplitterUsable();
@@ -119,40 +123,40 @@ internal sealed class MainForm : Form
 
         bool focusPreview = preview.ContainsFocus;
         bool focusRegions = regions.ContainsFocus;
-        wide = nextWide;
-        workspace.SuspendLayout();
-        try
+        splitter.RunLayout(() =>
         {
-            workspace.Controls.Clear();
-            if (nextWide)
+            wide = nextWide;
+            workspace.SuspendLayout();
+            try
             {
-                workspace.Controls.Add(split);
-                split.Panel1.Controls.Add(preview);
-                split.Panel2.Controls.Add(regions);
-                regions.ShowHeading(true);
+                workspace.Controls.Clear();
+                if (nextWide)
+                {
+                    workspace.Controls.Add(split);
+                    split.Panel1.Controls.Add(preview);
+                    split.Panel2.Controls.Add(regions);
+                    regions.ShowHeading(true);
+                }
+                else
+                {
+                    workspace.Controls.Add(stacked);
+                    stacked.Controls.Add(preview, 0, 0);
+                    regionsTab.Controls.Add(regions);
+                    regions.ShowHeading(false);
+                }
             }
-            else
-            {
-                workspace.Controls.Add(stacked);
-                stacked.Controls.Add(preview, 0, 0);
-                regionsTab.Controls.Add(regions);
-                regions.ShowHeading(false);
-            }
-        }
-        finally { workspace.ResumeLayout(true); }
-        if (nextWide) KeepSplitterUsable(restore: true);
+            finally { workspace.ResumeLayout(true); }
+            if (nextWide) KeepSplitterUsable();
+        });
         if (focusPreview) preview.SelectNextControl(null, true, true, true, false);
         if (focusRegions) regions.SelectNextControl(null, true, true, true, false);
     }
 
-    private void KeepSplitterUsable(bool restore = false)
+    private void KeepSplitterUsable()
     {
-        int minimum = Style.Dip(split, MinimumPreview);
-        int maximum = split.Width - split.SplitterWidth - Style.Dip(split, MinimumRegions);
-        if (maximum < minimum) return;
-        int desired = restore ? split.Width - split.SplitterWidth - Style.Dip(split, regionWidth) : split.SplitterDistance;
-        int clamped = Math.Clamp(desired, minimum, maximum);
-        if (clamped != split.SplitterDistance) split.SplitterDistance = clamped;
+        int? distance = splitter.ComputeDistance(split.Width, split.SplitterWidth, split.DeviceDpi);
+        if (distance is not int clamped || clamped == split.SplitterDistance) return;
+        splitter.RunLayout(() => split.SplitterDistance = clamped);
     }
 
     protected override void OnLoad(EventArgs e)

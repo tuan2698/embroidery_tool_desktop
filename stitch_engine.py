@@ -72,11 +72,12 @@ def decode_artwork(path):
     return image
 
 
-def visible_pixels(image, background):
+def _detect_visible(image, background):
     visible = image[:, :, 3] >= 128
     opaque = image[:, :, 3] >= OPAQUE_ALPHA
     if opaque.sum() >= 0.80 * visible.sum():
         visible = opaque
+    removed_background = None
     if background != "keep" and (background != "auto" or visible.all()):
         rgb = image[:, :, :3]
         if background == "auto":
@@ -94,8 +95,13 @@ def visible_pixels(image, background):
             edge_ids = np.unique(np.concatenate((components[0], components[-1],
                                                 components[:, 0], components[:, -1])))
             visible &= ~np.isin(components, edge_ids[edge_ids != 0])
+            removed_background = base.astype(np.float32)
 
-    return visible
+    return visible, removed_background
+
+
+def visible_pixels(image, background):
+    return _detect_visible(image, background)[0]
 
 
 def source_preview(path):
@@ -108,16 +114,20 @@ def source_preview(path):
             "frame": [x / width, y / height, artwork_width / width, artwork_height / height]}
 
 
-def read_image(path, background):
+def _read_artwork(path, background):
     image = decode_artwork(path)
-    visible = visible_pixels(image, background)
+    visible, removed_background = _detect_visible(image, background)
     if not visible.any():
         raise ArtworkError("image_empty", "Ảnh rỗng sau khi bỏ nền. Nếu cả ảnh là vùng cần thêu, dùng --background keep.")
     image[:, :, 3] = np.where(visible, 255, 0)
     x, y, width, height = cv2.boundingRect(visible.astype(np.uint8))
     if min(width, height) < 4:
         raise ArtworkError("image_too_small", "Hình quá mảnh hoặc quá nhỏ để chia vùng.")
-    return image[y:y + height, x:x + width].copy()
+    return image[y:y + height, x:x + width].copy(), removed_background
+
+
+def read_image(path, background):
+    return _read_artwork(path, background)[0]
 
 
 def estimate_colors(image):
@@ -233,8 +243,241 @@ def flatten_texture(labels, groups, lab, width_mm):
     return changed
 
 
-def preview_color_map(image, width_mm, colors, *, raster):
-    labels = segment_colors(image, MAX_COLOR_CLUSTERS)
+def _to_linear_rgb(srgb):
+    scaled = np.clip(srgb / 255.0, 0.0, 1.0)
+    return np.where(scaled <= 0.04045, scaled / 12.92, ((scaled + 0.055) / 1.055) ** 2.4)
+
+
+def _to_srgb(linear):
+    scaled = np.clip(linear, 0.0, 1.0)
+    return np.where(scaled <= 0.0031308, scaled * 12.92, 1.055 * (scaled ** (1.0 / 2.4)) - 0.055) * 255.0
+
+
+def _segment_distance_srgb(points, first, second):
+    """Minimum sRGB distance from points to the sRGB or linear-RGB blend curve between first and second."""
+    delta = second - first
+    denom = float(np.dot(delta, delta))
+    if denom < 1e-6:
+        return np.linalg.norm(points - first, axis=1)
+    ratio = np.clip(((points - first) @ delta) / denom, 0.0, 1.0)
+    srgb_distance = np.linalg.norm(points - (first + ratio[:, None] * delta), axis=1)
+
+    first_lin = _to_linear_rgb(first)
+    second_lin = _to_linear_rgb(second)
+    delta_lin = second_lin - first_lin
+    denom_lin = float(np.dot(delta_lin, delta_lin))
+    if denom_lin < 1e-9:
+        return srgb_distance
+    points_lin = _to_linear_rgb(points)
+    ratio_lin = np.clip(((points_lin - first_lin) @ delta_lin) / denom_lin, 0.0, 1.0)
+    projected = _to_srgb(first_lin + ratio_lin[:, None] * delta_lin)
+    return np.minimum(srgb_distance, np.linalg.norm(points - projected, axis=1))
+
+
+def _cluster_lab(pixels_lab, max_clusters):
+    if not len(pixels_lab):
+        return np.empty((0, 3), dtype=np.float32)
+    rng = np.random.default_rng(42)
+    sample = pixels_lab[rng.choice(len(pixels_lab), min(len(pixels_lab), 30000), replace=False)]
+    distinct = np.unique(sample, axis=0)
+    if len(distinct) <= max_clusters:
+        return distinct.astype(np.float32)
+    cv2.setRNGSeed(42)
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.2)
+    _, _, palette = cv2.kmeans(sample, max_clusters, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
+    return palette.astype(np.float32)
+
+
+def _assign_lab(pixels_lab, palette_lab):
+    best_distance = np.full(len(pixels_lab), np.inf, dtype=np.float32)
+    assignments = np.zeros(len(pixels_lab), dtype=np.int16)
+    for index, center in enumerate(palette_lab):
+        distance = np.square(pixels_lab - center).sum(axis=1)
+        closer = distance < best_distance
+        best_distance[closer] = distance[closer]
+        assignments[closer] = index
+    return assignments
+
+
+def _explain_against_color(coords, points_bgr, color_id, clean_bgrs, near, near_bg, background_bgr):
+    explained = np.zeros(len(points_bgr), dtype=bool)
+    nearby = near[color_id][coords]
+    if not nearby.any():
+        return explained
+    color_bgr = clean_bgrs[color_id]
+    explained[nearby] |= np.linalg.norm(points_bgr[nearby] - color_bgr, axis=1) <= 18.0
+    for other in range(len(clean_bgrs)):
+        if other == color_id:
+            continue
+        both = (~explained) & nearby & near[other][coords]
+        if both.any():
+            explained[both] |= _segment_distance_srgb(points_bgr[both], color_bgr, clean_bgrs[other]) <= 20.0
+    if near_bg is not None:
+        both_bg = (~explained) & nearby & near_bg[coords]
+        if both_bg.any():
+            explained[both_bg] |= _segment_distance_srgb(points_bgr[both_bg], color_bgr, background_bgr) <= 20.0
+    return explained
+
+
+def _segment_preview_colors(image, background_color=None):
+    """Quantize preview colors from interior pixels first so 1-2px antialiased edges do not mint halo colors."""
+    foreground = image[:, :, 3] >= OPAQUE_ALPHA
+    if not foreground.any():
+        raise ValueError("Không còn vùng nhìn thấy sau khi thu nhỏ ảnh.")
+
+    bgr = image[:, :, :3].astype(np.float32)
+    lab_u8 = cv2.cvtColor(image[:, :, :3], cv2.COLOR_BGR2LAB).astype(np.float32)
+    bg_bgr = None if background_color is None else np.asarray(background_color, dtype=np.float32)
+
+    kernel3 = np.ones((3, 3), np.uint8)
+    kernel7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    eroded_fg = cv2.erode(foreground.astype(np.uint8), kernel3) > 0
+    gradient = np.linalg.norm(cv2.dilate(lab_u8, kernel3) - cv2.erode(lab_u8, kernel3), axis=2)
+    interior = eroded_fg & (gradient <= 10.0)
+    if int(interior.sum()) < 16:
+        return segment_colors(image, MAX_COLOR_CLUSTERS)
+
+    interior_lab = lab_u8[interior]
+    palette_lab = _cluster_lab(interior_lab, MAX_COLOR_CLUSTERS)
+    interior_assign = _assign_lab(interior_lab, palette_lab)
+
+    clean_labels = np.full(foreground.shape, -1, dtype=np.int16)
+    clean_labels[interior] = interior_assign
+    interior_counts = np.bincount(interior_assign, minlength=len(palette_lab))
+
+    active = np.flatnonzero(interior_counts)
+    remap = np.full(len(palette_lab), -1, dtype=np.int16)
+    clean_bgrs = []
+    clean_labs = []
+    for new_id, old_id in enumerate(active):
+        remap[old_id] = new_id
+        mask = clean_labels == old_id
+        clean_bgrs.append(np.median(bgr[mask], axis=0))
+        clean_labs.append(np.median(lab_u8[mask], axis=0))
+    clean_labels[interior] = remap[clean_labels[interior]]
+
+    edge = foreground & ~interior
+    near = [cv2.dilate((clean_labels == color).astype(np.uint8), kernel7) > 0 for color in range(len(clean_bgrs))]
+    near_bg = (
+        cv2.dilate((~foreground).astype(np.uint8), kernel7, borderType=cv2.BORDER_CONSTANT, borderValue=1) > 0
+        if bg_bgr is not None else None
+    )
+
+    edge_coords = np.nonzero(edge)
+    edge_bgr = bgr[edge_coords]
+    is_explained = np.zeros(len(edge_bgr), dtype=bool)
+    for color, color_bgr in enumerate(clean_bgrs):
+        nearby = near[color][edge_coords]
+        if nearby.any():
+            is_explained[nearby] |= np.linalg.norm(edge_bgr[nearby] - color_bgr, axis=1) <= 18.0
+    for first in range(len(clean_bgrs)):
+        nearby_first = near[first][edge_coords]
+        if not nearby_first.any():
+            continue
+        for second in range(first + 1, len(clean_bgrs)):
+            both = (~is_explained) & nearby_first & near[second][edge_coords]
+            if both.any():
+                is_explained[both] |= _segment_distance_srgb(edge_bgr[both], clean_bgrs[first], clean_bgrs[second]) <= 20.0
+        if near_bg is not None:
+            both_bg = (~is_explained) & nearby_first & near_bg[edge_coords]
+            if both_bg.any():
+                is_explained[both_bg] |= _segment_distance_srgb(edge_bgr[both_bg], clean_bgrs[first], bg_bgr) <= 20.0
+
+    unexplained = np.zeros(foreground.shape, dtype=bool)
+    unexplained[edge_coords[0][~is_explained], edge_coords[1][~is_explained]] = True
+
+    # Attach 1-2px extensions of existing interior colors before looking for new thin-detail colors.
+    if unexplained.any():
+        unex_coords = np.nonzero(unexplained)
+        unex_bgr = bgr[unex_coords]
+        best_dist = np.full(len(unex_bgr), np.inf, dtype=np.float32)
+        best_color = np.full(len(unex_bgr), -1, dtype=np.int16)
+        for color, color_bgr in enumerate(clean_bgrs):
+            dist = np.linalg.norm(unex_bgr - color_bgr, axis=1)
+            closer = dist < best_dist
+            best_dist[closer] = dist[closer]
+            best_color[closer] = color
+        matched = best_dist <= 18.0
+        if matched.any():
+            updated = set()
+            for color in np.unique(best_color[matched]):
+                selected = matched & (best_color == color)
+                clean_labels[unex_coords[0][selected], unex_coords[1][selected]] = color
+                unexplained[unex_coords[0][selected], unex_coords[1][selected]] = False
+                near[color] = cv2.dilate((clean_labels == color).astype(np.uint8), kernel7) > 0
+                updated.add(int(color))
+            if unexplained.any():
+                rem_coords = np.nonzero(unexplained)
+                rem_bgr = bgr[rem_coords]
+                rem_explained = np.zeros(len(rem_bgr), dtype=bool)
+                for color in updated:
+                    rem_explained |= _explain_against_color(rem_coords, rem_bgr, color, clean_bgrs, near, near_bg, bg_bgr)
+                unexplained[rem_coords[0][rem_explained], rem_coords[1][rem_explained]] = False
+
+    # Preserve genuine 1-2px fine details (such as dark outlines or whiskers) not explained by neighbor blends.
+    while unexplained.any() and len(clean_bgrs) < MAX_COLOR_CLUSTERS:
+        unex_coords = np.nonzero(unexplained)
+        unex_lab = lab_u8[unex_coords]
+        remaining_slots = MAX_COLOR_CLUSTERS - len(clean_bgrs)
+        candidate_lab = _cluster_lab(unex_lab, min(remaining_slots, 4))
+        candidate_assign = _assign_lab(unex_lab, candidate_lab)
+        candidate_counts = np.bincount(candidate_assign, minlength=len(candidate_lab))
+        best = int(np.argmax(candidate_counts))
+        if candidate_counts[best] < 3:
+            break
+        selected = candidate_assign == best
+        new_bgr = np.median(bgr[unex_coords[0][selected], unex_coords[1][selected]], axis=0)
+        new_lab = np.median(unex_lab[selected], axis=0)
+        core = np.linalg.norm(bgr[unex_coords] - new_bgr, axis=1) <= 20.0
+        if not core.any():
+            core = selected
+        core_mask = np.zeros(foreground.shape, dtype=np.uint8)
+        core_mask[unex_coords[0][core], unex_coords[1][core]] = 1
+        _, _, stats, _ = cv2.connectedComponentsWithStats(core_mask, connectivity=8)
+        if len(stats) <= 1 or int(stats[1:, cv2.CC_STAT_AREA].max()) < 3:
+            unexplained[core_mask > 0] = False
+            continue
+
+        new_id = len(clean_bgrs)
+        clean_bgrs.append(new_bgr)
+        clean_labs.append(new_lab)
+        clean_labels[core_mask > 0] = new_id
+        unexplained[core_mask > 0] = False
+        near.append(cv2.dilate(core_mask, kernel7) > 0)
+
+        if unexplained.any():
+            rem_coords = np.nonzero(unexplained)
+            rem_bgr = bgr[rem_coords]
+            rem_explained = _explain_against_color(rem_coords, rem_bgr, new_id, clean_bgrs, near, near_bg, bg_bgr)
+            unexplained[rem_coords[0][rem_explained], rem_coords[1][rem_explained]] = False
+
+    # Assign antialiased edge pixels to their closest local neighboring clean color to prevent third-color halos.
+    labels = clean_labels.copy()
+    remaining_edge = foreground & (labels < 0)
+    if remaining_edge.any():
+        palette_array = np.asarray(clean_labs, dtype=np.float32)
+        rem_coords = np.nonzero(remaining_edge)
+        rem_lab = lab_u8[rem_coords]
+        best_dist = np.full(len(rem_lab), np.inf, dtype=np.float32)
+        best_label = np.full(len(rem_lab), -1, dtype=np.int16)
+        for color in range(len(clean_labs)):
+            nearby = near[color][rem_coords]
+            if not nearby.any():
+                continue
+            dist = np.square(rem_lab[nearby] - palette_array[color]).sum(axis=1)
+            indices = np.flatnonzero(nearby)
+            better = dist < best_dist[indices]
+            best_dist[indices[better]] = dist[better]
+            best_label[indices[better]] = color
+        missing = best_label < 0
+        if missing.any():
+            best_label[missing] = _assign_lab(rem_lab[missing], palette_array)
+        labels[rem_coords] = best_label
+    return labels
+
+
+def preview_color_map(image, width_mm, colors, *, raster, background_color=None):
+    labels = _segment_preview_colors(image, background_color=background_color)
     counts = np.bincount(labels[labels >= 0])
     palette = np.zeros((1, len(counts), 3), dtype=np.float32)
     for color in np.flatnonzero(counts):
@@ -349,7 +592,7 @@ def smooth_visible_colors(image, width_mm):
 
 
 def artwork_regions(args):
-    image = read_image(args.image, args.background)
+    image, background_color = _read_artwork(args.image, args.background)
     options = SimpleNamespace(width_mm=args.width_mm, min_area_mm2=args.min_area_mm2)
     if not args.plan:
         options.colors = args.colors or estimate_colors(image)
@@ -358,7 +601,8 @@ def artwork_regions(args):
 
     raster = args.image.suffix.lower() == ".png"
     color_count = args.colors or MAX_COLOR_CLUSTERS
-    color_map, flattened = preview_color_map(image, args.width_mm, color_count, raster=raster)
+    color_map, flattened = preview_color_map(
+        image, args.width_mm, color_count, raster=raster, background_color=background_color)
     try:
         _, regions = extract_regions(options, image, color_map=color_map)
     except TooManyRegionsError:
