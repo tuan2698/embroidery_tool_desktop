@@ -19,7 +19,7 @@ public enum DrawIssue
     None, Stale, BlankRequired, PlanLimit, InvalidPlan, FrameInvalid, PeAngle,
     RunnerUnavailable, WindowsRequired, CalibrationMissing, CalibrationMismatch, ColorMissing,
     TargetWindow, FocusLost, WindowMoved, HotkeysBusy, InputBlocked, PositionBlocked,
-    ConfirmationTimeout, AutomationFailed
+    ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed
 }
 
 public sealed record DrawUpdate(DrawStage Stage, int Completed = 0, int Region = 0, bool Partial = false,
@@ -37,20 +37,20 @@ public sealed class DrawingService(IDrawingEngine engine)
     public const int MaxPoints = 10_000;
     private int running;
 
-    public static DrawIssue CheckPlan(ReviewedDrawing review, PreviewRequest current)
+    public static DrawIssue CheckPlan(ReviewedDrawing review, PreviewRequest current, bool forTransfer = false)
     {
         if (!review.Matches(current))
             return DrawIssue.Stale;
         EmbroideryPlan plan = review.Plan;
         if (!float.IsFinite(plan.WidthMm) || !float.IsFinite(plan.HeightMm)
             || plan.WidthMm != (float)current.WidthMm || plan.HeightMm is <= 0 or > 400 || plan.Shapes.Count == 0
-            || (current.Software == TargetSoftware.PeDesign
+            || (!forTransfer && current.Software == TargetSoftware.PeDesign
                 && plan.Shapes.Any(shape => shape.Holes.Count > 0 && shape.NeedlePath.Count == 0)))
             return DrawIssue.InvalidPlan;
         if (plan.Shapes.Count > MaxObjects || plan.Shapes.Sum(shape =>
                 (long)shape.Outline.Count + shape.NeedlePath.Count + shape.Holes.Sum(hole => (long)hole.Count)) > MaxPoints)
             return DrawIssue.PlanLimit;
-        if (current.Software == TargetSoftware.PeDesign && current.AngleOverride.HasValue)
+        if (!forTransfer && current.Software == TargetSoftware.PeDesign && current.AngleOverride.HasValue)
             return DrawIssue.PeAngle;
         return DrawIssue.None;
     }

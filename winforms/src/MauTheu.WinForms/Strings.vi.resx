@@ -355,10 +355,10 @@
     <value>Không hoàn tất được phân tích. Thử lại hoặc chọn ảnh đơn giản hơn.</value>
   </data>
   <data name="DrawAction" xml:space="preserve">
-    <value>Vẽ vào &amp;bản thiết kế đang mở…</value>
+    <value>Vẽ vào &amp;bản thiết kế đang mở</value>
   </data>
   <data name="DrawTip" xml:space="preserve">
-    <value>Vẽ toàn bộ kế hoạch đã duyệt vào một thiết kế mới, trống.</value>
+    <value>Tự chuẩn bị mẫu và thêm mũi thêu vào thiết kế đang mở.</value>
   </data>
   <data name="DrawTitle" xml:space="preserve">
     <value>Vẽ vào thiết kế đang mở</value>
@@ -403,7 +403,7 @@
     <value>Đón&amp;g</value>
   </data>
   <data name="DrawStop" xml:space="preserve">
-    <value>Dừng (F10)</value>
+    <value>Dừng vẽ</value>
   </data>
   <data name="DrawStart" xml:space="preserve">
     <value>&amp;Bắt đầu</value>
@@ -503,5 +503,35 @@
   </data>
   <data name="DrawIssueAutomationFailed" xml:space="preserve">
     <value>Bộ chạy vẽ kết thúc bất thường. Kiểm tra thiết kế đích và bộ chạy đã cài trước khi thử lại.</value>
+  </data>
+  <data name="DrawPreparing" xml:space="preserve">
+    <value>Đang chuẩn bị mẫu thêu…</value>
+  </data>
+  <data name="DrawTransferring" xml:space="preserve">
+    <value>Đang thêm mẫu vào thiết kế đang mở…</value>
+  </data>
+  <data name="DrawImported" xml:space="preserve">
+    <value>Đã thêm mẫu. Kiểm tra rồi lưu trong phần mềm thêu.</value>
+  </data>
+  <data name="DrawCancelled" xml:space="preserve">
+    <value>Đã hủy vẽ.</value>
+  </data>
+  <data name="DrawTransferTimeout" xml:space="preserve">
+    <value>Chuẩn bị mẫu quá lâu. Hãy thử lại.</value>
+  </data>
+  <data name="DrawTargetUnavailable" xml:space="preserve">
+    <value>Mở một thiết kế trong {0} và đóng các hộp thoại của phần mềm, rồi thử lại.</value>
+  </data>
+  <data name="DrawChooseWindow" xml:space="preserve">
+    <value>Chọn thiết kế cần vẽ</value>
+  </data>
+  <data name="DrawIssueImportUnavailable" xml:space="preserve">
+    <value>Không dùng được lệnh nhập mẫu thêu trên bản cài {0} này.</value>
+  </data>
+  <data name="DrawIssuePesUnavailable" xml:space="preserve">
+    <value>Bộ chạy thiếu hỗ trợ PES. Hãy dùng gói WinForms đầy đủ.</value>
+  </data>
+  <data name="DrawIssueTransferNotConfirmed" xml:space="preserve">
+    <value>Chưa xác nhận được kết quả nhập. Kiểm tra thiết kế trong phần mềm thêu trước khi thử lại.</value>
   </data>
 </root>

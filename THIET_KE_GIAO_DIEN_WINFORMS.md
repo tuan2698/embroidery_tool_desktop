@@ -2,7 +2,7 @@
 
 **Trạng thái đề xuất cho Phase 2 · Đối chiếu tài liệu ngày 02/12/2026**
 
-Màn hình chính phục vụ luồng **Chọn ảnh → Chọn khổ và vải → Phân tích → Kiểm tra vùng**. Người mới có thể phân tích với các tùy chọn tự động. Người có kinh nghiệm mở phần nâng cao khi cần kiểm tra loại mũi và hướng. Đích nghiệm thu đầu tiên là Wilcom e2 trên máy xưởng và Brother PE-DESIGN 11.
+Màn hình chính phục vụ luồng **Chọn ảnh → Vẽ vào bản thiết kế đang mở**. Người dùng có thể bấm **Phân tích ảnh** để kiểm tra vùng trước, chỉnh khổ hoặc mở **Nâng cao** để chọn loại mũi và hướng. Luồng vẽ đã được thử trên PE-DESIGN 11. Wilcom e2 chờ kiểm tra trên máy xưởng.
 
 Bản Phase 1 đặt toàn bộ trường nhập trong một cột, bảng vùng nằm dưới ảnh và cảnh báo nằm ở cuối cửa sổ. Phase 2 ưu tiên diện tích xem hình, đưa phản hồi đến gần thao tác phát sinh và giúp định vị vùng từ cả bảng lẫn khung xem.
 
@@ -10,14 +10,14 @@ Bản Phase 1 đặt toàn bộ trường nhập trong một cột, bảng vùng
 
 | Khu vực | Nội dung và hành vi |
 |---|---|
-| **Thiết lập bên trái** | Chọn hoặc kéo thả một PNG/SVG. Hiện tên tệp và nút đổi ảnh. Đặt phần mềm đích, chiều rộng mm, loại vải và nút **Phân tích ảnh** ở luồng chính. Hiện lựa chọn tự động cho người mới. Mục **Nâng cao** thu gọn mặc định và mở các ô loại mũi, hướng phủ. Mũi chạy tắt ô góc, có giải thích ngay cạnh trường. |
+| **Thiết lập bên trái** | Chọn hoặc kéo thả một PNG/SVG. Hiện tên tệp và nút đổi ảnh. Nút chính **Vẽ vào bản thiết kế đang mở** bật khi có ảnh. Nút **Phân tích ảnh** dùng để xem trước. Giữ các ô phần mềm đích, chiều rộng mm và loại vải. Mục **Nâng cao** thu gọn mặc định và mở các ô loại mũi, hướng phủ. Mũi chạy tắt ô góc, có giải thích ngay cạnh trường. |
 | **Xem trước ở giữa** | Hai chế độ **Ảnh gốc** và **Kế hoạch vùng**, cùng mức zoom và vị trí khi chuyển để dễ đối chiếu. Có vừa khung, phóng to, thu nhỏ, kéo khung nhìn và bật/tắt lớp hướng mũi. Giữ lỗ rỗng và đúng tỷ lệ. Chọn vùng trên hình sẽ cuộn bảng đến dòng tương ứng. Lớp hướng ưu tiên vùng đang chọn để ảnh chi tiết vẫn đọc được. |
 | **Danh sách vùng bên phải** | Hiện mã vùng, ô màu kèm tên hoặc mã màu, **AI gợi ý** và **Mũi xem trước**. Chọn dòng sẽ viền các đối tượng thuộc vùng đó trên hình, kể cả khi một vùng PE-DESIGN được chia thành nhiều đối tượng. Nhóm theo màu để rà soát. Mục **Thứ tự thêu** chỉ xuất hiện khi có dữ liệu về thứ tự. |
-| **Trạng thái và cảnh báo** | Hiện khổ, số vùng và số đối tượng bằng ba nhãn rõ nghĩa. Khi bộ phân tích giản lược ảnh, đặt cảnh báo gần bản xem trước để người dùng đối chiếu với ảnh gốc. Hiện lỗi ngay cạnh trường hoặc thao tác liên quan. Trong lúc chạy có **Dừng phân tích**. Phục hồi sau lỗi giữ ảnh và thông số đã nhập. |
+| **Trạng thái và cảnh báo** | Hiện khổ, số vùng và số đối tượng bằng ba nhãn rõ nghĩa. Khi bộ phân tích giản lược ảnh, đặt cảnh báo gần bản xem trước để người dùng đối chiếu với ảnh gốc. Hiện lỗi ngay cạnh trường hoặc thao tác liên quan. Nút dừng hiển thị **Dừng phân tích** hoặc **Dừng vẽ** theo thao tác đang chạy. |
 
 Ở cửa sổ rộng, đặt ba khu vực cạnh nhau và cho thay đổi độ rộng của danh sách vùng. Ở cửa sổ hẹp, đưa danh sách vùng xuống dưới khung xem dưới dạng tab **Vùng**, giữ nút chính trong tầm thấy. Kiểm tra bố cục theo kích thước vùng làm việc đã quy đổi theo DPI. Các chỉ số kích thước đề xuất và kết quả prototype được chốt ở Phase 2A.
 
-Chế độ **Kế hoạch vùng** thể hiện biên, màu và hướng dự kiến. Mô phỏng kim, bước nhảy và cắt chỉ cần dữ liệu mũi hoặc dữ liệu do phần mềm đích cung cấp. Phase 2 ưu tiên chất lượng xem hình học và tránh đưa số mũi ước lượng vào màn hình. Thao tác vẽ vào cửa sổ thêu xuất hiện ở Phase 3, sau bước kiểm tra thiết kế trống do người dùng mở. Người dùng tự lưu từ phần mềm thêu.
+Chế độ **Kế hoạch vùng** thể hiện biên, màu và hướng dự kiến. Sau khi bấm Vẽ, ứng dụng tự phân tích nếu cần và thêm dữ liệu mũi PES vào thiết kế đang mở. Khi phần mềm đích có nhiều cửa sổ, Mẫu thêu hiển thị hộp thoại chọn thiết kế. Trạng thái chuẩn bị, chuyển mẫu và kết quả nằm cạnh nút Vẽ. Người dùng kiểm tra mũi thực tế bằng trình mô phỏng của phần mềm đích rồi tự lưu. [Hướng dẫn vẽ](HUONG_DAN_WINDOWS.md#vẽ-vào-thiết-kế-đang-mở-trong-winforms)
 
 ## Quy chuẩn giao diện C#
 
@@ -47,7 +47,7 @@ Có thể bổ sung nghiên cứu ở bất kỳ phase hoặc phiên làm việc
 
 | Nhóm | Phiên bản cần theo dõi | Bằng chứng để tiến tiếp |
 |---|---|---|
-| **Đích ưu tiên** | Wilcom e2 trên máy xưởng, tên gọi hiện có là “e2 fir”. PE-DESIGN 11 trên máy đích. | Ghi edition, build và ngôn ngữ từ About, Windows từ `winver`, DPI và tài liệu phù hợp. Trạng thái hiện tại **Chờ xác nhận Windows**. |
+| **Đích ưu tiên** | Wilcom e2 trên máy xưởng, tên gọi hiện có là “e2 fir”. PE-DESIGN 11 trên máy đích. | Đã thử luồng vẽ một nút trên PE-DESIGN 11. Wilcom e2 chờ thử trên bản cài thực tế. Khi nghiệm thu, ghi edition, build, ngôn ngữ, Windows và DPI. |
 | **Wilcom bản khác** | e1 và các bản cũ hơn khi còn máy sử dụng, e3, e4.x, Digital Edition, 2025 và 2026. | So sánh menu, công cụ khép vùng, phần rỗng, góc và lệnh dừng theo edition/build. Bảng hệ điều hành của hãng và bản cài thực tế quyết định môi trường thử. [Các dòng phiên bản](https://help.wilcom.com/portal/en/kb/wilcom-international/embroiderystudio/general/how-to/articles/wilcom-technical-support-policy) · [Tương thích hệ điều hành](https://help.wilcom.com/portal/en/kb/wilcom-international/embroiderystudio/embroiderystudio-digital-edition/articles/operating-system-compatibility) |
 | **Brother bản khác** | PE-DESIGN 10, NEXT, 8, Ver.7, Ver.6, Ver.5 và Ver.4/3/2 theo nhu cầu. Lite, PLUS và PLUS2 theo dõi như các dòng riêng. | Ưu tiên 10 và NEXT sau PE-DESIGN 11. Đối chiếu Layout & Editing, thuộc tính vùng, phần rỗng và quy trình tự lưu theo manual và bản cài. [Danh mục Brother](https://support.brother.com/g/b/sp/productseries.aspx?c=us&lang=en&pcatid=36) · [Hướng dẫn PE-DESIGN NEXT](https://download.brother.com/welcome/doch000656/pednext_ug01en.pdf#page=17) |
 | **Phần mềm khác** | Hatch, Ink/Stitch, Embird và BERNINA trong bảng đối chiếu. Có thể thêm sản phẩm theo workflow cần kiểm tra. | Trạng thái **Tham chiếu giao diện**. Một đích vẽ mới cần bộ điều khiển và ca nghiệm thu riêng trước khi xuất hiện trong danh sách phần mềm đích. |
@@ -60,7 +60,7 @@ Mỗi phát hiện ghi ngày, sản phẩm, edition/build, hệ điều hành, n
 | **1 · Preview** | Dùng W01–W09 làm mốc hiện tại. Lưu ảnh chụp các trạng thái chính trên Windows để so sánh khi duyệt giao diện mới. |
 | **2A · Thiết kế và prototype** | Đối chiếu workflow, chốt bố cục rộng/hẹp, trạng thái và tên thuật ngữ. Dùng `vi_du.png`, `vi_du.svg` và `C05.PNG` làm dữ liệu thật trong prototype. |
 | **2B · Triển khai WinForms và localization** | Làm khối nhập, khung xem và danh sách vùng, sau đó ghép resource EN/VI và nghiệm thu cùng model local. Việc đưa chuỗi vào resource có thể bắt đầu song song với 2A. |
-| **3–4 · Vẽ và preset** | Thử trên chính bản Wilcom e2 và PE-DESIGN 11. Thiết kế bước kiểm tra cửa sổ đích, khung và dừng. Khi có preset, hiển thị rõ giá trị tham khảo và giá trị đã áp dụng. |
+| **3–4 · Vẽ và preset** | Thử chọn ảnh rồi bấm Vẽ trên từng phần mềm đích. Kiểm tra chọn cửa sổ, trạng thái nhập và dừng khi đang chuẩn bị. Khi có preset, hiển thị rõ giá trị tham khảo và giá trị đã áp dụng. |
 | **5–6 · Chất lượng và bộ cài** | Thử luồng rà soát vùng dễ sai và ảnh nhiều chi tiết. Đo phản hồi khung xem và duyệt bộ cài Windows x64 bằng các mẫu thật. |
 | **7–9 · Beta, Store và bảo trì** | Thử luồng cài, tài khoản và quyền dùng nếu áp dụng. Duyệt ảnh listing theo giao diện app. Mở rộng ma trận phiên bản theo bằng chứng đã có. [Lộ trình thương mại](KE_HOACH_WINFORMS.md#lộ-trình-và-tiêu-chí-nghiệm-thu) |
 

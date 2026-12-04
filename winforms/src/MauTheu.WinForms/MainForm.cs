@@ -9,7 +9,7 @@ namespace MauTheu.WinForms;
 internal sealed class MainForm : Form
 {
     private readonly PreviewService previewService;
-    private readonly DrawingService drawingService;
+    private readonly PythonDrawingEngine drawingEngine;
     private readonly IArtworkPreviewEngine artworkEngine;
     private readonly LanguagePreference languagePreference;
     private readonly SetupPanel setup = new();
@@ -28,22 +28,25 @@ internal sealed class MainForm : Form
     private readonly ToolStripMenuItem vietnamese = new();
     private CancellationTokenSource? sourceLoad;
     private CancellationTokenSource? analysis;
+    private CancellationTokenSource? transfer;
     private ReviewedDrawing? reviewedDrawing;
     private bool cancelling;
     private bool closing;
+    private bool closeAfterTransfer;
     private bool? wide;
     private string? artworkPath;
     private string statusKey = "Welcome";
     private string? inputErrorKey;
     private PreviewFailure? artworkFailure;
     private PreviewFailure? analysisFailure;
+    private DrawIssue transferIssue;
     private string? selectedArtworkMessage;
 
     public MainForm(PreviewService previewService, IArtworkPreviewEngine artworkEngine,
-        LanguagePreference languagePreference, DrawingService drawingService)
+        LanguagePreference languagePreference, PythonDrawingEngine drawingEngine)
     {
         this.previewService = previewService;
-        this.drawingService = drawingService;
+        this.drawingEngine = drawingEngine;
         this.artworkEngine = artworkEngine;
         this.languagePreference = languagePreference;
         split = new RegionSplitContainer(splitter)
@@ -104,6 +107,7 @@ internal sealed class MainForm : Form
         workspace.DpiChangedAfterParent += (_, _) => ApplyLayout();
 
         ApplyLanguage();
+        PreferOpenSoftware();
         ApplyPalette();
         UpdateControls();
         ResumeLayout(true);
@@ -236,6 +240,7 @@ internal sealed class MainForm : Form
         artworkPath = path;
         reviewedDrawing = null;
         artworkFailure = analysisFailure = null;
+        transferIssue = DrawIssue.None;
         inputErrorKey = null;
         setup.SetArtwork(path);
         preview.ResetArtwork();
@@ -286,6 +291,7 @@ internal sealed class MainForm : Form
     {
         reviewedDrawing = null;
         analysisFailure = null;
+        transferIssue = DrawIssue.None;
         inputErrorKey = null;
         preview.MarkStale();
         statusKey = artworkPath is null ? "Welcome" : "Ready";
@@ -301,7 +307,7 @@ internal sealed class MainForm : Form
 
     private async void Analyze(object? sender, EventArgs e)
     {
-        if (analysis is { } running)
+        if ((analysis ?? transfer) is { } running)
         {
             cancelling = true;
             statusKey = "Cancelling";
@@ -317,6 +323,7 @@ internal sealed class MainForm : Form
         reviewedDrawing = null;
         preview.MarkStale();
         analysisFailure = null;
+        transferIssue = DrawIssue.None;
         inputErrorKey = null;
         statusKey = "Analyzing";
         UpdateControls();
@@ -327,10 +334,7 @@ internal sealed class MainForm : Form
             EmbroideryPlan result = await previewService.AnalyzeAsync(request, operation.Token);
             if (closing || IsDisposed) return;
             operation.Token.ThrowIfCancellationRequested();
-            preview.SetPlan(result);
-            regions.SetPlan(result, setup.Target);
-            preview.SelectRegion(null);
-            reviewedDrawing = new ReviewedDrawing(request, result);
+            ShowPlan(request, result);
             statusKey = "AnalysisComplete";
         }
         catch (OperationCanceledException)
@@ -358,27 +362,148 @@ internal sealed class MainForm : Form
 
     private void UpdateControls()
     {
-        setup.SetBusy(analysis is not null, cancelling);
-        setup.SetDrawAvailable(reviewedDrawing is not null);
-        AcceptButton = analysis is null ? setup.AnalyzeButton : null;
+        bool busy = analysis is not null || transfer is not null;
+        setup.SetBusy(busy, cancelling, transferring: transfer is not null);
+        setup.SetDrawAvailable(artworkPath is not null);
+        AcceptButton = busy ? null : setup.DrawButton;
     }
 
     private PreviewRequest CurrentRequest() => new(artworkPath!, setup.Target, setup.DesignWidth,
         setup.StitchOverride, setup.FixedAngle);
 
-    private void Draw(object? sender, EventArgs e)
+    private void ShowPlan(PreviewRequest request, EmbroideryPlan plan)
     {
-        if (closing || analysis is not null || artworkPath is null || reviewedDrawing is not { } review) return;
-        PreviewRequest current = CurrentRequest();
-        DrawIssue issue = DrawingService.CheckPlan(review, current);
-        if (issue != DrawIssue.None)
+        preview.SetPlan(plan);
+        regions.SetPlan(plan, request.Software);
+        preview.SelectRegion(null);
+        reviewedDrawing = new ReviewedDrawing(request, plan);
+    }
+
+    private void PreferOpenSoftware()
+    {
+        if (setup.TargetChosen) return;
+        bool peDesign = EmbroideryTransfer.FindWindows(TargetSoftware.PeDesign).Count != 0;
+        bool wilcom = EmbroideryTransfer.FindWindows(TargetSoftware.Wilcom).Count != 0;
+        if (peDesign != wilcom) setup.ChooseTarget(peDesign ? TargetSoftware.PeDesign : TargetSoftware.Wilcom);
+    }
+
+    private async void Draw(object? sender, EventArgs e)
+    {
+        if (closing || analysis is not null || transfer is not null || artworkPath is null) return;
+        PreferOpenSoftware();
+        PreviewRequest request = CurrentRequest();
+        IReadOnlyList<EmbroideryWindow> windows = EmbroideryTransfer.FindWindows(request.Software);
+        if (windows.Count == 0)
         {
-            MessageBox.Show(this, DrawDialog.IssueText(issue), Ui.Text("DrawTitle"),
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            transferIssue = DrawIssue.TargetWindow;
+            UpdateFeedback();
             return;
         }
-        using DrawDialog dialog = new(drawingService, review, current);
-        dialog.ShowDialog(this);
+        EmbroideryWindow? destination = windows.Count == 1 ? windows[0] : ChooseWindow(windows);
+        if (destination is null) return;
+
+        using CancellationTokenSource operation = new(TimeSpan.FromMinutes(2));
+        transfer = operation;
+        CancellationToken token = operation.Token;
+        analysisFailure = null;
+        transferIssue = DrawIssue.None;
+        inputErrorKey = null;
+        statusKey = "DrawPreparing";
+        UpdateControls();
+        UpdateFeedback();
+        string? staging = null;
+        string? pes = null;
+        try
+        {
+            if (reviewedDrawing is not { } previous || !previous.Matches(request))
+            {
+                EmbroideryPlan result = await previewService.AnalyzeAsync(request, token);
+                token.ThrowIfCancellationRequested();
+                if (closing) return;
+                artworkFailure = null;
+                ShowPlan(request, result);
+            }
+            ReviewedDrawing review = reviewedDrawing!;
+            transferIssue = DrawingService.CheckPlan(review, request, forTransfer: true);
+            if (transferIssue != DrawIssue.None) return;
+
+            staging = Directory.CreateTempSubdirectory("MauTheu-").FullName;
+            pes = Path.Combine(staging, Path.GetFileName(staging) + ".pes");
+            DrawUpdate output = await drawingEngine.ExportAsync(review, pes, token);
+            token.ThrowIfCancellationRequested();
+            if (output.Stage != DrawStage.Completed || !File.Exists(pes))
+            {
+                transferIssue = output.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : output.Issue;
+                return;
+            }
+            statusKey = "DrawTransferring";
+            UpdateFeedback();
+            transferIssue = await EmbroideryTransfer.ImportAsync(destination, request.Software, pes, token);
+            if (transferIssue == DrawIssue.None) statusKey = "DrawImported";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            statusKey = cancelling ? "DrawCancelled" : "DrawTransferTimeout";
+        }
+        catch (PreviewFailure error)
+        {
+            analysisFailure = error;
+            statusKey = "Ready";
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException
+                                       or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+        {
+            Trace.TraceError(error.ToString());
+            transferIssue = DrawIssue.AutomationFailed;
+        }
+        finally
+        {
+            if (staging is not null)
+            {
+                try
+                {
+                    if (pes is not null) File.Delete(pes);
+                    Directory.Delete(staging);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning("Cleaning the temporary PES failed: {0}", error.GetType().Name);
+                }
+            }
+            transfer = null;
+            cancelling = false;
+            if (closeAfterTransfer) Close();
+            else if (!closing && !IsDisposed)
+            {
+                UpdateControls();
+                UpdateFeedback();
+            }
+        }
+    }
+
+    private EmbroideryWindow? ChooseWindow(IReadOnlyList<EmbroideryWindow> windows)
+    {
+        using Form chooser = new()
+        {
+            Text = Ui.Text("DrawChooseWindow"), StartPosition = FormStartPosition.CenterParent,
+            ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false,
+            MinimizeBox = false, ClientSize = new Size(480, 220), AutoScaleMode = AutoScaleMode.Dpi
+        };
+        ListBox designs = new() { Dock = DockStyle.Fill, DataSource = windows.ToArray(), DisplayMember = "Title" };
+        designs.AccessibleName = chooser.Text;
+        Button draw = new() { Text = Ui.Text("DrawAction"), AutoSize = true, DialogResult = DialogResult.OK };
+        Button cancel = new() { Text = Ui.Text("DrawClose"), AutoSize = true, DialogResult = DialogResult.Cancel };
+        FlowLayoutPanel buttons = new()
+        {
+            Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft
+        };
+        buttons.Controls.Add(cancel);
+        buttons.Controls.Add(draw);
+        chooser.Controls.Add(designs);
+        chooser.Controls.Add(buttons);
+        chooser.AcceptButton = draw;
+        chooser.CancelButton = cancel;
+        return chooser.ShowDialog(this) == DialogResult.OK ? designs.SelectedItem as EmbroideryWindow : null;
     }
 
     private void UpdateFeedback()
@@ -391,19 +516,31 @@ internal sealed class MainForm : Form
         setup.SetArtworkError(fieldMessage);
         setup.SetWidthError(widthFailure ? Ui.Failure(failure!) : null);
         bool operationFailure = failure is not null && !imageFailure && !widthFailure && analysis is null;
-        string status = operationFailure ? Ui.Failure(failure!)
+        string status = transferIssue != DrawIssue.None
+            ? Ui.Format(transferIssue == DrawIssue.TargetWindow ? "DrawTargetUnavailable" : "DrawIssue" + transferIssue,
+                Ui.Target(setup.Target))
+            : operationFailure ? Ui.Failure(failure!)
             : analysis is null && (imageFailure || widthFailure) ? "" : Ui.Text(statusKey);
-        setup.SetStatus(status, operationFailure || statusKey == "AnalysisTimeout");
+        setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None
+            || statusKey is "AnalysisTimeout" or "DrawTransferTimeout");
         preview.SetSourceMessage(selectedArtworkMessage ?? "EmptyCanvas");
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
+        if (!e.Cancel && transfer is { } running)
+        {
+            e.Cancel = true;
+            closeAfterTransfer = true;
+            running.Cancel();
+            return;
+        }
         if (!e.Cancel)
         {
             closing = true;
             analysis?.Cancel();
+            transfer?.Cancel();
             sourceLoad?.Cancel();
         }
     }

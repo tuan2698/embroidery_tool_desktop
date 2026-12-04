@@ -1,6 +1,11 @@
 """Exercise the drawing worker with a fake Windows input surface."""
 
 from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from threading import Event
 from types import SimpleNamespace
 import unittest
@@ -77,6 +82,27 @@ class Surface:
 
 
 class ReviewedDrawingTests(unittest.TestCase):
+    def test_reviewed_pes_exports_without_a_window_or_frame(self):
+        from pes_export import inspect_pes
+
+        worker = Path(__file__).resolve().parents[2] / "approved_drawing.py"
+        review = deepcopy(PLAN)
+        review["target"] = "pe-design"
+        del review["frame_mm"]
+        del review["wilcom_angle_only"]
+
+        with TemporaryDirectory() as directory:
+            destination = Path(directory) / "approved.pes"
+            result = subprocess.run(
+                [sys.executable, "-B", str(worker), "--app", "pe-design", "--export-pes", str(destination)],
+                input=json.dumps(review) + "\n", text=True, capture_output=True, check=True, timeout=30,
+            )
+            self.assertEqual({"stage": "completed", "completed": 2, "partial": False}, json.loads(result.stdout))
+            summary = inspect_pes(destination)
+            self.assertEqual(["#123456"], summary["threads"])
+            self.assertGreater(summary["stitches"], 0)
+            self.assertLess(summary["width_mm"], review["width_mm"])
+
     def test_wilcom_and_pe_draw_exact_shape_order_after_canvas_confirmation(self):
         for target in ("wilcom", "pe-design"):
             with self.subTest(target=target):

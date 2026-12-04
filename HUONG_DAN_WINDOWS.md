@@ -1,42 +1,35 @@
-# Vẽ trực tiếp trong Wilcom e2 và PE-DESIGN 11
+# Vẽ mẫu trong Wilcom e2 và PE-DESIGN 11
 
-Giải nén gói **Mẫu thêu WinForms Phase 3** trên Windows x64 và chạy `MauTheu.exe`. Gói đã có Python, model chung và ảnh thử `vi_du.png`, `vi_du.svg`. Các mục dùng `ve-theu.cmd` bên dưới dành cho gói CLI **Vẽ trực tiếp**.
+Giải nén gói **Mẫu thêu WinForms** trên Windows x64 và chạy `MauTheu.exe`. Gói có Python, model chung và ảnh thử `vi_du.png`, `vi_du.svg`.
 
-Bạn tự tạo thiết kế trống trong **Wilcom e2** hoặc **PE-DESIGN 11 → Layout & Editing**. Bộ chạy dùng chuột và phím để vẽ đối tượng trong thiết kế đó. Bạn tự bấm Save khi đã kiểm tra. Lệnh vẽ chỉ đọc PNG/SVG và model, không tạo thiết kế mới, không nhập PES/DST, không ghi file trung gian và không bấm Save.
+## Vẽ vào thiết kế đang mở trong WinForms
 
-## Vẽ từ bản xem trước trong WinForms
+1. Mở thiết kế cần thêm mẫu trong PE-DESIGN 11 **Layout & Editing** hoặc Wilcom e2.
+2. Chọn ảnh PNG hoặc SVG trong Mẫu thêu, chỉnh **Chiều rộng (mm)** nếu cần rồi bấm **Vẽ vào bản thiết kế đang mở**.
+3. Nếu hộp thoại **Chọn thiết kế cần vẽ** xuất hiện, chọn cửa sổ nhận mẫu rồi xác nhận. Khi Mẫu thêu hiện **Đã thêm mẫu**, kiểm tra khổ, màu, vị trí và thứ tự thêu trong phần mềm đích rồi lưu.
 
-1. Mở một thiết kế mới, trống trong phần mềm đích. Bật thước hoặc lưới mm và giữ cửa sổ, thanh công cụ, DPI như lúc hiệu chuẩn. Chạy lại bước ghi công cụ bằng runner hiện tại khi nâng cấp bản cài hoặc khi lần đầu dùng Vẽ trong WinForms. Runner ghi thêm nhận dạng bản cài và cửa sổ để kiểm tra lúc vẽ.
-2. Chọn ảnh và phần mềm trong WinForms, phân tích và kiểm tra kế hoạch vùng. **Vẽ vào bản thiết kế đang mở** gửi hình học và thứ tự đã xem. Gán mã HEX cần vẽ bằng lệnh bên dưới. Khi chưa gán, hộp thoại báo mã và cho biết cần gán cho đường hay vùng.
-3. Nhập hai cạnh khung đo theo mm và xác nhận thiết kế trống. Bấm **Bắt đầu**, chuyển sang cửa sổ thêu, trỏ hai góc theo thứ tự trên trái rồi dưới phải và nhấn **F8** ở từng góc. Kiểm tra lần nữa rằng thiết kế đang mở trống rồi nhấn **F9** trong cửa sổ đó. Cửa sổ và khung được kiểm tra trước khi gửi chuột hay phím vẽ. WinForms dựa vào xác nhận của bạn về nội dung thiết kế.
-4. Giữ cửa sổ thêu ở trước, dùng **F10** để dừng. Hộp thoại ghi số đối tượng đã gửi. Nếu còn biên đang vẽ dở, kiểm tra rồi nhấn **Esc** trong phần mềm thêu. Kiểm tra thuộc tính, khổ và màu trước khi tự lưu. Mỗi lượt vẽ lại bắt đầu ở một thiết kế mới, trống.
+Mẫu thêu tự chọn phần mềm đích nếu chỉ phát hiện một trong hai phần mềm và bạn chưa tự chọn đích. Nếu cả hai đang mở, kiểm tra ô **Phần mềm đích**. Hộp thoại chọn thiết kế chỉ xuất hiện khi phần mềm đích có nhiều cửa sổ.
 
-Trong gói WinForms đã giải nén, chạy các lệnh hiệu chuẩn từ PowerShell ở thư mục `MauTheu.exe`. Chọn một giá trị cho `$target`.
+Nút **Vẽ vào bản thiết kế đang mở** tự phân tích ảnh khi cần, tạo mũi và màu từ kế hoạch rồi thêm mẫu vào thiết kế hiện tại. Bạn có thể bấm **Phân tích ảnh** trước để xem hình, màu và các vùng. Kết quả nhập là dữ liệu mũi thêu PES, được chỉnh sửa theo mũi. Mẫu thêu xử lý kích thước từ kế hoạch theo mm. Các bước hiệu chuẩn, gán màu, đo khung và phím F8/F9 chỉ dùng cho CLI bên dưới.
 
-```powershell
-$target = 'wilcom'   # hoặc 'pe-design'
-& .\runner\runtime\python.exe -B -X utf8 .\runner\ve_theu.py --app $target --cai-dat
-& .\runner\runtime\python.exe -B -X utf8 .\runner\ve_theu.py --app $target --gan-mau '#202020' --loai-mau fill
-```
+**Đã kiểm tra trên PE-DESIGN 11** với mẫu 6 màu khoảng 80 × 96 mm và lượt thêm một mẫu vào thiết kế đã có nội dung. **Wilcom e2** đang chờ kiểm tra trên bản cài thực tế.
 
-Thay `#202020` bằng mã trong bảng vùng. Với PE-DESIGN, dùng `--loai-mau run` cho mũi chạy và viền satin dùng đường kim. Với Wilcom, ghi cả công cụ Manual để vẽ viền satin dùng đường kim. PE-DESIGN áp dụng hướng của bản cài cho đối tượng vùng. Nếu đã nhập góc cố định, bỏ tùy chọn đó rồi phân tích lại. Với Wilcom, chỉ bật tùy chọn góc ngay sau lỗ nếu thanh trạng thái trên bản cài yêu cầu thứ tự đó.
+### Khi nút Vẽ báo lỗi
 
-### Checklist Phase 3 trên Windows thật
+| Thông báo hoặc dấu hiệu | Cách xử lý |
+|---|---|
+| Yêu cầu mở thiết kế | Kiểm tra **Phần mềm đích**, mở thiết kế cần nhận mẫu và đóng hộp thoại hoặc trình hướng dẫn khởi động của phần mềm thêu. |
+| Mất tiêu điểm hoặc thao tác phím bị chặn | Để Mẫu thêu chuyển cửa sổ trong lúc thêm mẫu. Chạy Mẫu thêu và phần mềm đích ở cùng mức quyền Windows. |
+| Bộ chạy thiếu hỗ trợ PES | Dùng bản WinForms đầy đủ có kèm `pyembroidery`. [Kiểm tra bộ chạy](HUONG_DAN_RUN_BUILD_DEBUG.md#kiểm-tra-khi-gặp-lỗi) |
+| Chưa xác nhận được kết quả nhập | Kiểm tra thiết kế đích để biết mẫu đã được thêm hay chưa trước khi bấm **Vẽ** lại. |
 
-Chạy từng ca với **Wilcom e2** và **PE-DESIGN 11 Layout & Editing**. Ghi SHA của ZIP, Windows build, edition/build phần mềm, DPI, kích thước cửa sổ và kết quả từng ca. Dùng một thiết kế trống riêng cho mỗi lượt vẽ.
+Trong lúc chuẩn bị mẫu, bấm **Dừng vẽ** để hủy. Nếu phần mềm đích đã nhận lệnh nhập, kiểm tra thiết kế để biết kết quả.
 
-| Ca | Thao tác | Kết quả cần thấy |
-|---|---|---|
-| V01 · Hiệu chuẩn | Mở app từ gói đã giải nén, ghi công cụ và màu trên cùng màn hình. Đo khung 100 × 100 mm theo lưới. Thử lại ở DPI khác, trước và sau khi hiệu chuẩn lại. | Hồ sơ cũ bị từ chối khi kích thước hoặc DPI đổi. Hiệu chuẩn lại cho phép tiếp tục. |
-| V02 · Bản xem trước cũ | Phân tích ảnh rồi lần lượt đổi ảnh, đích, chiều rộng, loại mũi hoặc góc. Thử cả trường hợp phân tích bị hủy. | Nút **Vẽ** chỉ bật khi phân tích lại thành công cho dữ liệu hiện tại. |
-| V03 · Sai cửa sổ hoặc khung | Bấm **Bắt đầu** rồi nhấn F8 trong cửa sổ khác hoặc ứng dụng thêu khác. Thử thiếu màu, đảo thứ tự hai góc, khung sai tỉ lệ và bị che. | Runner báo đúng lỗi trước khi gửi thao tác vẽ. |
-| V04 · Bảo toàn thiết kế gốc | Mở một bản sao của thiết kế có sẵn, bắt đầu luồng rồi dừng trước F9. | Tiến độ ghi 0 đối tượng. Bản sao giữ nguyên số đối tượng, nội dung và trạng thái lưu. |
-| V05 · Bắt đầu, dừng và mất tiêu điểm | Với thiết kế trống, thử **Dừng** hoặc F10 trước F9. Ở lượt khác, xác nhận F9 rồi nhấn F10 giữa một đối tượng. Lặp lại với thao tác chuyển cửa sổ hoặc đổi vị trí cửa sổ giữa chừng. | Runner dừng và báo số đối tượng đã gửi. Nếu có đối tượng dở, kiểm tra trong phần mềm thêu và dùng Esc khi cần. Lượt tiếp theo bắt đầu trên thiết kế trống mới. |
-| V06 · Vẽ đủ và mở lại | Thử `vi_du.svg` ở 80 mm, rồi thử mẫu có mũi chạy và viền satin dùng đường kim. Đối chiếu với ảnh gốc và bản xem trước. Tự lưu EMB trong Wilcom và PES trong PE-DESIGN rồi đóng và mở lại. | Khổ, màu, lỗ, loại mũi và hướng phù hợp với đích. Số đối tượng gửi khớp bản xem trước. Sau khi mở lại, kiểm tra bằng trình xem thứ tự thêu của phần mềm. |
+## Vẽ đối tượng bằng công cụ số hóa gốc (CLI)
 
-Khi thử V06, kiểm tra thêm viền satin dùng Manual trong Wilcom và dùng màu Line trong PE-DESIGN. Nếu PE-DESIGN tách một vùng có lỗ thành nhiều đối tượng, đối chiếu phần phủ tổng thể và khoảng trống giữa các phần.
+Các lệnh `ve-theu.cmd` dưới đây dùng bộ chạy CLI **Vẽ trực tiếp**. Mở một thiết kế mới, trống trước khi dùng cách này và tự lưu sau khi kiểm tra.
 
-## 1. Ghi nút công cụ một lần cho mỗi phần mềm
+### 1. Ghi nút công cụ một lần cho mỗi phần mềm
 
 Mở thiết kế trống, phóng lớn cửa sổ, hiển thị lưới metric và phần thanh công cụ. Tắt **Snap to Grid** và tự cuộn (**Auto Scroll**) nếu có. Giữ cùng bố cục thanh công cụ và cùng kích thước cửa sổ từ lúc thiết lập tới lúc vẽ. Nếu dùng hai màn hình có DPI khác nhau, thiết lập ở màn hình sẽ dùng để vẽ.
 
@@ -56,7 +49,7 @@ Chạy một lệnh cho phần mềm bạn đang mở. Bộ chạy yêu cầu gh
 
 Mỗi chuỗi phải chọn được công cụ và loại mũi từ trạng thái vừa bấm **Esc**. Khi cần mở menu/ribbon trước, ghi cả nút mở menu và nút chọn mục. Thiết lập nút và màu được giữ trong Registry của tài khoản Windows. Nếu đổi bố cục hoặc độ phân giải, chạy lại `--cai-dat`.
 
-## 2. Thử trước với màu chỉ đang chọn
+### 2. Thử trước với màu chỉ đang chọn
 
 Tự tạo một thiết kế trống trong phần mềm. Chọn màu chỉ dễ nhìn, bật lưới hoặc thước và zoom sao cho thấy một khung thật rộng × cao **100 × 100 mm**. Chọn khung nằm gọn trong vùng vẽ, có chừa mép quanh artwork. Ví dụ lưới 10 mm thì đếm 10 khoảng lưới mỗi chiều.
 
@@ -69,7 +62,7 @@ Chạy một trong hai dòng. Khi được nhắc, trỏ chuột lần lượt v
 
 Thay `vi_du.png` bằng ảnh PNG hoặc SVG gốc của bạn. `--width-mm` là chiều rộng thêu muốn đạt. Nếu dùng khung đo khác, đổi `--khung-mm` cho đúng hai cạnh. Ví dụ `--khung-mm 150x100` cho khung 150 mm ngang và 100 mm dọc. Hai góc phải nằm trên cùng vùng vẽ, tránh thước, thanh công cụ và bảng màu.
 
-## 3. Ghi bảng màu để chạy nhiều màu
+### 3. Ghi bảng màu để chạy nhiều màu
 
 `--mau-hien-tai` bỏ qua việc đổi màu tự động, phù hợp để nghiệm thu đường biên và phủ mũi. Để đổi chỉ theo ảnh, ghi từng màu muốn dùng trong bảng chỉ. Trỏ chuột vào từng nút mở bảng màu và ô chọn màu, nhấn F8 ở từng nút rồi F9 khi chọn xong. Chọn ô thực tế có màu gần mã HEX đã nhập.
 
@@ -81,7 +74,7 @@ Thay `vi_du.png` bằng ảnh PNG hoặc SVG gốc của bạn. `--width-mm` là
 
 Wilcom dùng chung bảng cho cả đường chạy và vùng phủ. PE-DESIGN lưu hai chuỗi chọn màu vì hãng có ô màu Line và Region riêng. Lặp lại cho các màu cần dùng. Khi chạy ảnh, bỏ `--mau-hien-tai` để bộ chạy chọn màu gần nhất trong bảng đã ghi. Nếu chỉ thấy một màu, kiểm tra số màu đã ghi và các nút chọn Line/Region.
 
-## Kiểm tra khi chạy
+### Kiểm tra khi chạy CLI
 
 - **PE-DESIGN**. Chọn vùng đã vẽ để kiểm tra **Region Sew Type** hiện **Fill Stitch** hoặc **Satin Stitch**. Nếu chỉ thấy đường viền, kiểm tra đã ghi **Closed Straight Line** và kiểu **Region** trong bước 1. Vùng có lỗ có thể được dựng bằng một vài vùng kín kề nhau để chừa đúng phần rỗng.
 - **Wilcom e2**. Sau biên dạng, bộ chạy đóng đường bao, thêm lỗ nếu có, rồi tới điểm vào/ra và góc mũi. Nếu bản cài yêu cầu góc mũi ngay sau khi kết thúc lỗ, chạy với `--wilcom-angle-only`. Xem dòng hướng dẫn ở thanh trạng thái khi thử mẫu đầu tiên.

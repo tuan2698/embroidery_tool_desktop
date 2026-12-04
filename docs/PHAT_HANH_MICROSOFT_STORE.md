@@ -1,6 +1,6 @@
 # Kế hoạch phát hành thương mại trên Microsoft Store
 
-**Mốc đối chiếu Microsoft Learn · 02/12/2026.** Phạm vi v1 là ứng dụng desktop C# WinForms cho Windows x64, phân tích PNG/SVG bằng model local và vẽ vào thiết kế trống do người dùng mở trong Wilcom e2 hoặc PE-DESIGN 11 trên các bản đã xác nhận. Người dùng lưu từ phần mềm thêu. Xác nhận lại chính sách, yêu cầu manifest và khả năng commerce trong Partner Center khi bắt đầu build phát hành và trước khi nộp. [Microsoft Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
+**Mốc đối chiếu Microsoft Learn · 02/12/2026.** Phạm vi v1 là ứng dụng desktop C# WinForms cho Windows x64, phân tích PNG/SVG bằng model local và thêm mẫu dạng mũi thêu vào thiết kế đang mở trên các bản phần mềm thêu đã xác nhận. Người dùng lưu từ phần mềm thêu. Xác nhận lại chính sách, yêu cầu manifest và khả năng commerce trong Partner Center khi bắt đầu build phát hành và trước khi nộp. [Hướng dẫn luồng vẽ](../HUONG_DAN_WINDOWS.md) · [Microsoft Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
 
 ## Phase 0 · Chọn kênh đóng gói bằng thử nghiệm
 

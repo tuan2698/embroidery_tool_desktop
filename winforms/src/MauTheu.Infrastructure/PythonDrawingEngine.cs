@@ -17,10 +17,22 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         pythonExecutable = executable;
     }
 
-    public async Task<DrawUpdate> DrawAsync(ReviewedDrawing review, DrawingOptions options,
-        IProgress<DrawUpdate> progress, CancellationToken cancellationToken)
+    public Task<DrawUpdate> DrawAsync(ReviewedDrawing review, DrawingOptions options,
+        IProgress<DrawUpdate> progress, CancellationToken cancellationToken) =>
+        RunAsync(review, options, null, progress, cancellationToken);
+
+    public Task<DrawUpdate> ExportAsync(ReviewedDrawing review, string outputFile, CancellationToken cancellationToken) =>
+        RunAsync(review, null, outputFile, null, cancellationToken);
+
+    private async Task<DrawUpdate> RunAsync(ReviewedDrawing review, DrawingOptions? options, string? outputFile,
+        IProgress<DrawUpdate>? progress, CancellationToken cancellationToken)
     {
         ProcessStartInfo command = BuildCommand(runnerDirectory, review.Request.Software, pythonExecutable);
+        if (outputFile is not null)
+        {
+            command.ArgumentList.Add("--export-pes");
+            command.ArgumentList.Add(outputFile);
+        }
         if (!File.Exists(command.FileName) || !File.Exists(Path.Combine(runnerDirectory, "approved_drawing.py")))
             return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable);
 
@@ -55,7 +67,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
                 else
                 {
                     last = next;
-                    progress.Report(next);
+                    progress?.Report(next);
                 }
             }
             await process.WaitForExitAsync().ConfigureAwait(false);
@@ -110,15 +122,15 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         return start;
     }
 
-    internal static string Encode(ReviewedDrawing review, DrawingOptions options) =>
+    internal static string Encode(ReviewedDrawing review, DrawingOptions? options) =>
         JsonSerializer.Serialize(new
         {
             schema_version = 1,
             target = Target(review.Request.Software),
             width_mm = review.Plan.WidthMm,
             height_mm = review.Plan.HeightMm,
-            frame_mm = new[] { options.FrameWidthMm, options.FrameHeightMm },
-            wilcom_angle_only = options.WilcomAngleOnly,
+            frame_mm = options is null ? null : new[] { options.FrameWidthMm, options.FrameHeightMm },
+            wilcom_angle_only = options?.WilcomAngleOnly,
             regions = review.Plan.Regions.Select(region => new { region = region.Region, shapes = region.ShapeCount }),
             shapes = review.Plan.Shapes.Select(shape => new
             {
@@ -206,6 +218,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         "input_blocked" => DrawIssue.InputBlocked,
         "position_blocked" => DrawIssue.PositionBlocked,
         "confirmation_timeout" => DrawIssue.ConfirmationTimeout,
+        "pes_export_unavailable" => DrawIssue.PesUnavailable,
         _ => DrawIssue.AutomationFailed
     };
 }

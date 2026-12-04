@@ -44,6 +44,7 @@ internal sealed class SetupPanel : UserControl
     private bool translating;
     private bool busy;
     private bool stopping;
+    private bool drawing;
     private string? artwork;
 
     internal event Action<string>? ArtworkPicked;
@@ -51,8 +52,10 @@ internal sealed class SetupPanel : UserControl
     internal event Action? InputChanged;
     internal event EventHandler? AnalyzeRequested;
     internal event EventHandler? DrawRequested;
-    internal Button AnalyzeButton => analyze;
+    internal Button DrawButton => draw;
     internal TargetSoftware Target => (TargetSoftware)target.SelectedIndex;
+    internal bool TargetChosen { get; private set; }
+    internal void ChooseTarget(TargetSoftware software) => target.SelectedIndex = (int)software;
     internal decimal DesignWidth => width.Value;
     internal StitchKind? StitchOverride => stitch.SelectedIndex switch
     {
@@ -134,6 +137,7 @@ internal sealed class SetupPanel : UserControl
         browse.Click += (_, _) => Browse();
         analyze.Click += (_, _) => AnalyzeRequested?.Invoke(this, EventArgs.Empty);
         draw.Click += (_, _) => DrawRequested?.Invoke(this, EventArgs.Empty);
+        target.SelectionChangeCommitted += (_, _) => TargetChosen = true;
         target.SelectedIndexChanged += (_, _) =>
         {
             if (translating) return;
@@ -188,7 +192,7 @@ internal sealed class SetupPanel : UserControl
         foreach (Label label in new[] { dropHint, fabricNote, autoNote, stitchNote, angleNote })
             label.ForeColor = Style.Note;
         artworkError.ForeColor = widthError.ForeColor = Style.Error;
-        Style.Primary(analyze);
+        Style.Primary(draw);
     }
 
     internal void SetArtwork(string? path)
@@ -202,14 +206,19 @@ internal sealed class SetupPanel : UserControl
         UpdateContext();
     }
 
-    internal void SetBusy(bool running, bool cancelling)
+    internal void SetBusy(bool running, bool cancelling, bool transferring = false)
     {
         busy = running;
         stopping = cancelling;
+        drawing = transferring;
         UpdateContext();
     }
 
-    internal void SetDrawAvailable(bool available) => draw.Enabled = available && !busy;
+    internal void SetDrawAvailable(bool available)
+    {
+        draw.Enabled = available && !busy;
+        Style.Primary(draw);
+    }
 
     internal void SetStatus(string text, bool isError)
     {
@@ -286,10 +295,9 @@ internal sealed class SetupPanel : UserControl
         angleNote.Text = Ui.Text(StitchOverride == StitchKind.Run ? "RunAngleNote"
             : customAngle.Checked ? "FixedAngleNote" : "AutoAngleNote");
         analyze.Enabled = !stopping && (busy || artwork is not null);
-        analyze.Text = Ui.Text(stopping ? "Stopping" : busy ? "Stop" : "Analyze");
+        analyze.Text = Ui.Text(stopping ? "Stopping" : drawing ? "DrawStop" : busy ? "Stop" : "Analyze");
         analyze.AccessibleName = analyze.Text.Replace("&", "");
-        tips.SetToolTip(analyze, Ui.Text(busy ? "StopTip" : "AnalyzeTip"));
-        Style.Primary(analyze);
+        tips.SetToolTip(analyze, Ui.Text(drawing ? "DrawStop" : busy ? "StopTip" : "AnalyzeTip"));
     }
 
     private static bool IsArtwork(string path) => Path.GetExtension(path).ToLowerInvariant() is ".png" or ".svg";

@@ -16,7 +16,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         string runner = Path.Combine(AppContext.BaseDirectory, "runner");
         PythonPreviewEngine engine = new(runner);
-        DrawingService drawing = new(new PythonDrawingEngine(runner));
+        PythonDrawingEngine drawing = new(runner);
         using TextWriterTraceListener? log = OpenPreviewLog(userData);
         if (log is not null)
         {

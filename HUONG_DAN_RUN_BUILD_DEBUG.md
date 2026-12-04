@@ -8,7 +8,8 @@ Chạy các lệnh từ thư mục gốc dự án, nơi có `ve_theu.py`, `model
 | Chạy và debug kiểm thử C# | Có | Có |
 | Build và publish WinForms cho Windows | Có | Có |
 | Mở và debug cửa sổ WinForms | Chạy trong môi trường Windows riêng | Có |
-| Kiểm tra thao tác vẽ trong Wilcom e2 và PE-DESIGN 11 | Chạy trong môi trường Windows có cài phần mềm | Có, trên bản cài đã hiệu chuẩn |
+| Thử nút **Vẽ vào bản thiết kế đang mở** | Dùng máy Windows có phần mềm thêu | Đã thử PE-DESIGN 11. Wilcom e2 chờ kiểm tra trên bản cài thực tế. |
+| Thử vẽ bằng công cụ số hóa gốc qua CLI | Dùng máy Windows có phần mềm thêu | Hiệu chuẩn công cụ và màu cho bản cài đích. |
 
 Project WinForms nhắm `net10.0-windows` và đã bật `EnableWindowsTargeting`. Trên Mac, SDK có thể build mã Windows và lấy bộ runtime `win-x64` để publish. File `MauTheu.exe` chạy trong Windows. [Microsoft về build đích Windows trên macOS](https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/netsdk1100) · [Tổng quan Windows Forms](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/overview/)
 
@@ -77,9 +78,11 @@ Nếu dùng SDK giải nén vào một thư mục riêng và script không tự 
 
 ### Chạy bản đã đóng gói
 
-Giải nén toàn bộ `Mau-Theu-WinForms-x64.zip`, mở `MauTheu.exe`, chọn `vi_du.png` rồi bấm **Phân tích ảnh**. Gói đã có .NET Desktop Runtime và Python runtime. Bản hiện tại xem trước kết quả và chạy độc lập với Wilcom hoặc PE-DESIGN.
+Giải nén toàn bộ `Mau-Theu-WinForms-x64.zip` được tạo từ mã nguồn đã cập nhật rồi mở `MauTheu.exe`. Gói chứa .NET Desktop Runtime, Python runtime và thư viện xuất PES. Để thử vẽ, mở một thiết kế trong **PE-DESIGN 11 → Layout & Editing**, chọn `vi_du.png` trong Mẫu thêu rồi bấm **Vẽ vào bản thiết kế đang mở**. Nút **Phân tích ảnh** dùng để xem trước và chạy độc lập với phần mềm thêu. [Hướng dẫn vẽ trong WinForms](HUONG_DAN_WINDOWS.md#vẽ-vào-thiết-kế-đang-mở-trong-winforms)
 
 Nếu đang mở thư mục gốc của mã nguồn trong VS Code trên Windows, chọn **Terminal → Run Task → Mẫu thêu: Mở MauTheu.exe (Windows)**. Tác vụ tự giải nén ZIP từ `dist` khi cần rồi mở ứng dụng.
+
+Nếu workspace đã có bản thử luồng một nút trong `dist/qa-one-click`, có thể mở `dist/qa-one-click/MauTheu.exe` tại chỗ. Bản thử dùng runner đi kèm và .NET trong `dist/qa-pe-design/sdk`.
 
 ### Build và debug từ mã nguồn
 
@@ -109,7 +112,7 @@ Copy-Item -LiteralPath $runnerSources -Destination $debugRunner -Force
 Copy-Item -LiteralPath .\models\loai-mui.json.gz -Destination (Join-Path $debugRunner "models") -Force
 ```
 
-Để thử `--export-pes` với runner Debug, chuẩn bị runtime từ ZIP WinForms có kèm `pyembroidery` hoặc dùng các lệnh ở mục [thử xuất PES](#thử-xuất-pes-từ-zip-đã-giải-nén).
+Nút **Vẽ** và lệnh `--export-pes` cần runtime có `pyembroidery`. Dùng runner từ ZIP WinForms đã đóng gói kèm thư viện này. [Cách thử xuất PES từ ZIP](#thử-xuất-pes-từ-zip-đã-giải-nén)
 
 Bấm **F5** trong Visual Studio. Đặt breakpoint ở `MainForm.Analyze` để xem dữ liệu từ giao diện, `PythonPreviewEngine.BuildCommand` để xem tham số gọi model, hoặc `PythonPlanContract.Decode` để xem kết quả trả về. Muốn khởi động bản Debug từ PowerShell, dùng lệnh sau.
 
@@ -126,7 +129,7 @@ F5 theo dõi tiến trình C#. Model chạy trong một tiến trình Python ri�
 & (Join-Path $debugRunner "runtime\python.exe") -B -X utf8 -m pdb (Join-Path $debugRunner "ve_theu.py") vi_du.png --app pe-design --width-mm 80 --plan
 ```
 
-Để kiểm tra thao tác chuột trong Wilcom e2 hoặc PE-DESIGN 11, dùng [hướng dẫn bộ chạy vẽ trực tiếp](HUONG_DAN_WINDOWS.md) và thiết kế trống trong phần mềm. Nút vẽ trực tiếp chưa được nối vào màn hình WinForms.
+Để debug nút **Vẽ**, đặt breakpoint ở `MainForm.Draw`, `PythonDrawingEngine.ExportAsync` hoặc `EmbroideryTransfer.ImportAsync`. Worker `approved_drawing.py --export-pes` nhận kế hoạch từ WinForms qua stdin. Lệnh `ve_theu.py --export-pes` bên dưới dùng để thử xuất riêng từ ảnh nguồn.
 
 ### Publish từ Windows
 
@@ -154,6 +157,7 @@ Mỗi lệnh trả JSON tóm tắt file sau khi đọc lại. Mở file PES tron
 |---|---|
 | `dotnet` không tìm thấy hoặc SDK thấp hơn 10 | Kiểm tra `dotnet --info` và cài .NET 10 SDK đúng kiến trúc. |
 | F5 mở Form nhưng báo thiếu bộ chạy model | Kiểm tra có `runner/runtime/python.exe`, `runner/ve_theu.py` và `runner/models/loai-mui.json.gz` cạnh bản `MauTheu.exe` đang chạy. |
+| Phân tích được nhưng nút Vẽ báo thiếu hỗ trợ PES | Kiểm tra `runner/approved_drawing.py`, `runner/pes_export.py` và `runner/runtime/Lib/site-packages/pyembroidery`. Đồng bộ script và dùng runtime từ ZIP WinForms đã đóng gói đầy đủ. |
 | Phiên bản kế hoạch thêu không tương thích | Dùng runner trong ZIP WinForms hiện tại hoặc đồng bộ mã nguồn mới vào runner Debug. |
 | Model cho kết quả khác giữa hai máy | Dùng cùng ảnh, cùng bề rộng, cùng model và cùng `--app`. So lại lựa chọn Auto hoặc ghi đè và hướng mũi. |
 | Không mở được `MauTheu.exe` trên Mac | Chạy model với `--plan` trên Mac. Mở app WinForms trên Windows. |

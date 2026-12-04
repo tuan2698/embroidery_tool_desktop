@@ -441,11 +441,13 @@ def build_pes_pattern(shapes):
     return pattern
 
 
-def export_pes(shapes, output_path):
+def export_pes(shapes, output_path, *, require_stitches=False):
     """Write planned shapes to a Brother PES v6 file (preserving exact 24-bit RGB threads)."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     pattern = build_pes_pattern(shapes)
+    if require_stitches and not any(command & COMMAND_MASK == STITCH for _, _, command in pattern.stitches):
+        raise ValueError("Mẫu không có mũi thêu để xuất.")
     write_pes(pattern, str(output_path), {"version": 6})
     return output_path
 

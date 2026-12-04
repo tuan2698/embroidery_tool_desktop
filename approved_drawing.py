@@ -1,4 +1,4 @@
-"""Consume the reviewed WinForms plan and draw it into the user-confirmed empty design."""
+"""Consume the reviewed WinForms plan for native drawing or PES transfer."""
 
 import argparse
 from collections import Counter
@@ -43,20 +43,23 @@ def points(source, minimum, width, height):
                  for point in source)
 
 
-def decode(request, target):
+def decode(request, target, *, for_export=False):
     if request["schema_version"] != 1 or request["target"] != target:
         raise DrawError("invalid_plan")
     width = number(request["width_mm"], 0.01, 400)
     height = number(request["height_mm"], 0.01, 400)
-    frame = request["frame_mm"]
-    if not isinstance(frame, list) or len(frame) != 2:
-        raise DrawError("frame_invalid")
-    frame = tuple(number(value, 1, 800) for value in frame)
-    if frame[0] <= width or frame[1] <= height:
-        raise DrawError("frame_invalid")
-    angle_only = request["wilcom_angle_only"]
-    if type(angle_only) is not bool or (angle_only and target != "wilcom"):
-        raise DrawError("invalid_plan")
+    options = None
+    if not for_export:
+        frame = request["frame_mm"]
+        if not isinstance(frame, list) or len(frame) != 2:
+            raise DrawError("frame_invalid")
+        frame = tuple(number(value, 1, 800) for value in frame)
+        if frame[0] <= width or frame[1] <= height:
+            raise DrawError("frame_invalid")
+        angle_only = request["wilcom_angle_only"]
+        if type(angle_only) is not bool or (angle_only and target != "wilcom"):
+            raise DrawError("invalid_plan")
+        options = SimpleNamespace(app=target, frame=frame, wilcom_angle_only=angle_only)
     wire_shapes = request["shapes"]
     if not isinstance(wire_shapes, list) or not wire_shapes:
         raise DrawError("invalid_plan")
@@ -78,7 +81,7 @@ def decode(request, target):
         if not isinstance(path, list) or (path and stitch != "SATIN"):
             raise DrawError("invalid_plan")
         needle_path = points(path, 2, width, height) if path else ()
-        if holes and (stitch == "RUN" or (target == "pe-design" and not needle_path)):
+        if holes and (stitch == "RUN" or (not for_export and target == "pe-design" and not needle_path)):
             raise DrawError("invalid_plan")
         total += len(outline) + sum(map(len, holes)) + len(needle_path)
         if total > MAX_POINTS:
@@ -97,7 +100,7 @@ def decode(request, target):
         declared[region] = count
     if {region: count for region, count in declared.items() if count} != counts:
         raise DrawError("invalid_plan")
-    return shapes, SimpleNamespace(app=target, frame=frame, wilcom_angle_only=angle_only)
+    return shapes, options
 
 
 def style_bindings(profile, target, shapes):
@@ -237,7 +240,9 @@ def draw(review, prepared, api, emit):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--app", required=True, choices=APPS)
-    target = parser.parse_args().app
+    parser.add_argument("--export-pes")
+    args = parser.parse_args()
+    target = args.app
     completed = 0
     partial = False
 
@@ -250,16 +255,26 @@ def main():
         print(json.dumps({"stage": stage, "completed": completed, "partial": partial, **values}), flush=True)
 
     try:
-        if sys.platform != "win32":
+        if sys.platform != "win32" and not args.export_pes:
             raise DrawError("windows_required")
         line = sys.stdin.buffer.readline(MAX_REQUEST_BYTES + 1)
         if not line.endswith(b"\n") or len(line) > MAX_REQUEST_BYTES:
             raise DrawError("invalid_plan")
         try:
             review = json.loads(line)
-            prepared = decode(review, target)
+            prepared = decode(review, target, for_export=args.export_pes is not None)
         except (KeyError, TypeError, ValueError, OverflowError) as error:
             raise DrawError("invalid_plan") from error
+
+        if args.export_pes is not None:
+            try:
+                from pes_export import export_pes
+            except ModuleNotFoundError as error:
+                raise DrawError("pes_export_unavailable") from error
+            export_pes(prepared[0], args.export_pes, require_stitches=True)
+            completed = len(prepared[0])
+            emit("completed")
+            return 0
 
         cancelled = threading.Event()
 
