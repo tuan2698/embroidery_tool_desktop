@@ -13,11 +13,12 @@ Mở thiết kế trống, phóng lớn cửa sổ, hiển thị lưới metric 
 .\ve-theu.cmd --app pe-design --cai-dat
 ```
 
-Chạy một lệnh cho phần mềm bạn đang mở. Bộ chạy lần lượt báo ba công cụ `RUN`, `SATIN` và `TATAMI`. Ở từng bước, **trỏ vào nút trong cửa sổ phần mềm thêu rồi nhấn F8**. Bộ chạy ghi vị trí và bấm nút đó để bạn có thể tiếp tục tới nút tiếp theo. **F9** kết thúc chuỗi nút của một công cụ. **F10** dừng. Trong lúc ghi, chỉ dùng F8 cho các nút công cụ, không dùng nó trên khung vẽ.
+Chạy một lệnh cho phần mềm bạn đang mở. Bộ chạy yêu cầu ghi Run, Satin, Tatami và thêm Manual đối với Wilcom. Ở từng bước, **trỏ vào nút trong cửa sổ phần mềm thêu rồi nhấn F8**. Bộ chạy ghi vị trí và bấm nút đó để bạn có thể tiếp tục tới nút tiếp theo. **F9** kết thúc chuỗi nút của một công cụ. **F10** dừng. Trong lúc ghi, chỉ dùng F8 cho các nút công cụ, không dùng nó trên khung vẽ.
 
 | Công cụ | Wilcom e2 | PE-DESIGN 11 |
 |---|---|---|
 | RUN | Chọn **Run** | **Home → Shapes → Open Straight Line**, chọn **Running Stitch** cho Line |
+| Đường kim viền | Chọn **Manual** một mũi. Ghi lại công cụ khi nâng cấp từ cấu hình ba công cụ. | Dùng **Open Straight Line / Running Stitch** đi qua các điểm hai bờ viền. Kiểm tra độ dài Running Stitch vì PE có thể chèn điểm giữa hai bờ. |
 | SATIN | Chọn **Complex Fill**, rồi **Satin** | **Home → Shapes → Closed Straight Line**, đặt **Not Sewn (Line)** và **Satin Stitch** cho Region |
 | TATAMI | Chọn **Complex Fill**, rồi **Tatami** | **Home → Shapes → Closed Straight Line**, đặt **Not Sewn (Line)** và **Fill Stitch** cho Region |
 

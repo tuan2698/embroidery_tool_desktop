@@ -506,6 +506,51 @@ def _reduce_palette(labels, image, max_colors):
     return True
 
 
+def _collapse_smooth_gradients(labels, lab, counts):
+    """Collapse single-hue smooth gradient ramps (>=3 physically touching bands after
+    near-duplicate grouping, adjacent step dE<=10.5 and bounded total span dE<=18)
+    without merging 2-color flat subtle borders or wide multi-hue gradients."""
+    active = [int(c) for c in np.flatnonzero(counts)]
+    if len(active) < 3:
+        return False
+    adj = {c: set() for c in active}
+    masks = {c: (labels == c).astype(np.uint8) for c in active}
+    for i, a in enumerate(active):
+        dil = cv2.dilate(masks[a], None) != 0
+        touching = labels[dil & (masks[a] == 0)]
+        touch_counts = np.bincount(touching[touching >= 0], minlength=len(counts))
+        for b in active[i + 1:]:
+            if touch_counts[b] >= 8 and color_difference(lab[a], lab[b]) <= 10.5:
+                adj[a].add(b)
+                adj[b].add(a)
+
+    visited = set()
+    changed = False
+    for start in active:
+        if start in visited or not adj[start]:
+            continue
+        comp = []
+        stack = [start]
+        visited.add(start)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for nxt in adj[cur]:
+                if nxt not in visited:
+                    visited.add(nxt)
+                    stack.append(nxt)
+        if len(comp) < 3:
+            continue
+        span = max(color_difference(lab[a], lab[b])
+                   for i, a in enumerate(comp) for b in comp[i + 1:])
+        if span <= 18.0:
+            dominant = max(comp, key=lambda c: int(counts[c]))
+            others = [c for c in comp if c != dominant]
+            labels[np.isin(labels, others)] = dominant
+            changed = True
+    return changed
+
+
 def preview_color_map(image, width_mm, colors, *, raster, background_color=None):
     labels = _segment_preview_colors(image, background_color=background_color)
     counts = np.bincount(labels[labels >= 0])
@@ -517,8 +562,14 @@ def preview_color_map(image, width_mm, colors, *, raster, background_color=None)
     for dominant, *similar in groups:
         if similar:
             labels[np.isin(labels, similar)] = dominant
+    counts_after = np.bincount(labels[labels >= 0], minlength=len(counts))
+    palette_after = np.zeros((1, len(counts_after), 3), dtype=np.float32)
+    for color in np.flatnonzero(counts_after):
+        palette_after[0, color] = np.median(image[labels == color, :3], axis=0) / 255
+    lab_after = cv2.cvtColor(palette_after, cv2.COLOR_BGR2LAB)[0]
+    gradient_merged = _collapse_smooth_gradients(labels, lab_after, counts_after)
     # Clear artwork and luma texture have different tolerances. Texture needs local evidence.
-    flattened = raster and len(groups) > 1 and flatten_texture(labels, groups, lab, width_mm)
+    flattened = gradient_merged or (raster and len(groups) > 1 and flatten_texture(labels, groups, lab, width_mm))
     if _reduce_palette(labels, image, colors):
         return labels, True
     return labels, flattened
@@ -565,10 +616,8 @@ def thin(mask):
             return center
 
 
-def running_paths(mask, mm_per_pixel):
+def skeleton_graph(mask):
     skeleton = {(int(x), int(y)) for y, x in zip(*np.nonzero(thin(mask)))}
-    if len(skeleton) < 2:
-        return []
     graph = {}
     for x, y in skeleton:
         adjacent = set()
@@ -579,26 +628,52 @@ def running_paths(mask, mm_per_pixel):
                 continue
             adjacent.add((x + dx, y + dy))
         graph[x, y] = adjacent
+    return graph
+
+
+def running_paths(mask, mm_per_pixel):
+    """Walk each connected skeleton component as one continuous DFS/backtracking run path
+    so branched line-art drawings avoid hundreds of unnecessary trims and jumps."""
+    graph = skeleton_graph(mask)
+    if not graph:
+        return []
+    junctions = {p for p, links in graph.items() if len(links) != 2}
+    eps = max(0.25, 0.22 / mm_per_pixel)
     paths = []
     for start in sorted(graph, key=lambda point: (len(graph[point]) == 2, point)):
-        while graph[start]:
-            path = [start]
-            next_point = start
-            while graph[next_point]:
-                following = min(graph[next_point])
-                graph[next_point].remove(following)
-                graph[following].remove(next_point)
-                path.append(following)
-                next_point = following
-                if len(graph[next_point]) != 1:
-                    break
-            curve = np.asarray(path, dtype=np.float32)
-            approximated = cv2.approxPolyDP(curve, max(0.15, 0.13 / mm_per_pixel),
-                                            path[0] == path[-1]).reshape(-1, 2)
-            if len(approximated) > 1:
-                if path[0] == path[-1]:
-                    approximated = np.vstack((approximated, approximated[0]))
-                paths.append(approximated)
+        if not graph[start]:
+            continue
+        route = [start]
+        stack = [(start, None)]
+        while stack:
+            point, incoming = stack[-1]
+            if graph[point]:
+                chain = [point]
+                cur = point
+                while graph[cur]:
+                    nxt = min(graph[cur])
+                    graph[cur].remove(nxt)
+                    graph[nxt].remove(cur)
+                    chain.append(nxt)
+                    cur = nxt
+                    if cur in junctions or cur == chain[0]:
+                        break
+                seg = np.asarray(chain, dtype=np.float32)
+                approx = cv2.approxPolyDP(seg, eps, False).reshape(-1, 2)
+                for pt in approx[1:]:
+                    route.append((float(pt[0]), float(pt[1])))
+                # Closed loops return to the junction naturally; open branches backtrack cleanly.
+                backtrack = None if chain[0] == chain[-1] else approx[::-1]
+                stack.append((cur, backtrack))
+                continue
+            stack.pop()
+            if incoming is not None and stack:
+                # Only backtrack if an ancestor still has unvisited edges.
+                if any(graph[node] for node, _ in stack):
+                    for pt in incoming[1:]:
+                        route.append((float(pt[0]), float(pt[1])))
+        if len(route) > 1:
+            paths.append(np.asarray(route, dtype=np.float32))
     return paths
 
 
@@ -614,14 +689,65 @@ def smooth_visible_colors(image, width_mm):
     return smoothed
 
 
+def compact_color_map(image, max_colors):
+    """Recover flat thread colors from locally uniform interiors of noisy illustrations."""
+    bgr = cv2.medianBlur(image[:, :, :3], 3)
+    lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    visible = image[:, :, 3] >= OPAQUE_ALPHA
+    gradient = np.linalg.norm(cv2.dilate(lab, None) - cv2.erode(lab, None), axis=2)
+    core = (gradient < 14) & (cv2.erode(visible.astype(np.uint8), None) > 0)
+    bins = bgr.astype(np.int32) // 12
+    keys = bins[:, :, 0] * 484 + bins[:, :, 1] * 22 + bins[:, :, 2]
+    counts = np.bincount(keys[core])
+    palette = []
+    minimum_support = max(4, visible.sum() * 0.0004)
+    for key in np.argsort(-counts, kind="stable"):
+        if counts[key] < minimum_support:
+            break
+        tone = np.median(lab[core & (keys == key)], axis=0)
+        if all(np.linalg.norm(tone - other) > 23 for other in palette):
+            palette.append(tone)
+    if not palette:
+        return None
+
+    best = np.full(visible.shape, np.inf, dtype=np.float32)
+    labels = np.zeros(visible.shape, dtype=np.int16)
+    for index, tone in enumerate(palette):
+        distance = np.linalg.norm(lab - tone, axis=2)
+        seeds = core & (distance < 20)
+        spatial = cv2.distanceTransform((~seeds).astype(np.uint8), cv2.DIST_L2, 5)
+        cost = spatial + 0.22 * distance
+        labels[cost < best] = index
+        np.minimum(best, cost, out=best)
+    # Merge shades of the same thread before removing fringe components.
+    palette_lab = np.asarray(palette) * (100 / 255, 1, 1) - (0, 128, 128)
+    counts = np.bincount(labels[visible], minlength=len(palette))
+    for main, *similar in group_colors(counts, lambda a, b: color_difference(
+            palette_lab[a], palette_lab[b]) < 12):
+        labels[np.isin(labels, similar)] = main
+    labels[~visible] = -1
+    trusted = np.zeros(visible.shape, dtype=bool)
+    for color in np.unique(labels[visible]):
+        component_count, components, stats, _ = cv2.connectedComponentsWithStats(
+            (labels == color).astype(np.uint8))
+        support = np.bincount(components[core], minlength=component_count)
+        keep = (support >= 3) & (stats[:, cv2.CC_STAT_AREA] >= 4)
+        keep[0] = False
+        trusted |= keep[components]
+    if trusted.any():
+        _, closest = cv2.distanceTransformWithLabels(
+            (~trusted).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+        lookup = np.zeros(closest.max() + 1, dtype=labels.dtype)
+        lookup[closest[trusted]] = labels[trusted]
+        labels[visible & ~trusted] = lookup[closest[visible & ~trusted]]
+    labels[~visible] = -1
+    _reduce_palette(labels, image, max_colors)
+    return labels
+
+
 def artwork_regions(args):
     image, background_color = _read_artwork(args.image, args.background)
     options = SimpleNamespace(width_mm=args.width_mm, min_area_mm2=args.min_area_mm2)
-    if not args.plan:
-        options.colors = args.colors or estimate_colors(image)
-        _, regions = extract_regions(options, image)
-        return image, regions, options.colors, False
-
     raster = args.image.suffix.lower() == ".png"
     color_count = args.colors or MAX_COLOR_CLUSTERS
     color_map, flattened = preview_color_map(
@@ -629,11 +755,21 @@ def artwork_regions(args):
     try:
         _, regions = extract_regions(options, image, color_map=color_map)
     except TooManyRegionsError:
+        if raster:
+            compact = compact_color_map(image, color_count)
+            if compact is not None:
+                try:
+                    _, regions = extract_regions(options, image, color_map=compact)
+                    for region in regions:
+                        region["compact"] = True
+                    return image, regions, len({r["color_index"] for r in regions}), True
+                except TooManyRegionsError:
+                    pass
         # Keep the established preview fallback for artwork beyond the region limit.
         if raster:
             image = smooth_visible_colors(image, args.width_mm)
         options.colors = args.colors or estimate_colors(image)
-        _, regions = extract_regions(options, image, trim_excess=True)
+        _, regions = extract_regions(options, image, trim_excess=bool(args.plan or getattr(args, "export_pes", None)))
         return image, regions, options.colors, True
     colors = len({region["color_index"] for region in regions})
     return image, regions, colors, flattened

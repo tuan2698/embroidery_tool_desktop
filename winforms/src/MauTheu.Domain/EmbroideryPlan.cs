@@ -5,7 +5,10 @@ public enum StitchKind { Run, Satin, Tatami }
 
 public readonly record struct DesignPoint(float X, float Y);
 public sealed record EmbroideryShape(int Region, StitchKind Stitch, string ThreadColor,
-    IReadOnlyList<DesignPoint> Outline, IReadOnlyList<IReadOnlyList<DesignPoint>> Holes, float AngleDegrees);
+    IReadOnlyList<DesignPoint> Outline, IReadOnlyList<IReadOnlyList<DesignPoint>> Holes, float AngleDegrees)
+{
+    public IReadOnlyList<DesignPoint> NeedlePath { get; init; } = [];
+}
 public sealed record RegionAdvice(int Region, StitchKind Prediction, StitchKind? Applied, string ThreadColor, int ShapeCount);
 
 public sealed record EmbroideryPlan(float WidthMm, float HeightMm,

@@ -170,7 +170,12 @@ internal sealed class PlanCanvas : Control
             fill.Color = contrast ? Style.Surface : Color.FromArgb(155, shape.Color);
             graphics.FillPath(fill, path);
             graphics.DrawPath(edge, path);
-            if (directions && selectedRegion is null)
+            if (directions && shape.NeedlePath.Length > 1)
+            {
+                using Pen thread = new(contrast ? Style.Text : shape.Color, pixel);
+                graphics.DrawLines(thread, shape.NeedlePath);
+            }
+            else if (directions && selectedRegion is null)
                 DrawDirection(graphics, path, shape, direction, pixel);
         }
 
@@ -186,7 +191,7 @@ internal sealed class PlanCanvas : Control
 
             using GraphicsPath path = shape.CreatePath();
             graphics.DrawPath(selection, path);
-            if (directions)
+            if (directions && shape.NeedlePath.Length == 0)
                 DrawDirection(graphics, path, shape, direction, pixel);
         }
     }
@@ -321,6 +326,7 @@ internal sealed class PlanCanvas : Control
     {
         public EmbroideryShape Shape { get; }
         public PointF[] Outline { get; }
+        public PointF[] NeedlePath { get; }
         public Color Color { get; }
         public RectangleF Bounds { get; }
         private readonly PointF[][] holes;
@@ -331,6 +337,7 @@ internal sealed class PlanCanvas : Control
             PointF[] Convert(IReadOnlyList<DesignPoint> points) =>
                 points.Select(point => new PointF(point.X / width, point.Y / width)).ToArray();
             Outline = Convert(shape.Outline);
+            NeedlePath = Convert(shape.NeedlePath);
             holes = shape.Holes.Select(Convert).ToArray();
             Color = ColorTranslator.FromHtml(shape.ThreadColor);
             Bounds = RectangleF.FromLTRB(Outline.Min(point => point.X), Outline.Min(point => point.Y),

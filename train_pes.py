@@ -164,24 +164,59 @@ def artwork_stem(path):
     return stem_key(path).removesuffix("-hatch").removesuffix("-inkstitch").removesuffix(".clipart")
 
 
-def group_designs(designs):
+_CATALOG_PREFIXES = {"cute", "logo", "mau", "be", "dv", "tc", "mo", "s", "p", "k", "b", "c", "m"}
+
+
+def group_designs(designs, source_dirs=None):
     parents = list(range(len(designs)))
 
     def root(index):
         while parents[index] != index:
+            parents[index] = parents[parents[index]]
             index = parents[index]
         return index
 
+    def union(first, second):
+        r1, r2 = root(first), root(second)
+        if r1 != r2:
+            parents[r2] = r1
+
     seen_names = {}
-    for index, (paths, _, silhouette) in enumerate(designs):
+    seen_families = {}
+    signatures = []
+    for index, (paths, rows, silhouette) in enumerate(designs):
+        signatures.append(np.sort(np.asarray([vec for vec, _ in rows], dtype=np.float64), axis=0)
+                          if len(rows) >= 3 else None)
         for path in paths:
-            key = re.sub(r"\s*\d+(?:[.,]\d+)?\s*(?:cm|mm)$", "", stem_key(path)) or stem_key(path)
+            # Strip digitizer suffixes (-hatch/-inkstitch), -simple variants, and trailing cm/mm sizes.
+            key = re.sub(r"-simple\b", "", artwork_stem(path))
+            key = re.sub(r"\s*\d+(?:[.,]\d+)?\s*(?:cm|mm)$", "", key).strip() or stem_key(path)
             previous = seen_names.setdefault(key, index)
             if previous != index:
-                parents[root(index)] = root(previous)
+                union(previous, index)
+            # Group numbered/typo variants of the same descriptive design inside one source folder.
+            family = re.sub(r"[\s_\-\.]*\d+$", "", key).strip()
+            family = re.sub(r"(.)\1+$", r"\1", family)
+            if (len(family) >= 5 and family not in _CATALOG_PREFIXES
+                    and not re.fullmatch(r"[a-z]{1,2}\d*", family)):
+                folder = source_dirs[path].name if source_dirs and path in source_dirs else path.parent.name
+                fam_key = (folder, family)
+                previous_fam = seen_families.setdefault(fam_key, index)
+                if previous_fam != index:
+                    union(previous_fam, index)
+        flipped = silhouette[:, ::-1]
         for previous, (_, _, other) in enumerate(designs[:index]):
-            if np.count_nonzero(other & silhouette) >= 0.97 * np.count_nonzero(other | silhouette):
-                parents[root(index)] = root(previous)
+            if root(index) == root(previous):
+                continue
+            if (np.count_nonzero(other & silhouette) >= 0.97 * np.count_nonzero(other | silhouette)
+                    or np.count_nonzero(other & flipped) >= 0.97 * np.count_nonzero(other | flipped)):
+                union(previous, index)
+                continue
+            sig_a, sig_b = signatures[index], signatures[previous]
+            if sig_a is not None and sig_b is not None and sig_a.shape == sig_b.shape:
+                rel = np.median(np.abs(sig_a - sig_b) / np.maximum(0.5, np.abs(sig_b)))
+                if rel < 0.04:
+                    union(previous, index)
 
     return [root(index) for index in range(len(designs))]
 
@@ -252,7 +287,7 @@ def main():
         parser.error("--baseline-data phải là một phần của các thư mục --data.")
     new_data_weight = args.new_data_weight
     if new_data_weight is None:
-        new_data_weight = 0.5 if use_default_geneva else 1.0
+        new_data_weight = 0.75 if use_default_geneva else 1.0
     if not 0 < new_data_weight <= 1 or (new_data_weight != 1 and not (args.baseline_data or use_default_geneva)):
         parser.error("--new-data-weight phải lớn hơn 0, tối đa 1. Đổi trọng số cần --baseline-data.")
     baseline_model = load_model(args.baseline_model) if args.baseline_model else None
@@ -307,7 +342,7 @@ def main():
     features, labels, groups, baseline_rows = [], [], [], []
     counts = Counter()
     old_groups = set()
-    for group, (paths, rows, _) in zip(group_designs(designs), designs):
+    for group, (paths, rows, _) in zip(group_designs(designs, source_dirs), designs):
         from_baseline = any(source_dirs[path] in baseline_data for path in paths)
         if from_baseline:
             old_groups.add(group)
@@ -335,7 +370,7 @@ def main():
     else:
         parser.error("Không chia được tập kiểm tra có đủ ba loại mũi.")
 
-    options = dict(n_estimators=100, max_depth=9, min_samples_leaf=3,
+    options = dict(n_estimators=150, max_depth=10, min_samples_leaf=3,
                    class_weight="balanced_subsample", random_state=42, n_jobs=2)
     evaluation = RandomForestClassifier(**options).fit(x[train], y[train], sample_weight=weights[train])
     predicted = evaluation.predict(x[test])

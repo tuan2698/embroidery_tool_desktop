@@ -132,6 +132,233 @@ public sealed class PythonIntegrationTests
         Assert.Equal("#20171B", accent.ThreadColor);
     }
 
+    [PythonTheory]
+    [InlineData(TargetSoftware.PeDesign)]
+    [InlineData(TargetSoftware.Wilcom)]
+    public async Task ConnectedRingAndBranchHaveOneContinuousSatinRoute(TargetSoftware software)
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-route-").FullName;
+        try
+        {
+            string path = Path.Combine(temp, "ring.png");
+            byte[] image = CreateRgbaCanvas(300, 300);
+            FillRect(image, 300, 300, 15, 15, 285, 285, 240, 210, 160, 255);
+            StrokeRing(image, 300, 300, 150, 150, 70, 78, 42, 30, 24);
+            FillRect(image, 300, 300, 225, 146, 260, 154, 42, 30, 24, 255);
+            WritePng(path, 300, 300, image);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+            EmbroideryPlan result = await CreateService().AnalyzeAsync(path, software, 74, null, null, timeout.Token);
+            EmbroideryShape border = Assert.Single(result.Shapes, shape => shape.NeedlePath.Count > 0);
+            Assert.Equal(StitchKind.Satin, border.Stitch);
+            Assert.Single(border.Holes);
+            Assert.True(border.NeedlePath.Max(p => p.X) > 27); // branch tip
+            Assert.All(border.NeedlePath, p => Assert.True(p.X * p.X + p.Y * p.Y > 300));
+            Assert.All(border.NeedlePath.Zip(border.NeedlePath.Skip(1)), pair =>
+                Assert.InRange(MathF.Sqrt(MathF.Pow(pair.First.X - pair.Second.X, 2)
+                    + MathF.Pow(pair.First.Y - pair.Second.Y, 2)), 0, 7));
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    [PythonTheory]
+    [InlineData(TargetSoftware.PeDesign)]
+    [InlineData(TargetSoftware.Wilcom)]
+    public async Task CurvedSatinBorderSmoothsRailsShortensInsideTurnsAndLiftsPinchesWithinBounds(TargetSoftware software)
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-smooth-").FullName;
+        try
+        {
+            string path = Path.Combine(temp, "pinched-ring.png");
+            byte[] image = CreateRgbaCanvas(300, 300);
+            FillRect(image, 300, 300, 15, 15, 285, 285, 240, 210, 160, 255);
+            // Thin ~3.5 px (~0.95 mm at 74 mm width) ring plus a nearby small detail circle separated by a ~3 px gap.
+            StrokeRing(image, 300, 300, 150, 150, 70f, 73.5f, 42, 30, 24);
+            FillRect(image, 300, 300, 222, 148, 258, 152, 42, 30, 24, 255);
+            WritePng(path, 300, 300, image);
+
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+            EmbroideryPlan result = await CreateService().AnalyzeAsync(path, software, 74, null, null, timeout.Token);
+            EmbroideryShape border = Assert.Single(result.Shapes, shape => shape.NeedlePath.Count > 0);
+            Assert.Equal(StitchKind.Satin, border.Stitch);
+
+            float halfW = result.WidthMm / 2f + 0.05f;
+            float halfH = result.HeightMm / 2f + 0.05f;
+            Assert.All(border.NeedlePath, p =>
+            {
+                Assert.InRange(p.X, -halfW, halfW);
+                Assert.InRange(p.Y, -halfH, halfH);
+            });
+
+            // Collect true satin zig-zag runs (consecutive segments reversing direction).
+            List<float> widths = [];
+            List<float> innerSteps = [];
+            IReadOnlyList<DesignPoint> pts = border.NeedlePath;
+            for (int i = 1; i + 2 < pts.Count; i++)
+            {
+                float vx1 = pts[i].X - pts[i - 1].X, vy1 = pts[i].Y - pts[i - 1].Y;
+                float vx2 = pts[i + 1].X - pts[i].X, vy2 = pts[i + 1].Y - pts[i].Y;
+                float vx3 = pts[i + 2].X - pts[i + 1].X, vy3 = pts[i + 2].Y - pts[i + 1].Y;
+                float l1 = MathF.Sqrt(vx1 * vx1 + vy1 * vy1);
+                float l2 = MathF.Sqrt(vx2 * vx2 + vy2 * vy2);
+                float l3 = MathF.Sqrt(vx3 * vx3 + vy3 * vy3);
+                if (l1 < 0.4f || l2 < 0.4f || l3 < 0.4f) continue;
+                float dot12 = (vx1 * vx2 + vy1 * vy2) / (l1 * l2);
+                float dot23 = (vx2 * vx3 + vy2 * vy3) / (l2 * l3);
+                if (dot12 >= -0.35f || dot23 >= -0.35f) continue;
+
+                float mx = 0.5f * (pts[i - 1].X + pts[i + 1].X);
+                float my = 0.5f * (pts[i - 1].Y + pts[i + 1].Y);
+                widths.Add(MathF.Sqrt(MathF.Pow(pts[i].X - mx, 2) + MathF.Pow(pts[i].Y - my, 2)));
+
+                float s0 = MathF.Sqrt(MathF.Pow(pts[i + 1].X - pts[i - 1].X, 2) + MathF.Pow(pts[i + 1].Y - pts[i - 1].Y, 2));
+                float s1 = MathF.Sqrt(MathF.Pow(pts[i + 2].X - pts[i].X, 2) + MathF.Pow(pts[i + 2].Y - pts[i].Y, 2));
+                innerSteps.Add(MathF.Min(s0, s1));
+            }
+            Assert.NotEmpty(widths);
+            widths.Sort();
+            float medianWidth = widths[widths.Count / 2];
+            Assert.True(medianWidth >= 1.15f, $"Expected pinched satin median >= 1.15 mm, got {medianWidth:F2} mm.");
+            Assert.True(innerSteps.Min() >= 0.14f, $"Expected no severe inside bunching (<0.14 mm), got {innerSteps.Min():F3} mm.");
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    [PythonTheory]
+    [InlineData(TargetSoftware.PeDesign, "pe-design")]
+    [InlineData(TargetSoftware.Wilcom, "wilcom")]
+    public async Task ExportPesProducesValidBrotherV6FileMatchingPlanColorsBoundsAndHoles(TargetSoftware software, string appArg)
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-pes-export-").FullName;
+        try
+        {
+            string svg = Path.Combine(AppContext.BaseDirectory, "fixtures", FixtureSvg);
+            string pesPath = Path.Combine(temp, $"out-{appArg}.pes");
+            string runner = Path.GetFullPath(Environment.GetEnvironmentVariable(RunnerVariable)!);
+            string python = ResolvePython(runner);
+
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+            EmbroideryPlan plan = await CreateService().AnalyzeAsync(svg, software, 80, null, null, timeout.Token);
+
+            System.Diagnostics.ProcessStartInfo start = new(python)
+            {
+                WorkingDirectory = runner,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            start.ArgumentList.Add(Path.Combine(runner, "ve_theu.py"));
+            start.ArgumentList.Add(svg);
+            start.ArgumentList.Add("--width-mm");
+            start.ArgumentList.Add("80");
+            start.ArgumentList.Add("--app");
+            start.ArgumentList.Add(appArg);
+            start.ArgumentList.Add("--export-pes");
+            start.ArgumentList.Add(pesPath);
+
+            using System.Diagnostics.Process process = System.Diagnostics.Process.Start(start)!;
+            string stdout = await process.StandardOutput.ReadToEndAsync(timeout.Token);
+            string stderr = await process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            Assert.True(process.ExitCode == 0, $"ve_theu.py --export-pes failed: {stderr}");
+            Assert.True(File.Exists(pesPath), "Expected exported PES file to exist.");
+
+            byte[] header = await File.ReadAllBytesAsync(pesPath, timeout.Token);
+            Assert.Equal("#PES0060", System.Text.Encoding.ASCII.GetString(header, 0, 8));
+
+            using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(stdout);
+            System.Text.Json.JsonElement pes = doc.RootElement.GetProperty("pes");
+            Assert.True(pes.GetProperty("stitches").GetInt32() > 100);
+            Assert.Equal(0, pes.GetProperty("zero_len_stitches").GetInt32());
+            Assert.True(pes.GetProperty("max_stitch_mm").GetDouble() <= 6.85);
+            Assert.InRange(Math.Abs(pes.GetProperty("width_mm").GetDouble() - plan.WidthMm), 0, 1.5);
+            Assert.InRange(Math.Abs(pes.GetProperty("height_mm").GetDouble() - plan.HeightMm), 0, 1.5);
+
+            string[] actualBlocks = pes.GetProperty("color_blocks").EnumerateArray().Select(e => e.GetString()!).ToArray();
+            Assert.Equal(plan.ColorCount, actualBlocks.Length);
+            Assert.Equal(actualBlocks.Length, actualBlocks.Distinct().Count());
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
+    [PythonFact]
+    public async Task BranchedRunLineArtChainsIntoSingleTrimFreePathAndPesExportMatchesAcrossTargets()
+    {
+        string temp = Directory.CreateTempSubdirectory("mau-theu-run-chain-").FullName;
+        try
+        {
+            string runner = Path.GetFullPath(Environment.GetEnvironmentVariable(RunnerVariable)!);
+            string python = ResolvePython(runner);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+
+            // 1. Branched 2px thin cross+loop line art should produce 1 chained RUN path with 0 trims in PES.
+            string linePath = Path.Combine(temp, "branched-run.png");
+            byte[] img = CreateRgbaCanvas(300, 300);
+            FillRect(img, 300, 300, 40, 149, 260, 151, 20, 20, 20, 255);
+            FillRect(img, 300, 300, 149, 40, 151, 260, 20, 20, 20, 255);
+            FillRect(img, 300, 300, 90, 90, 210, 92, 20, 20, 20, 255);
+            FillRect(img, 300, 300, 90, 90, 92, 151, 20, 20, 20, 255);
+            WritePng(linePath, 300, 300, img);
+
+            string runPes = Path.Combine(temp, "branched-run.pes");
+            System.Diagnostics.ProcessStartInfo runStart = new(python)
+            {
+                WorkingDirectory = runner,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            foreach (string arg in new[] { Path.Combine(runner, "ve_theu.py"), linePath, "--width-mm", "80", "--app", "wilcom", "--export-pes", runPes })
+                runStart.ArgumentList.Add(arg);
+            using System.Diagnostics.Process pRun = System.Diagnostics.Process.Start(runStart)!;
+            string runOut = await pRun.StandardOutput.ReadToEndAsync(timeout.Token);
+            string runErr = await pRun.StandardError.ReadToEndAsync(timeout.Token);
+            await pRun.WaitForExitAsync(timeout.Token);
+            Assert.True(pRun.ExitCode == 0, $"Branched RUN export failed: {runErr}");
+            using (System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(runOut))
+            {
+                System.Text.Json.JsonElement pes = doc.RootElement.GetProperty("pes");
+                Assert.Equal(0, pes.GetProperty("trims").GetInt32());
+                Assert.Equal(0, pes.GetProperty("zero_len_stitches").GetInt32());
+                Assert.Single(pes.GetProperty("color_blocks").EnumerateArray());
+            }
+
+            // 2. PE-DESIGN --export-pes does not inherit GUI hole-splitting (matches Wilcom stitch/trim count on vi_du.svg).
+            string svg = Path.Combine(AppContext.BaseDirectory, "fixtures", FixtureSvg);
+            int[] trimsByTarget = new int[2];
+            int[] stitchesByTarget = new int[2];
+            string[] apps = ["pe-design", "wilcom"];
+            for (int i = 0; i < apps.Length; i++)
+            {
+                string outPes = Path.Combine(temp, $"vidu-{apps[i]}.pes");
+                System.Diagnostics.ProcessStartInfo start = new(python)
+                {
+                    WorkingDirectory = runner,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
+                foreach (string arg in new[] { Path.Combine(runner, "ve_theu.py"), svg, "--width-mm", "80", "--app", apps[i], "--export-pes", outPes })
+                    start.ArgumentList.Add(arg);
+                using System.Diagnostics.Process proc = System.Diagnostics.Process.Start(start)!;
+                string stdout = await proc.StandardOutput.ReadToEndAsync(timeout.Token);
+                string stderr = await proc.StandardError.ReadToEndAsync(timeout.Token);
+                await proc.WaitForExitAsync(timeout.Token);
+                Assert.True(proc.ExitCode == 0, $"vi_du {apps[i]} export failed: {stderr}");
+                using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(stdout);
+                System.Text.Json.JsonElement pes = doc.RootElement.GetProperty("pes");
+                trimsByTarget[i] = pes.GetProperty("trims").GetInt32();
+                stitchesByTarget[i] = pes.GetProperty("stitches").GetInt32();
+                Assert.Equal(0, pes.GetProperty("zero_len_stitches").GetInt32());
+            }
+            Assert.Equal(trimsByTarget[1], trimsByTarget[0]);
+            Assert.Equal(stitchesByTarget[1], stitchesByTarget[0]);
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+    }
+
     private static Task<EmbroideryPlan> AnalyzeFixture(PreviewService service, TargetSoftware software,
                                                        string name, CancellationToken token)
         => service.AnalyzeAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", name), software, 80, null, null, token);

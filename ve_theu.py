@@ -12,6 +12,7 @@ import cv2
 
 from mau_theu import ArtworkError, positive_number
 from native_shapes import create_shapes, plan_as_dict
+from pes_export import export_pes, inspect_pes
 from stitch_engine import load_model, source_preview
 from windows_apps import APPS, AutomationError, bind_color, calibrate, run_drawing
 
@@ -50,6 +51,7 @@ def main():
     mode.add_argument("--cai-dat", action="store_true", help="Ghi nút của ba công cụ thêu tại máy Windows")
     mode.add_argument("--gan-mau", type=color_hex, help="Ghi chọn màu chỉ; dùng giá trị #RRGGBB trong ngoặc kép")
     mode.add_argument("--plan", action="store_true", help="In kế hoạch dạng JSON ra màn hình. Chạy được trên Mac.")
+    mode.add_argument("--export-pes", type=Path, help="Xuất file máy thêu Brother PES trực tiếp từ kế hoạch. Chạy được trên Mac và Windows.")
     mode.add_argument("--source-preview", action="store_true", help="In ảnh PNG và khung artwork dạng JSON.")
     parser.add_argument("--json-errors", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--loai-mau", choices=("fill", "run"), default="fill")
@@ -75,12 +77,14 @@ def main():
             parser.error("Cần đường dẫn ảnh để xem ảnh gốc.")
     elif args.app is None:
         parser.error("the following arguments are required: --app")
-    if sys.platform != "win32" and not (args.plan or args.source_preview):
-        parser.error("Vẽ và thiết lập công cụ cần Windows. Trên Mac, dùng --plan.")
+    if sys.platform != "win32" and not (args.plan or args.source_preview or args.export_pes):
+        parser.error("Vẽ và thiết lập công cụ cần Windows. Trên Mac, dùng --plan hoặc --export-pes.")
     if args.wilcom_angle_only and args.app != "wilcom":
         parser.error("--wilcom-angle-only dùng cho Wilcom.")
-    if args.fill_angle is not None and args.app == "pe-design" and not args.plan:
+    if args.fill_angle is not None and args.app == "pe-design" and not (args.plan or args.export_pes):
         parser.error("PE-DESIGN hiện áp dụng hướng mũi trong chế độ xem trước. Hướng thật dùng thiết lập của PE-DESIGN.")
+    if args.export_pes is not None and args.export_pes.suffix.lower() != ".pes":
+        parser.error("--export-pes cần đường dẫn có đuôi .pes.")
     setup = args.cai_dat or args.gan_mau
     if setup and (args.image or args.width_mm):
         parser.error("Thiết lập chạy riêng. Bỏ đường dẫn ảnh và --width-mm.")
@@ -102,6 +106,10 @@ def main():
             shapes, plan = create_shapes(args, model)
             if args.plan:
                 print(json.dumps(plan_as_dict(shapes, plan), ensure_ascii=False, indent=2))
+            elif args.export_pes:
+                export_pes(shapes, args.export_pes)
+                summary = {k: v for k, v in inspect_pes(args.export_pes).items() if k != "segments"}
+                print(json.dumps({"plan": plan, "pes": summary}, ensure_ascii=False, indent=2))
             else:
                 run_drawing(args, shapes, plan)
     except (AutomationError, EOFError, OSError, ValueError, KeyError, cv2.error, ParseError, re.error) as error:

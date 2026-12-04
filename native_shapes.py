@@ -1,13 +1,13 @@
 """Build editable outlines for the native digitizing tools in both applications."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import math
 
 import cv2
 import numpy as np
 
 from mau_theu import ArtworkError
-from stitch_engine import artwork_regions, classify, running_paths
+from stitch_engine import artwork_regions, classify, running_paths, skeleton_graph
 
 
 MIN_HOLE_AREA_MM2 = 0.20
@@ -21,6 +21,7 @@ class Shape:
     outline: tuple
     holes: tuple = ()
     angle: float = 0.0
+    needle_path: tuple = ()
 
 
 def contours_of(mask):
@@ -73,6 +74,418 @@ def angle_of(mask, satin):
     return (angle + (90 if satin else 0)) % 180
 
 
+def longest_satin_span(mask, angle, scale):
+    """Measure contiguous runs along the intended stitch direction in millimeters."""
+    h, w = mask.shape
+    matrix = cv2.getRotationMatrix2D((0, 0), angle, 1)
+    corners = np.array([[0, 0], [w, 0], [0, h], [w, h]]) @ matrix[:, :2].T
+    matrix[:, 2] = 1 - np.floor(corners.min(axis=0))
+    size = np.ceil(np.ptp(corners, axis=0)).astype(int) + 3
+    horizontal = cv2.warpAffine(mask, matrix, tuple(size), flags=cv2.INTER_NEAREST)
+    edges = np.nonzero(np.diff(np.pad(horizontal, ((0, 0), (1, 1))), axis=1))[1]
+    return max(edges[1::2] - edges[::2], default=0) * scale
+
+
+def terminal_satin(mask, scale):
+    """Split a solid end of a small branched stroke at its narrow neck."""
+    if not 8 <= max(mask.shape) * scale <= 20:
+        return None
+    for rotation in range(4):
+        view = np.rot90(mask, rotation)
+        spans = view.sum(axis=1)
+        for row in range(2, len(view) // 2):
+            width = spans[:row].max()
+            if not (1.3 <= row * scale <= 5 and 3 <= width * scale <= 8
+                    and 0 < spans[row] <= 0.4 * width):
+                continue
+            cap = view[:row + 1]
+            columns = np.flatnonzero(cap.any(axis=0))
+            if len(columns) < 2 or not np.all(np.diff(columns) == 1):
+                continue
+            # A solid satin column needs a single interval on each cross-section.
+            bounds = [np.flatnonzero(cap[:, col]) for col in columns]
+            if any(len(v) != v[-1] - v[0] + 1 for v in bounds):
+                continue
+            neck = np.flatnonzero(view[row])
+            if len(neck) != neck[-1] - neck[0] + 1:
+                continue
+            xx = np.linspace(columns[0], columns[-1],
+                             max(3, round((columns[-1] - columns[0]) * scale / 0.18) + 1))
+            top = np.interp(xx, columns, [v[0] for v in bounds])
+            bottom = np.interp(xx, columns, [v[-1] for v in bounds])
+            if (bottom - top).max() * scale > 6.5:
+                continue
+            # Cover both halves towards the neck. Travel to the far bank under the
+            # second half before sewing it, so no return thread lies over the satin.
+            split = int(np.argmin(np.abs(xx - neck.mean())))
+            left = np.arange(split + 1)
+            right = np.arange(len(xx) - 1, split, -1)
+            def stitches(indices):
+                heights = np.where(np.arange(len(indices)) % 2, bottom[indices], top[indices])
+                return np.column_stack((xx[indices], heights))
+            travel = np.linspace(xx[split], xx[-1], max(2, math.ceil(width * scale / 1.5)))
+            mid = np.interp(travel, columns, [(v[0] + v[-1]) / 2 for v in bounds])
+            points = np.vstack((stitches(left), np.column_stack((travel, mid)), stitches(right),
+                                (neck.mean(), row)))
+            x, y = points.T
+            h, w = mask.shape
+            xy = np.column_stack(((x, y), (w-1-y, x), (w-1-x, h-1-y), (y, h-1-x))[rotation])
+            # Keep fractional edge endpoints on the filled side of a raster stair.
+            ix, iy = np.rint(xy).astype(int).T
+            for i in np.flatnonzero(mask[iy, ix] == 0):
+                left, top_y = max(0, ix[i]-1), max(0, iy[i]-1)
+                rows, cols = np.nonzero(mask[top_y:iy[i]+2, left:ix[i]+2])
+                choices = np.column_stack((cols + left, rows + top_y))
+                if len(choices):
+                    xy[i] = choices[np.argmin(np.linalg.norm(choices - xy[i], axis=1))]
+            rest = view.copy()
+            rest[:row] = 0
+            return xy, np.rot90(rest, -rotation)
+    return None
+
+
+def _gauss_1d(values, sigma, closed=False):
+    arr = values.astype(np.float32)
+    if len(arr) < 3 or sigma <= 0.1:
+        return arr.copy()
+    n = len(arr) - 1 if closed else len(arr)
+    if n < 3:
+        return arr.copy()
+    kernel = max(3, int(round(sigma * 6)) | 1)
+    kernel = min(kernel, n if n % 2 == 1 else n - 1)
+    if kernel < 3:
+        return arr.copy()
+    pad = kernel // 2 if closed else 0
+
+    def blur_col(col):
+        if closed:
+            wrapped = np.pad(col[:-1], pad, mode="wrap")
+            blurred = cv2.GaussianBlur(wrapped[:, None], (1, kernel), sigma,
+                                       borderType=cv2.BORDER_REPLICATE).ravel()[pad:-pad]
+            return np.append(blurred, blurred[0])
+        return cv2.GaussianBlur(col[:, None], (1, kernel), sigma,
+                                borderType=cv2.BORDER_REPLICATE).ravel()
+
+    if arr.ndim == 1:
+        return blur_col(arr)
+    result = np.empty_like(arr, dtype=np.float32)
+    for col in range(arr.shape[1]):
+        result[:, col] = blur_col(arr[:, col])
+    return result
+
+
+def _taubin_smooth(points, sigma, closed=False, pin_ends=False):
+    """Smooth a curve without shrinking curved rails inward."""
+    arr = points.astype(np.float32)
+    if len(arr) < 5 or sigma <= 0.1:
+        return arr.copy()
+    smoothed = _gauss_1d(arr, sigma, closed=closed)
+    # Biharmonic pass restores arc radius lost to Gaussian curvature shrinkage.
+    result = smoothed + 0.85 * (smoothed - _gauss_1d(smoothed, sigma, closed=closed))
+    if pin_ends and not closed:
+        taper = min(len(arr) // 2, max(2, int(round(sigma * 2.2))))
+        weight = np.ones(len(arr), dtype=np.float32)
+        ramp = np.linspace(0.0, 1.0, taper, dtype=np.float32)
+        ramp = ramp * ramp * (3 - 2 * ramp)
+        weight[:taper] = ramp
+        weight[-taper:] = ramp[::-1]
+        if arr.ndim == 2:
+            weight = weight[:, None]
+        return arr * (1 - weight) + result * weight
+    return result
+
+
+def _shorten_crowded_stitches(points, scale, min_bank_gap_mm=0.22):
+    """Retract crowded inside-curve penetrations inward so consecutive stitches do not bunch."""
+    out = points.astype(np.float32).copy()
+    if len(out) < 4:
+        return out
+    min_gap_px = min_bank_gap_mm / scale
+    shortened = np.zeros(len(out), dtype=bool)
+    last_full = [out[0].copy(), out[1].copy()]
+    streak = [0, 0]
+    for i in range(2, len(out)):
+        bank = i % 2
+        prev_same = out[i - 2]
+        dist_prev = float(np.linalg.norm(out[i] - prev_same))
+        dist_full = float(np.linalg.norm(out[i] - last_full[bank]))
+        opp_ref = 0.5 * (out[i - 1] + out[i + 1]) if i < len(out) - 1 else out[i - 1]
+        span_vec = opp_ref - out[i]
+        span = float(np.linalg.norm(span_vec))
+        if (dist_prev < min_gap_px or dist_full < min_gap_px) and span * scale > 0.45:
+            if shortened[i - 2] and dist_full >= min_gap_px and dist_prev >= min_gap_px:
+                last_full[bank] = out[i].copy()
+                streak[bank] = 0
+                continue
+            base_frac = 0.30 if streak[bank] % 2 == 0 else 0.46
+            frac = min(0.50, max(base_frac, (min_gap_px * 1.15) / max(span, 1e-4)))
+            if shortened[i - 2]:
+                frac = 0.48 if streak[bank] % 2 == 1 else 0.26
+            candidate = out[i] + frac * span_vec
+            if float(np.linalg.norm(candidate - prev_same)) > dist_prev:
+                out[i] = candidate
+                shortened[i] = True
+                streak[bank] += 1
+                continue
+        last_full[bank] = out[i].copy()
+        streak[bank] = 0
+    return out
+
+
+def satin_rails(path, scale, field, radius, *, occupied=None, offset=(0, 0), bounds=None, min_width_mm=1.25):
+    closed = bool(np.allclose(path[0], path[-1]))
+    raw_arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+    total_px = float(raw_arc[-1])
+    if total_px < 1e-4:
+        return path.astype(np.float32).copy()
+
+    n_samples = max(4, math.ceil(total_px * scale / 0.14))
+    t = np.linspace(0.0, total_px, n_samples + 1)
+    raw_centers = np.column_stack([np.interp(t, raw_arc, dim) for dim in path.T]).astype(np.float32)
+    ds_mm = (total_px * scale) / n_samples
+
+    # Smooth skeleton staircase while keeping chain endpoints pinned at junctions.
+    centers = _taubin_smooth(raw_centers, 0.45 / max(ds_mm, 1e-3), closed=closed, pin_ends=True)
+    if closed:
+        tangents = np.roll(centers, -1, axis=0) - np.roll(centers, 1, axis=0)
+        tangents[-1] = tangents[0]
+    else:
+        tangents = np.gradient(centers, axis=0)
+    tangents = _gauss_1d(tangents, 0.35 / max(ds_mm, 1e-3), closed=closed)
+    normals = tangents[:, ::-1].copy()
+    normals[:, 0] *= -1
+    normals /= np.maximum(1e-6, np.linalg.norm(normals, axis=1, keepdims=True))
+
+    # Subpixel distance-transform cap avoids integer-pixel jumps near forks.
+    center_maps = (centers + 1).astype(np.float32)[None, :, :]
+    local_r = cv2.remap(radius.astype(np.float32), center_maps, None, cv2.INTER_LINEAR).ravel()
+    local_r = _gauss_1d(local_r, 0.60 / max(ds_mm, 1e-3), closed=closed)
+    width_limit = local_r + 0.25 / scale
+
+    offsets = np.linspace(0, 3.25 / scale, max(3, min(128, math.ceil(13 / scale))))
+    probe_extra = np.linspace(0.0, 3.0 / scale, 32)
+    bx, by = offset
+    occupied_f = occupied.astype(np.float32) if occupied is not None else None
+
+    bank_widths = []
+    bank_gaps = []
+    for sign in (-1, 1):
+        samples = centers[:, None, :] + sign * normals[:, None, :] * offsets[None, :, None]
+        # field has a one-pixel background frame.
+        maps = (samples + 1).astype(np.float32)
+        values = np.vstack([cv2.remap(field, chunk, None, cv2.INTER_LINEAR)
+                            for chunk in np.array_split(maps, 1 + len(maps) // 30000)])
+        outside = values < 0.5
+        end = np.where(outside.any(axis=1), outside.argmax(axis=1), len(offsets) - 1)
+        prev = np.maximum(0, end - 1)
+        idx = np.arange(len(t))
+        a, b = values[idx, prev], values[idx, end]
+        frac = np.clip((a - 0.5) / np.maximum(a - b, 1e-6), 0, 1)
+        widths = offsets[prev] + frac * (offsets[end] - offsets[prev])
+        widths = np.minimum(widths, width_limit)
+        widths = _gauss_1d(widths, 0.60 / max(ds_mm, 1e-3), closed=closed)
+        bank_widths.append(widths)
+
+        if occupied_f is not None and min_width_mm > 0:
+            edge = centers + sign * normals * widths[:, None]
+            start = edge + sign * normals * (0.15 / scale)
+            probe = start[:, None, :] + sign * normals[:, None, :] * probe_extra[None, :, None]
+            probe[:, :, 0] += bx
+            probe[:, :, 1] += by
+            occ = np.vstack([cv2.remap(occupied_f, chunk.astype(np.float32), None, cv2.INTER_NEAREST,
+                                       borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+                             for chunk in np.array_split(probe, 1 + len(probe) // 30000)])
+            hit = occ > 0.5
+            hit_idx = np.where(hit.any(axis=1), hit.argmax(axis=1), len(probe_extra) - 1)
+            gap_mm = np.where(hit.any(axis=1), probe_extra[hit_idx] * scale + 0.15, 99.0)
+        else:
+            gap_mm = np.full(len(t), 99.0, dtype=np.float32)
+        bank_gaps.append(gap_mm)
+
+    # Selectively lift mid-stroke pinches while protecting legitimately tapered sharp tips and tight cavities.
+    cur_total_mm = (bank_widths[0] + bank_widths[1]) * scale
+    if min_width_mm > 0:
+        tip_gate = np.clip((cur_total_mm - 0.55) / 0.30, 0.0, 1.0)
+        tip_gate = tip_gate * tip_gate * (3 - 2 * tip_gate)
+        pinch_add_mm = np.minimum(0.36, np.maximum(0.0, min_width_mm - cur_total_mm)) * tip_gate
+    else:
+        pinch_add_mm = np.zeros_like(cur_total_mm)
+    caps = [np.minimum(0.20, 0.16 * np.maximum(0.0, g - 0.95)) for g in bank_gaps]
+    add0 = np.minimum(0.5 * pinch_add_mm, caps[0])
+    add1 = np.minimum(0.5 * pinch_add_mm, caps[1])
+    rem0 = np.maximum(0.0, 0.5 * pinch_add_mm - add0)
+    rem1 = np.maximum(0.0, 0.5 * pinch_add_mm - add1)
+    # Only shift leftover widening onto a bank that faces open space (>= 3 mm clearance).
+    add0 = np.minimum(add0 + np.where(bank_gaps[0] >= 3.0, np.minimum(rem1, 0.25 * pinch_add_mm), 0.0), caps[0])
+    add1 = np.minimum(add1 + np.where(bank_gaps[1] >= 3.0, np.minimum(rem0, 0.25 * pinch_add_mm), 0.0), caps[1])
+    adds = (add0, add1)
+
+    rails = []
+    for k, sign in enumerate((-1, 1)):
+        # Re-clamp after smoothing so expansion never bleeds into a protected tight gap.
+        safe_px = np.minimum(_gauss_1d(adds[k] / scale, 0.60 / max(ds_mm, 1e-3), closed=closed), caps[k] / scale)
+        rail = centers + sign * normals * (bank_widths[k] + safe_px)[:, None]
+        rail = _taubin_smooth(rail, 0.38 / max(ds_mm, 1e-3), closed=closed)
+        if bounds is not None:
+            height_img, width_img = bounds
+            rail[:, 0] = np.clip(rail[:, 0], -bx, width_img - 1 - bx)
+            rail[:, 1] = np.clip(rail[:, 1], -by, height_img - 1 - by)
+        rails.append(rail)
+
+    # Space penetrations along the longer (outer) rail so curved edges stay smooth and dense.
+    r0, r1 = rails
+    step_arc = np.maximum(
+        np.linalg.norm(np.diff(centers, axis=0), axis=1),
+        np.maximum(np.linalg.norm(np.diff(r0, axis=0), axis=1), np.linalg.norm(np.diff(r1, axis=0), axis=1)),
+    )
+    u = np.r_[0.0, np.cumsum(step_arc)]
+    if u[-1] < 1e-4:
+        return np.vstack((r0[:1], r1[:1]))
+    count = max(2, math.ceil(u[-1] * scale / 0.20))
+    u_new = np.linspace(0.0, u[-1], count + 1)
+    r0_s = np.column_stack([np.interp(u_new, u, r0[:, dim]) for dim in range(2)])
+    r1_s = np.column_stack([np.interp(u_new, u, r1[:, dim]) for dim in range(2)])
+    stitches = np.where((np.arange(len(u_new)) % 2)[:, None], r1_s, r0_s)
+    return _shorten_crowded_stitches(stitches, scale)
+
+
+def satin_route(mask, scale, *, occupied=None, offset=(0, 0), bounds=None, min_width_mm=1.25):
+    """Walk each branch down its center, then cover the return journey with satin."""
+    terminal = terminal_satin(mask, scale)
+    cap, stroke = terminal if terminal is not None else ((), mask)
+    graph = skeleton_graph(stroke)
+    if len(graph) < 2:
+        return ()
+    start = min(graph, key=lambda p: (len(graph[p]), p))
+    if len(cap):
+        start = min(graph, key=lambda p: np.linalg.norm(cap[-1] - p))
+    padded = np.pad(stroke, 1)
+    radius = cv2.distanceTransform(padded, cv2.DIST_L2, 5)
+    field = cv2.GaussianBlur(padded.astype(np.float32), (3, 3), 0.7)
+    # Preserve original junction degrees while consuming each undirected edge once.
+    junctions = {p for p, links in graph.items() if len(links) != 2}
+    route = [*cap, start]
+    stack = [(start, None)]
+    while stack:
+        point, incoming = stack[-1]
+        if graph[point]:
+            chain = [point]
+            while graph[point]:
+                other = min(graph[point])
+                graph[point].remove(other)
+                graph[other].remove(point)
+                chain.append(other)
+                point = other
+                if point in junctions or point == chain[0]:
+                    break
+            path = np.asarray(chain, np.float32)
+            underlay = cv2.approxPolyDP(path, 0.12 / scale, False).reshape(-1, 2)
+            for a, b in zip(underlay, underlay[1:]):
+                steps = max(1, math.ceil(np.linalg.norm(b - a) * scale / 2.0))
+                route.extend(a + (b - a) * i / steps for i in range(1, steps + 1))
+            stack.append((point, path))
+            continue
+        stack.pop()
+        if incoming is None:
+            continue
+        path = incoming[::-1]
+        route.extend(satin_rails(path, scale, field, radius,
+                                 occupied=occupied, offset=offset, bounds=bounds, min_width_mm=min_width_mm))
+        route.append(path[-1])
+    return route if not any(graph.values()) else ()
+
+
+def join_covered_fills(regions, size, scale, border, model):
+    """Join broad fills through short corridors that the final satin will cover."""
+    maximum_gap = 2.0 / scale
+    for base in sorted(regions.copy(), key=lambda r: -r["features"][0]):
+        if ("route" in base or base.get("absorbed") or
+                classify(model, base["features"])[0] != "TATAMI"):
+            continue
+        canvas = np.zeros(size, np.uint8)
+        x, y, w, h = base["box"]
+        canvas[y:y+h, x:x+w] = base["mask"]
+        candidates = [r for r in regions if r is not base and not r.get("absorbed")
+                      and "route" not in r and r["color_index"] == base["color_index"]
+                      and classify(model, r["features"])[0] != "RUN"]
+        while candidates:
+            distance, nearest = cv2.distanceTransformWithLabels(
+                1 - canvas, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+            origins = np.zeros((int(nearest.max())+1, 2), np.int32)
+            origins[nearest[canvas != 0]] = np.argwhere(canvas != 0)
+            joined = False
+            for other in candidates.copy():
+                x, y, w, h = other["box"]
+                part = other["mask"].astype(bool)
+                gaps = distance[y:y+h, x:x+w]
+                if gaps[part].min() > maximum_gap:
+                    continue
+                py, px = np.unravel_index(np.argmin(np.where(part, gaps, np.inf)), gaps.shape)
+                end = (int(x + px), int(y + py))
+                sy, sx = origins[nearest[end[1], end[0]]]
+                bridge = np.zeros(size, np.uint8)
+                cv2.line(bridge, (int(sx), int(sy)), end, 1, 2)
+                allowed = border | canvas
+                allowed[y:y+h, x:x+w] |= other["mask"]
+                if np.any((bridge != 0) & (allowed == 0)):
+                    continue
+                canvas |= bridge
+                canvas[y:y+h, x:x+w] |= other["mask"]
+                other["absorbed"] = True
+                candidates = [r for r in candidates if r is not other]
+                joined = True
+                break
+            if not joined:
+                break
+        x, y, w, h = cv2.boundingRect(canvas)
+        base.update(mask=canvas[y:y+h, x:x+w], box=(x, y, w, h))
+    regions[:] = [r for r in regions if not r.get("absorbed")]
+
+
+def prepare_borders(regions, size, scale, model):
+    candidates = []
+    occupied = np.zeros(size, np.uint8)
+    for region in regions:
+        _, typical, wide, length, _, density = region["features"]
+        if length < 8 or wide > 3.5 or typical < 0.35 or density > 0.48:
+            continue
+        families = contours_of(region["mask"])
+        has_hole = any(cv2.contourArea(h) * scale ** 2 > 0.4 for _, holes in families for h in holes)
+        if not has_hole and not (region.get("compact") and length > 12 * wide and density < 0.25):
+            continue
+        candidates.append(region)
+        x, y, w, h = region["box"]
+        occupied[y:y+h, x:x+w] |= region["mask"]
+    border = np.zeros(size, np.uint8)
+    for region in candidates:
+        x, y, w, h = region["box"]
+        length = region["features"][3]
+        # Primary outlines lift narrow pinches toward 1.25 mm; smaller detail borders stay closer to 1.15 mm.
+        min_width = 1.25 if length >= 25 else 1.15
+        route = satin_route(region["mask"], scale, occupied=occupied, offset=(x, y),
+                            bounds=size, min_width_mm=min_width)
+        if route:
+            region["route"] = route
+            border[y:y+h, x:x+w] |= region["mask"]
+    if not border.any():
+        return
+    # Grow fills only beneath a planned satin border, preserving the exterior and holes.
+    radius = max(1, round(0.22 / scale)) + 1
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
+    for region in regions:
+        if "route" in region:
+            continue
+        x, y, w, h = region["box"]
+        left, top = max(0, x-radius), max(0, y-radius)
+        right, bottom = min(size[1], x+w+radius), min(size[0], y+h+radius)
+        mask = np.zeros((bottom-top, right-left), np.uint8)
+        mask[y-top:y-top+h, x-left:x-left+w] = region["mask"]
+        mask |= cv2.dilate(mask, kernel) & border[top:bottom, left:right]
+        region.update(mask=mask, box=(left, top, right-left, bottom-top))
+    if any(r.get("compact") for r in regions):
+        join_covered_fills(regions, size, scale, border, model)
+
+
 def create_shapes(args, model):
     image, regions, colors, simplified = artwork_regions(args)
     height, width = image.shape[:2]
@@ -82,11 +495,14 @@ def create_shapes(args, model):
     center = np.asarray(((width - 1) / 2, (height - 1) / 2))
     shapes = []
     summary = []
-    ordered = sorted(enumerate(regions, 1), key=lambda item: -item[1]["features"][0])
     outline_shapes = []
     override = getattr(args, "stitch", "auto")
     fill_angle = getattr(args, "fill_angle", None)
 
+    if override == "auto" and fill_angle is None:
+        prepare_borders(regions, (height, width), scale, model)
+
+    ordered = sorted(enumerate(regions, 1), key=lambda item: -item[1]["features"][0])
     for region_id, region in ordered:
         predicted, confidence = classify(model, region["features"])
         stitch = predicted if override == "auto" else override
@@ -100,24 +516,52 @@ def create_shapes(args, model):
             return tuple(tuple(float(round(v, 3)) for v in xy) for xy in positions)
 
         pieces = []
-        if stitch == "RUN":
-            paths = running_paths(mask, scale)
-            for path in paths:
-                length = float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum() * scale)
-                if length >= 0.5:
-                    pieces.append(Shape(region_id, stitch, color, to_mm(path)))
-            if not pieces:
-                stitch = "SATIN"
+        if "route" in region:
+            contour, holes = max(contours_of(mask), key=lambda family: cv2.contourArea(family[0]))
+            stitch = "SATIN"
+            loop = trace_loop(contour, scale)
+            inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+            pieces.append(Shape(region_id, stitch, color, to_mm(loop),
+                                tuple(to_mm(h) for h in inner if h is not None),
+                                needle_path=to_mm(region["route"])))
+        elif stitch == "RUN":
+            _, typical, wide, _, _, _ = region["features"]
+            # Strokes >= 1.15 mm wide (e.g. bold lettering) cannot be covered by a single 0.30 mm run line.
+            if override == "auto" and fill_angle is None and typical >= 0.70 and wide >= 1.15:
+                letter_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
+                if letter_route:
+                    contour, holes = max(contours_of(mask), key=lambda family: cv2.contourArea(family[0]))
+                    stitch = "SATIN"
+                    loop = trace_loop(contour, scale)
+                    inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+                    pieces.append(Shape(region_id, stitch, color, to_mm(loop),
+                                        tuple(to_mm(h) for h in inner if h is not None),
+                                        needle_path=to_mm(letter_route)))
+                else:
+                    stitch = "SATIN"
+            if stitch == "RUN":
+                paths = running_paths(mask, scale)
+                for path in paths:
+                    length = float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum() * scale)
+                    if length >= 0.5:
+                        pieces.append(Shape(region_id, stitch, color, to_mm(path)))
+                if not pieces:
+                    stitch = "SATIN"
 
-        if stitch != "RUN":
+        if stitch != "RUN" and not pieces:
             families = contours_of(mask)
             if stitch == "SATIN" and (region["features"][2] > 6.5 or any(holes for _, holes in families)):
                 stitch = "TATAMI"
             angle = angle_of(mask, stitch == "SATIN") if fill_angle is None else fill_angle
+            if (region.get("compact") and override == "auto" and stitch == "SATIN"
+                    and longest_satin_span(mask, angle, scale) > 7.0):
+                stitch = "TATAMI"
+                angle = angle_of(mask, False) if fill_angle is None else fill_angle
             # A value just below 180 can round to 180 in the C# preview's float.
             angle = round(angle, 3) % 180
-            if args.app == "pe-design" and any(holes for _, holes in families):
-                min_hole_area = MIN_HOLE_AREA_MM2 / scale ** 2 if args.plan else 0
+            non_gui = bool(args.plan or getattr(args, "export_pes", None))
+            if args.app == "pe-design" and not getattr(args, "export_pes", None) and any(holes for _, holes in families):
+                min_hole_area = MIN_HOLE_AREA_MM2 / scale ** 2 if non_gui or region.get("compact") else 0
                 families = list(pe_polygons(mask, min_hole_area))
 
             for contour, holes in families:
@@ -133,23 +577,90 @@ def create_shapes(args, model):
                 pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                     tuple(to_mm(points) for points in inner if points is not None), angle))
 
-        if stitch == "RUN":
+        if stitch == "RUN" or "route" in region:
             outline_shapes.extend(pieces)
         else:
             shapes.extend(pieces)
         summary.append({"region": region_id, "prediction": predicted, "score": round(confidence, 3),
                         "applied": stitch if pieces else None, "color": color, "shapes": len(pieces)})
 
-    shapes.extend(outline_shapes)
+    # Always group shapes into contiguous thread color blocks (big fills first, outline colors last)
+    # and chain disconnected shapes within each block by nearest neighbor to cut trims/jumps.
+    color_fill_area = {}
+    for _, reg in ordered:
+        b, g, r = reg["bgr"]
+        c_hex = f"#{r:02X}{g:02X}{b:02X}"
+        if "route" not in reg:
+            color_fill_area[c_hex] = color_fill_area.get(c_hex, 0.0) + float(reg["features"][0])
+    fill_counts = {}
+    run_counts = {}
+    for s in shapes:
+        fill_counts[s.color] = fill_counts.get(s.color, 0) + 1
+    for s in outline_shapes:
+        if s.stitch == "RUN":
+            run_counts[s.color] = run_counts.get(s.color, 0) + 1
+    last_colors = {s.color for s in outline_shapes if s.needle_path}
+    last_colors |= {c for c, rc in run_counts.items() if rc >= fill_counts.get(c, 0) and color_fill_area.get(c, 0.0) < 120.0}
+
+    all_shapes = shapes + outline_shapes
+    by_color = {}
+    for s in all_shapes:
+        by_color.setdefault(s.color, []).append(s)
+
+    def _shape_center(s):
+        pts = np.asarray(s.needle_path or s.outline, dtype=np.float64)
+        return float(pts[:, 0].mean()), float(pts[:, 1].mean())
+
+    def _order_nearest(group):
+        if len(group) <= 2:
+            return group
+        remaining = list(group)
+        ordered_group = [remaining.pop(0)]
+        while remaining:
+            cx, cy = _shape_center(ordered_group[-1])
+            best_i = min(range(len(remaining)),
+                         key=lambda idx: math.hypot(_shape_center(remaining[idx])[0] - cx,
+                                                    _shape_center(remaining[idx])[1] - cy))
+            ordered_group.append(remaining.pop(best_i))
+        return ordered_group
+
+    is_compact = any(r.get("compact") for r in regions)
+    if is_compact:
+        color_order = sorted(by_color, key=lambda c: (c in last_colors, c))
+    else:
+        color_order = sorted(by_color, key=lambda c: (c in last_colors, -color_fill_area.get(c, 0.0), c))
+
+    shapes = []
+    for c in color_order:
+        group = by_color[c]
+        fills = _order_nearest([s for s in group if not s.needle_path and s.stitch != "RUN"])
+        runs = _order_nearest([s for s in group if not s.needle_path and s.stitch == "RUN"])
+        borders = [s for s in group if s.needle_path]
+        shapes.extend(fills)
+        shapes.extend(runs)
+        shapes.extend(borders)
+
+    if is_compact:
+        merged = {}
+        by_id = {row["region"]: row for row in summary}
+        for i, shape in enumerate(shapes):
+            key = (shape.color, shape.stitch, bool(shape.needle_path))
+            if key not in merged:
+                merged[key] = dict(by_id[shape.region], shapes=0)
+            row = merged[key]
+            row["shapes"] += 1
+            shapes[i] = replace(shape, region=row["region"])
+        summary = list(merged.values())
     if not shapes:
         raise ArtworkError("no_regions", "Không tìm thấy hình có thể vẽ.")
+    non_gui = bool(args.plan or getattr(args, "export_pes", None))
     # These limits bound the number of mouse actions in native drawing.
-    if not args.plan:
-        points = sum(len(shape.outline) + sum(map(len, shape.holes)) for shape in shapes)
+    if not non_gui:
+        points = sum(len(shape.needle_path or shape.outline) + sum(map(len, shape.holes)) for shape in shapes)
         if len(shapes) > 350 or points > 10000:
             raise ValueError("Artwork có quá nhiều điểm để vẽ. Hãy bớt màu hoặc tăng --min-area-mm2.")
     plan = {"image": args.image.name, "width_mm": args.width_mm, "height_mm": round(height * scale, 2),
-            "colors": len({shape.color for shape in shapes}) if args.plan else colors,
+            "colors": len({shape.color for shape in shapes}) if non_gui else colors,
             "regions": summary, "simplified": simplified}
     return shapes, plan
 
@@ -186,6 +697,10 @@ def draw_positions(shapes, plan, bounds, field_width, field_height):
 
     positioned = []
     for shape in shapes:
+        if shape.needle_path:
+            path = map_points(shape.needle_path, shape.region, 2, False)
+            positioned.append((shape, path, ()))
+            continue
         closed = shape.stitch != "RUN"
         outline = map_points(shape.outline, shape.region, 3 if closed else 2, closed)
         holes = tuple(map_points(hole, shape.region, 3, True) for hole in shape.holes)

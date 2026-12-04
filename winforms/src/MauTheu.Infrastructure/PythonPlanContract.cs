@@ -8,7 +8,7 @@ internal static class PythonPlanContract
     private sealed record WirePlan(int SchemaVersion, float WidthMm, float HeightMm, WireShape?[]? Shapes,
                                    WireRegion?[]? Regions, bool Simplified);
     private sealed record WireShape(int Region, string? Stitch, string? Color, float[][]? Outline,
-                                    float[][][]? Holes, float Angle);
+                                    float[][][]? Holes, float Angle, float[][]? NeedlePath);
     private sealed record WireRegion(int Region, string? Prediction, string? Applied, string? Color, int Shapes);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -45,7 +45,10 @@ internal static class PythonPlanContract
             IReadOnlyList<DesignPoint> outline = Points(shape.Outline, stitch == StitchKind.Run ? 2 : 3);
             IReadOnlyList<IReadOnlyList<DesignPoint>> holes = Array.AsReadOnly(
                 shape.Holes.Select(hole => Points(hole, 3)).ToArray());
-            return new EmbroideryShape(shape.Region, stitch, Color(shape.Color), outline, holes, shape.Angle);
+            return new EmbroideryShape(shape.Region, stitch, Color(shape.Color), outline, holes, shape.Angle)
+            {
+                NeedlePath = shape.NeedlePath is { Length: > 0 } ? Points(shape.NeedlePath, 2) : []
+            };
         }).ToArray();
         Dictionary<int, int> counts = geometry.GroupBy(shape => shape.Region)
             .ToDictionary(group => group.Key, group => group.Count());
