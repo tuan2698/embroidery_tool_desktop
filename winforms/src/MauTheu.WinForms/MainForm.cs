@@ -9,6 +9,7 @@ namespace MauTheu.WinForms;
 internal sealed class MainForm : Form
 {
     private readonly PreviewService previewService;
+    private readonly DrawingService drawingService;
     private readonly IArtworkPreviewEngine artworkEngine;
     private readonly LanguagePreference languagePreference;
     private readonly SetupPanel setup = new();
@@ -27,6 +28,7 @@ internal sealed class MainForm : Form
     private readonly ToolStripMenuItem vietnamese = new();
     private CancellationTokenSource? sourceLoad;
     private CancellationTokenSource? analysis;
+    private ReviewedDrawing? reviewedDrawing;
     private bool cancelling;
     private bool closing;
     private bool? wide;
@@ -37,9 +39,11 @@ internal sealed class MainForm : Form
     private PreviewFailure? analysisFailure;
     private string? selectedArtworkMessage;
 
-    public MainForm(PreviewService previewService, IArtworkPreviewEngine artworkEngine, LanguagePreference languagePreference)
+    public MainForm(PreviewService previewService, IArtworkPreviewEngine artworkEngine,
+        LanguagePreference languagePreference, DrawingService drawingService)
     {
         this.previewService = previewService;
+        this.drawingService = drawingService;
         this.artworkEngine = artworkEngine;
         this.languagePreference = languagePreference;
         split = new RegionSplitContainer(splitter)
@@ -82,6 +86,7 @@ internal sealed class MainForm : Form
         setup.ArtworkRejected += key => { inputErrorKey = key; UpdateFeedback(); };
         setup.InputChanged += InputsChanged;
         setup.AnalyzeRequested += Analyze;
+        setup.DrawRequested += Draw;
         preview.RegionPicked += id => SelectRegion(id, fromList: false);
         regions.RegionPicked += id => SelectRegion(id, fromList: true);
         split.SplitterMoving += (_, e) =>
@@ -229,6 +234,7 @@ internal sealed class MainForm : Form
     {
         sourceLoad?.Cancel();
         artworkPath = path;
+        reviewedDrawing = null;
         artworkFailure = analysisFailure = null;
         inputErrorKey = null;
         setup.SetArtwork(path);
@@ -278,10 +284,12 @@ internal sealed class MainForm : Form
 
     private void InputsChanged()
     {
+        reviewedDrawing = null;
         analysisFailure = null;
         inputErrorKey = null;
         preview.MarkStale();
         statusKey = artworkPath is null ? "Welcome" : "Ready";
+        UpdateControls();
         UpdateFeedback();
     }
 
@@ -306,6 +314,8 @@ internal sealed class MainForm : Form
 
         using CancellationTokenSource operation = new(TimeSpan.FromMinutes(1));
         analysis = operation;
+        reviewedDrawing = null;
+        preview.MarkStale();
         analysisFailure = null;
         inputErrorKey = null;
         statusKey = "Analyzing";
@@ -313,13 +323,14 @@ internal sealed class MainForm : Form
         UpdateFeedback();
         try
         {
-            EmbroideryPlan result = await previewService.AnalyzeAsync(artworkPath, setup.Target, setup.DesignWidth,
-                setup.StitchOverride, setup.FixedAngle, operation.Token);
+            PreviewRequest request = CurrentRequest();
+            EmbroideryPlan result = await previewService.AnalyzeAsync(request, operation.Token);
             if (closing || IsDisposed) return;
             operation.Token.ThrowIfCancellationRequested();
             preview.SetPlan(result);
             regions.SetPlan(result, setup.Target);
             preview.SelectRegion(null);
+            reviewedDrawing = new ReviewedDrawing(request, result);
             statusKey = "AnalysisComplete";
         }
         catch (OperationCanceledException)
@@ -348,7 +359,26 @@ internal sealed class MainForm : Form
     private void UpdateControls()
     {
         setup.SetBusy(analysis is not null, cancelling);
+        setup.SetDrawAvailable(reviewedDrawing is not null);
         AcceptButton = analysis is null ? setup.AnalyzeButton : null;
+    }
+
+    private PreviewRequest CurrentRequest() => new(artworkPath!, setup.Target, setup.DesignWidth,
+        setup.StitchOverride, setup.FixedAngle);
+
+    private void Draw(object? sender, EventArgs e)
+    {
+        if (closing || analysis is not null || artworkPath is null || reviewedDrawing is not { } review) return;
+        PreviewRequest current = CurrentRequest();
+        DrawIssue issue = DrawingService.CheckPlan(review, current);
+        if (issue != DrawIssue.None)
+        {
+            MessageBox.Show(this, DrawDialog.IssueText(issue), Ui.Text("DrawTitle"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        using DrawDialog dialog = new(drawingService, review, current);
+        dialog.ShowDialog(this);
     }
 
     private void UpdateFeedback()

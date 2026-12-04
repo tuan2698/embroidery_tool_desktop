@@ -14,6 +14,12 @@ public sealed class PreviewService(IPreviewEngine engine)
     {
         cancellationToken.ThrowIfCancellationRequested();
         PreviewRequest request = new(artworkPath, software, widthMm, stitchOverride, angleOverride);
+        return AnalyzeAsync(request, cancellationToken);
+    }
+
+    public Task<EmbroideryPlan> AnalyzeAsync(PreviewRequest request, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         return engine.AnalyzeAsync(request, cancellationToken);
     }
 }

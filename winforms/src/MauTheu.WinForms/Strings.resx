@@ -354,4 +354,154 @@
   <data name="AnalysisFailed" xml:space="preserve">
     <value>Analysis could not finish. Try again or choose simpler artwork.</value>
   </data>
+  <data name="DrawAction" xml:space="preserve">
+    <value>Draw &amp;into open design…</value>
+  </data>
+  <data name="DrawTip" xml:space="preserve">
+    <value>Draw the entire reviewed plan in a new, empty design.</value>
+  </data>
+  <data name="DrawTitle" xml:space="preserve">
+    <value>Draw into an open design</value>
+  </data>
+  <data name="DrawSummary" xml:space="preserve">
+    <value>{0:N0} objects in {1} · {2:0.#} × {3:0.#} mm</value>
+  </data>
+  <data name="DrawPrepare" xml:space="preserve">
+    <value>Open a new empty design in the calibrated window. Keep its toolbar layout and scale, show the metric ruler or grid, and turn off Snap to Grid and Auto Scroll if available.</value>
+  </data>
+  <data name="DrawKeys" xml:space="preserve">
+    <value>After Start, switch to the embroidery window. Point to the top-left corner and press F8, then do the same at the bottom-right corner. Verify the design is empty and press F9. Keep that window in front until done. F10 stops.</value>
+  </data>
+  <data name="DrawFrameHint" xml:space="preserve">
+    <value>Enter the width and height of the rectangle you can measure in the design view, leaving room around the artwork.</value>
+  </data>
+  <data name="DrawFrameWidth" xml:space="preserve">
+    <value>Measured width (mm)</value>
+  </data>
+  <data name="DrawFrameHeight" xml:space="preserve">
+    <value>Measured height (mm)</value>
+  </data>
+  <data name="DrawAngleOnly" xml:space="preserve">
+    <value>Wilcom asks for the angle immediately after closing holes</value>
+  </data>
+  <data name="DrawPeDirection" xml:space="preserve">
+    <value>PE-DESIGN uses its region direction settings for the drawn objects. Preview arrows show the estimated direction.</value>
+  </data>
+  <data name="DrawBlankCheck" xml:space="preserve">
+    <value>I reviewed this plan and opened a new, empty design.</value>
+  </data>
+  <data name="DrawCalibrationGuide" xml:space="preserve">
+    <value>Open tool and thread color setup guide</value>
+  </data>
+  <data name="DrawGuideUnavailable" xml:space="preserve">
+    <value>Open HUONG_DAN_WINDOWS.md from the WinForms package or the source folder.</value>
+  </data>
+  <data name="DrawProgressAccessible" xml:space="preserve">
+    <value>Objects sent to the embroidery software</value>
+  </data>
+  <data name="DrawClose" xml:space="preserve">
+    <value>&amp;Close</value>
+  </data>
+  <data name="DrawStop" xml:space="preserve">
+    <value>Stop (F10)</value>
+  </data>
+  <data name="DrawStart" xml:space="preserve">
+    <value>&amp;Start</value>
+  </data>
+  <data name="DrawStopping" xml:space="preserve">
+    <value>Stopping the drawing session. Keep the design open for inspection.</value>
+  </data>
+  <data name="DrawChecking" xml:space="preserve">
+    <value>Checking the reviewed plan and local calibration…</value>
+  </data>
+  <data name="DrawMarkTopLeft" xml:space="preserve">
+    <value>Switch to the calibrated {0} window. Point to the upper-left corner of the measured rectangle and press F8.</value>
+  </data>
+  <data name="DrawMarkBottomRight" xml:space="preserve">
+    <value>Point to the lower-right corner of the same rectangle and press F8.</value>
+  </data>
+  <data name="DrawConfirmBlank" xml:space="preserve">
+    <value>Verify that the foreground design is empty, then press F9 to send {0:N0} objects. F10 stops.</value>
+  </data>
+  <data name="DrawProgress" xml:space="preserve">
+    <value>Sent {0:N0} of {1:N0} objects · Region {2:N0}. F10 stops.</value>
+  </data>
+  <data name="DrawCompleted" xml:space="preserve">
+    <value>Sent all {0:N0} objects.</value>
+  </data>
+  <data name="DrawSaveManually" xml:space="preserve">
+    <value>Inspect the artwork and stitch properties in the embroidery software, then save it there.</value>
+  </data>
+  <data name="DrawStopped" xml:space="preserve">
+    <value>Drawing stopped after sending {0:N0} of {1:N0} objects.</value>
+  </data>
+  <data name="DrawPartial" xml:space="preserve">
+    <value>Sent {0:N0} of {1:N0} objects. An outline may be unfinished. Inspect the open design and press Esc in the embroidery software if an outline is still active. Open a new empty design before drawing again.</value>
+  </data>
+  <data name="DrawRecover" xml:space="preserve">
+    <value>Sent {0:N0} of {1:N0} objects. Inspect what is already in the design. Open a new empty design before drawing again.</value>
+  </data>
+  <data name="DrawRunColor" xml:space="preserve">
+    <value>line</value>
+  </data>
+  <data name="DrawFillColor" xml:space="preserve">
+    <value>region</value>
+  </data>
+  <data name="DrawIssueStale" xml:space="preserve">
+    <value>Analyze the current settings and review the new plan before drawing.</value>
+  </data>
+  <data name="DrawIssueBlankRequired" xml:space="preserve">
+    <value>Open a new empty design and confirm it before starting.</value>
+  </data>
+  <data name="DrawIssuePlanLimit" xml:space="preserve">
+    <value>This plan exceeds the drawing limit of 350 objects or 10,000 points. Try simpler artwork and analyze it again.</value>
+  </data>
+  <data name="DrawIssueInvalidPlan" xml:space="preserve">
+    <value>This plan cannot be drawn with the selected runner and target. Analyze it again.</value>
+  </data>
+  <data name="DrawIssueFrameInvalid" xml:space="preserve">
+    <value>Check the frame dimensions, zoom, and the order of the two corners. The complete design must fit inside the measured canvas with a margin.</value>
+  </data>
+  <data name="DrawIssuePeAngle" xml:space="preserve">
+    <value>The PE-DESIGN drawing tools use the region direction settings. Turn off the fixed angle and analyze again to draw this artwork.</value>
+  </data>
+  <data name="DrawIssueRunnerUnavailable" xml:space="preserve">
+    <value>The drawing runner is unavailable. Extract the complete matching WinForms package and try again.</value>
+  </data>
+  <data name="DrawIssueWindowsRequired" xml:space="preserve">
+    <value>Drawing into the embroidery software requires Windows.</value>
+  </data>
+  <data name="DrawIssueCalibrationMissing" xml:space="preserve">
+    <value>Set up the tools for this installation using the current runner. Open the calibration guide for the F8 and F9 steps.</value>
+  </data>
+  <data name="DrawIssueCalibrationMismatch" xml:space="preserve">
+    <value>The installation, toolbar layout, window size, or DPI differs from calibration. Restore the calibrated setup or calibrate again.</value>
+  </data>
+  <data name="DrawIssueColorMissing" xml:space="preserve">
+    <value>Bind preview color {0} for the {1} tools using the calibration guide, then try again.</value>
+  </data>
+  <data name="DrawIssueTargetWindow" xml:space="preserve">
+    <value>Bring the calibrated embroidery window to the foreground before marking the first corner. Close any dialogs in it.</value>
+  </data>
+  <data name="DrawIssueFocusLost" xml:space="preserve">
+    <value>The target design lost focus, closed, or changed. Inspect it before starting another session.</value>
+  </data>
+  <data name="DrawIssueWindowMoved" xml:space="preserve">
+    <value>The target window moved, resized, or changed DPI. Restore the calibrated window and measure the frame again.</value>
+  </data>
+  <data name="DrawIssueHotkeysBusy" xml:space="preserve">
+    <value>Close the other drawing runner or free F8, F9, and F10 before starting.</value>
+  </data>
+  <data name="DrawIssueInputBlocked" xml:space="preserve">
+    <value>Windows blocked mouse or keyboard input. Open both applications at the same privilege level and try again in an empty design.</value>
+  </data>
+  <data name="DrawIssuePositionBlocked" xml:space="preserve">
+    <value>A drawing point was covered or the pointer moved. Clear the drawing area and keep the mouse still during drawing.</value>
+  </data>
+  <data name="DrawIssueConfirmationTimeout" xml:space="preserve">
+    <value>The runner waited for a corner or blank-design confirmation. Start a fresh session when the target is ready.</value>
+  </data>
+  <data name="DrawIssueAutomationFailed" xml:space="preserve">
+    <value>The drawing worker ended unexpectedly. Check the target design and the installed runner before starting again.</value>
+  </data>
 </root>

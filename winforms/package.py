@@ -10,7 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNNER_FILES = (
-    "ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py", "pes_export.py",
+    "ve_theu.py", "approved_drawing.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py",
+    "windows_apps.py", "pes_export.py",
     "models/loai-mui.json.gz", "models/bao-cao-train.txt",
 )
 DOCS = (

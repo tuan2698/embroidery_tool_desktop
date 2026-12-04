@@ -16,13 +16,14 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         string runner = Path.Combine(AppContext.BaseDirectory, "runner");
         PythonPreviewEngine engine = new(runner);
+        DrawingService drawing = new(new PythonDrawingEngine(runner));
         using TextWriterTraceListener? log = OpenPreviewLog(userData);
         if (log is not null)
         {
             Trace.Listeners.Add(log);
             Trace.AutoFlush = true;
         }
-        try { System.Windows.Forms.Application.Run(new MainForm(new PreviewService(engine), engine, preference)); }
+        try { System.Windows.Forms.Application.Run(new MainForm(new PreviewService(engine), engine, preference, drawing)); }
         finally { if (log is not null) Trace.Listeners.Remove(log); }
     }
 

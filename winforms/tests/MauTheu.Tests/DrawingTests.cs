@@ -1,0 +1,197 @@
+using System.Text.Json;
+using MauTheu.Application;
+using MauTheu.Domain;
+using MauTheu.Infrastructure;
+using Xunit;
+
+namespace MauTheu.Tests;
+
+public sealed class DrawingTests
+{
+    private static readonly DrawingOptions Options = new(100.5m, 120m, true, false);
+
+    [Theory]
+    [InlineData(TargetSoftware.Wilcom, "wilcom")]
+    [InlineData(TargetSoftware.PeDesign, "pe-design")]
+    public void WorkerCommandAndPayloadUseTheReviewedTargetAndGeometry(TargetSoftware target, string name)
+    {
+        ReviewedDrawing review = Review(target);
+        var start = PythonDrawingEngine.BuildCommand("runner", target);
+        Assert.Equal(new[] { "-B", "-X", "utf8", Path.Combine("runner", "approved_drawing.py"), "--app", name },
+            start.ArgumentList.ToArray());
+        Assert.True(start.RedirectStandardInput);
+        string wire = PythonDrawingEngine.Encode(review, Options);
+        Assert.DoesNotContain(review.Request.ArtworkPath, wire);
+        using JsonDocument document = JsonDocument.Parse(wire);
+        JsonElement payload = document.RootElement;
+        Assert.Equal(name, payload.GetProperty("target").GetString());
+        Assert.Equal(80.5, payload.GetProperty("width_mm").GetDouble());
+        Assert.Equal(100.5, payload.GetProperty("frame_mm")[0].GetDouble());
+        JsonElement shape = payload.GetProperty("shapes")[0];
+        Assert.Equal(7, shape.GetProperty("region").GetInt32());
+        Assert.Equal("TATAMI", shape.GetProperty("stitch").GetString());
+        Assert.Equal("#123456", shape.GetProperty("color").GetString());
+        Assert.Equal(35, shape.GetProperty("angle").GetInt32());
+        Assert.Equal(-12.25, shape.GetProperty("outline")[0][0].GetDouble());
+        Assert.Equal(target == TargetSoftware.Wilcom ? 1 : 0, shape.GetProperty("holes").GetArrayLength());
+        if (target == TargetSoftware.Wilcom)
+            Assert.Equal(-3.5, shape.GetProperty("holes")[0][0][0].GetDouble());
+    }
+
+    [Fact]
+    public async Task RefusesStaleOrUnconfirmedDrawingBeforeCallingTheEngine()
+    {
+        ReviewedDrawing review = Review(TargetSoftware.Wilcom);
+        RecordingEngine engine = new();
+        DrawingService service = new(engine);
+        PreviewRequest[] changes =
+        [
+            new("other.svg", TargetSoftware.Wilcom, 80.5m, null, null),
+            new("approved.svg", TargetSoftware.PeDesign, 80.5m, null, null),
+            new("approved.svg", TargetSoftware.Wilcom, 80, null, null),
+            new("approved.svg", TargetSoftware.Wilcom, 80.5m, StitchKind.Satin, null),
+            new("approved.svg", TargetSoftware.Wilcom, 80.5m, null, 45)
+        ];
+        Sink sink = new(_ => { });
+        foreach (PreviewRequest change in changes)
+            Assert.Equal(DrawIssue.Stale, (await service.DrawAsync(review, change, Options, sink, default)).Issue);
+        Assert.Equal(DrawIssue.BlankRequired, (await service.DrawAsync(review, review.Request,
+            Options with { BlankDesignConfirmed = false }, sink, default)).Issue);
+        Assert.Equal(DrawIssue.FrameInvalid, (await service.DrawAsync(review, review.Request,
+            Options with { FrameWidthMm = 80.5m }, sink, default)).Issue);
+        Assert.Null(engine.Sent);
+
+        Assert.Equal(DrawStage.Completed, (await service.DrawAsync(review, review.Request, Options, sink, default)).Stage);
+        Assert.Same(review, engine.Sent);
+    }
+
+    [Fact]
+    public void PreviewLimitsAndUnsupportedFixedPeAngleFailPreflight()
+    {
+        ReviewedDrawing review = Review(TargetSoftware.PeDesign);
+        ReviewedDrawing fixedAngle = review with { Request = new("approved.svg", TargetSoftware.PeDesign, 80.5m, null, 35) };
+        Assert.Equal(DrawIssue.PeAngle, DrawingService.CheckPlan(fixedAngle, fixedAngle.Request));
+        EmbroideryShape shape = Assert.Single(review.Plan.Shapes);
+        ReviewedDrawing large = review with { Plan = review.Plan with { Shapes = Enumerable.Repeat(shape, 351).ToArray() } };
+        Assert.Equal(DrawIssue.PlanLimit, DrawingService.CheckPlan(large, large.Request));
+    }
+
+    [Fact]
+    public void ReviewedSatinNeedlePathIsSentAndIncludedInThePointLimit()
+    {
+        ReviewedDrawing review = Review(TargetSoftware.PeDesign);
+        EmbroideryShape shape = Assert.Single(review.Plan.Shapes) with
+        {
+            Stitch = StitchKind.Satin,
+            NeedlePath = [new(-6, -3), new(2, 9), new(8, -3)],
+            Holes = [new DesignPoint[] { new(-3, 1), new(0, 0), new(1, 3) }]
+        };
+        review = review with { Plan = review.Plan with { Shapes = [shape] } };
+        Assert.Equal(DrawIssue.None, DrawingService.CheckPlan(review, review.Request));
+        using JsonDocument payload = JsonDocument.Parse(PythonDrawingEngine.Encode(review, Options));
+        float[][]? path = payload.RootElement.GetProperty("shapes")[0].GetProperty("needle_path").Deserialize<float[][]>();
+        Assert.NotNull(path);
+        Assert.Equal(3, path.Length);
+        Assert.Equal(new float[] { -6, -3 }, path[0]);
+        Assert.Equal(new float[] { 8, -3 }, path[2]);
+
+        EmbroideryShape tooLong = shape with
+        {
+            NeedlePath = Enumerable.Repeat(shape.NeedlePath[0], DrawingService.MaxPoints).ToArray()
+        };
+        ReviewedDrawing overBudget = review with { Plan = review.Plan with { Shapes = [tooLong] } };
+        Assert.Equal(DrawIssue.PlanLimit, DrawingService.CheckPlan(overBudget, overBudget.Request));
+    }
+
+    [Fact]
+    public void ProtocolReportsPartialProgressAndRejectsPrematureSuccess()
+    {
+        DrawUpdate last = new(DrawStage.Drawing, 2, 7);
+        DrawUpdate stopped = PythonDrawingEngine.Decode(
+            """{"stage":"stopped","completed":2,"partial":true}""", last, 3);
+        Assert.Equal(new DrawUpdate(DrawStage.Stopped, 2, 7, true), stopped);
+        Assert.Throws<InvalidDataException>(() => PythonDrawingEngine.Decode(
+            """{"stage":"completed","completed":2,"partial":false}""", last, 3));
+        DrawUpdate missingColor = PythonDrawingEngine.Decode(
+            """{"stage":"failed","completed":0,"partial":false,"code":"color_missing","color":"#123456","kind":"run"}""",
+            new DrawUpdate(DrawStage.Checking), 3);
+        Assert.Equal(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.ColorMissing, Color: "#123456", IsRunColor: true),
+            missingColor);
+    }
+
+    [DrawingPythonTheory]
+    [InlineData(TargetSoftware.Wilcom, "wilcom")]
+    [InlineData(TargetSoftware.PeDesign, "pe-design")]
+    public async Task ProcessReceivesExactlyTheReviewedPayloadAndSupportsCooperativeStop(TargetSoftware software, string target)
+    {
+        string executable = Path.GetFullPath(Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_PYTHON")!);
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("mau-theu-drawing-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(temp.FullName, "approved_drawing.py"), $$"""
+                import json
+                import sys
+
+                assert sys.argv[1:] == ["--app", "{{target}}"]
+                request = json.loads(sys.stdin.readline())
+                assert request["target"] == "{{target}}" and request["width_mm"] == 80.5
+                shape = request["shapes"][0]
+                assert shape["region"] == 7 and shape["angle"] == 35 and shape["color"] == "#123456"
+                assert shape["outline"][0] == [-12.25, 3]
+                assert len(shape["holes"]) == {{(software == TargetSoftware.Wilcom ? 1 : 0)}}
+                print(json.dumps(dict(stage="confirm_blank", completed=0, partial=False)), flush=True)
+                assert sys.stdin.readline() == ""
+                print(json.dumps(dict(stage="stopped", completed=0, partial=False)), flush=True)
+                """);
+            ReviewedDrawing review = Review(software);
+            using CancellationTokenSource cancel = new(TimeSpan.FromSeconds(20));
+            bool askedToConfirm = false;
+            Sink sink = new(update =>
+            {
+                askedToConfirm = update.Stage == DrawStage.ConfirmBlank;
+                cancel.Cancel();
+            });
+            DrawUpdate result = await new DrawingService(new PythonDrawingEngine(temp.FullName, executable))
+                .DrawAsync(review, review.Request, Options, sink, cancel.Token);
+            Assert.True(askedToConfirm);
+            Assert.Equal(new DrawUpdate(DrawStage.Stopped), result);
+        }
+        finally { temp.Delete(recursive: true); }
+    }
+
+    private static ReviewedDrawing Review(TargetSoftware software)
+    {
+        IReadOnlyList<IReadOnlyList<DesignPoint>> holes = software == TargetSoftware.Wilcom
+            ? [new DesignPoint[] { new(-3.5f, 1), new(0, 0), new(1, 3) }] : [];
+        EmbroideryPlan plan = new(80.5f, 60,
+            [new EmbroideryShape(7, StitchKind.Tatami, "#123456", [new(-12.25f, 3), new(8, 7), new(8, -6)],
+                holes, 35)], [new RegionAdvice(7, StitchKind.Satin, StitchKind.Tatami, "#123456", 1)]);
+        return new ReviewedDrawing(new PreviewRequest("approved.svg", software, 80.5m, null, null), plan);
+    }
+
+    private sealed class RecordingEngine : IDrawingEngine
+    {
+        public ReviewedDrawing? Sent { get; private set; }
+
+        public Task<DrawUpdate> DrawAsync(ReviewedDrawing review, DrawingOptions options,
+            IProgress<DrawUpdate> progress, CancellationToken cancellationToken)
+        {
+            Sent = review;
+            return Task.FromResult(new DrawUpdate(DrawStage.Completed, review.Plan.Shapes.Count));
+        }
+    }
+
+    private sealed class Sink(Action<DrawUpdate> report) : IProgress<DrawUpdate>
+    {
+        public void Report(DrawUpdate update) => report(update);
+    }
+
+    private sealed class DrawingPythonTheoryAttribute : TheoryAttribute
+    {
+        public DrawingPythonTheoryAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_PYTHON")))
+                Skip = "Set MAUTHEU_PHASE1_PYTHON to test the local drawing process protocol.";
+        }
+    }
+}
