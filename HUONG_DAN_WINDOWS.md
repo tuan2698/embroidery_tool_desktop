@@ -4,6 +4,25 @@ Giải nén bản **Vẽ trực tiếp** trên Windows 10/11 x64. Mở PowerShel
 
 Bạn tự tạo thiết kế trống trong **Wilcom e2** hoặc **PE-DESIGN 11 → Layout & Editing**. Bộ chạy dùng chuột và phím để vẽ đối tượng trong thiết kế đó. Bạn tự bấm Save khi đã kiểm tra. Lệnh vẽ chỉ đọc PNG/SVG và model, không tạo thiết kế mới, không nhập PES/DST, không ghi file trung gian và không bấm Save.
 
+## Vẽ từ bản xem trước trong WinForms
+
+1. Mở một thiết kế mới, trống trong phần mềm đích. Bật thước hoặc lưới mm và giữ cửa sổ, thanh công cụ, DPI như lúc hiệu chuẩn. Chạy lại bước ghi công cụ bằng runner hiện tại khi nâng cấp bản cài hoặc khi lần đầu dùng Vẽ trong WinForms. Runner ghi thêm nhận dạng bản cài và cửa sổ để kiểm tra lúc vẽ.
+2. Chọn ảnh và phần mềm trong WinForms, phân tích và kiểm tra kế hoạch vùng. **Vẽ vào bản thiết kế đang mở** gửi toàn bộ hình học đã xem. Gán mã HEX của các màu cần vẽ theo bước 3. Khi chưa gán, hộp thoại báo mã và cho biết cần gán cho đường hay vùng.
+3. Nhập hai cạnh khung đo theo mm và xác nhận thiết kế trống. Bấm **Bắt đầu**, chuyển sang cửa sổ thêu, trỏ hai góc theo thứ tự trên trái rồi dưới phải và nhấn **F8** ở từng góc. Kiểm tra lần nữa rằng thiết kế đang mở trống rồi nhấn **F9** trong cửa sổ đó. Cửa sổ và khung được kiểm tra trước khi gửi chuột hay phím vẽ. WinForms dựa vào xác nhận của bạn về nội dung thiết kế.
+4. Giữ cửa sổ thêu ở trước, dùng **F10** để dừng. Hộp thoại ghi số đối tượng đã gửi. Nếu còn biên đang vẽ dở, kiểm tra rồi nhấn **Esc** trong phần mềm thêu. Kiểm tra thuộc tính, khổ và màu trước khi tự lưu. Mỗi lượt vẽ lại bắt đầu ở một thiết kế mới, trống.
+
+Trong gói WinForms đã giải nén, chạy các lệnh hiệu chuẩn từ PowerShell ở thư mục `MauTheu.exe`. Chọn một giá trị cho `$target`.
+
+```powershell
+$target = 'wilcom'   # hoặc 'pe-design'
+& .\runner\runtime\python.exe -B -X utf8 .\runner\ve_theu.py --app $target --cai-dat
+& .\runner\runtime\python.exe -B -X utf8 .\runner\ve_theu.py --app $target --gan-mau '#202020' --loai-mau fill
+```
+
+Với mũi chạy PE-DESIGN, dùng `--loai-mau run` để gán màu đường riêng. Thay `#202020` bằng mã trong bảng vùng. PE-DESIGN áp dụng hướng của bản cài cho đối tượng vùng. Nếu đã nhập góc cố định, bỏ tùy chọn đó rồi phân tích lại. Với Wilcom, chỉ bật tùy chọn góc ngay sau lỗ nếu thanh trạng thái trên bản cài yêu cầu thứ tự đó.
+
+Khi thử trên Windows, ghi edition/build và DPI cho từng đích. Thử mẫu có lỗ và đủ Run, Satin, Fill/Tatami. Xác nhận khổ, màu, hướng, lưu thủ công và mở lại EMB/PES bằng phần mềm đích. Thử thêm cửa sổ sai, hồ sơ cũ, thiếu màu, khung sai, đổi tiêu điểm và F10 trước hoặc trong khi vẽ. Với thiết kế có nội dung, không xác nhận F9 và kiểm tra rằng runner chưa gửi thao tác vẽ.
+
 ## 1. Ghi nút công cụ một lần cho mỗi phần mềm
 
 Mở thiết kế trống, phóng lớn cửa sổ, hiển thị lưới metric và phần thanh công cụ. Tắt **Snap to Grid** và tự cuộn (**Auto Scroll**) nếu có. Giữ cùng bố cục thanh công cụ và cùng kích thước cửa sổ từ lúc thiết lập tới lúc vẽ. Nếu dùng hai màn hình có DPI khác nhau, thiết lập ở màn hình sẽ dùng để vẽ.

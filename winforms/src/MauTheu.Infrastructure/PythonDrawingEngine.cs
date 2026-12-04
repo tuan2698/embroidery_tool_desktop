@@ -1,0 +1,210 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using MauTheu.Application;
+using MauTheu.Domain;
+
+namespace MauTheu.Infrastructure;
+
+public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
+{
+    private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+    private readonly string? pythonExecutable;
+
+    internal PythonDrawingEngine(string runnerDirectory, string executable) : this(runnerDirectory)
+    {
+        pythonExecutable = executable;
+    }
+
+    public async Task<DrawUpdate> DrawAsync(ReviewedDrawing review, DrawingOptions options,
+        IProgress<DrawUpdate> progress, CancellationToken cancellationToken)
+    {
+        ProcessStartInfo command = BuildCommand(runnerDirectory, review.Request.Software, pythonExecutable);
+        if (!File.Exists(command.FileName) || !File.Exists(Path.Combine(runnerDirectory, "approved_drawing.py")))
+            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable);
+
+        Process? started;
+        try { started = Process.Start(command); }
+        catch (Win32Exception)
+        {
+            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable);
+        }
+        if (started is null)
+            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable);
+
+        using Process process = started;
+        Task<string> diagnostics = process.StandardError.ReadToEndAsync();
+        using CancellationTokenSource finished = new();
+        Task? stopping = null;
+        DrawUpdate last = new(DrawStage.Checking);
+        try
+        {
+            await process.StandardInput.WriteLineAsync(Encode(review, options).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+            stopping = StopOnRequestAsync(process, cancellationToken, finished.Token);
+
+            DrawUpdate? terminal = null;
+            while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                if (terminal is not null)
+                    throw new InvalidDataException("Unexpected message after the drawing result.");
+                DrawUpdate next = Decode(line, last, review.Plan.Shapes.Count);
+                if (next.Stage is DrawStage.Completed or DrawStage.Stopped or DrawStage.Failed)
+                    terminal = next;
+                else
+                {
+                    last = next;
+                    progress.Report(next);
+                }
+            }
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            if (terminal is not null && (process.ExitCode == 0) == (terminal.Stage != DrawStage.Failed))
+                return terminal;
+
+            return last with
+            {
+                Stage = cancellationToken.IsCancellationRequested ? DrawStage.Stopped : DrawStage.Failed,
+                Issue = cancellationToken.IsCancellationRequested ? DrawIssue.None : DrawIssue.AutomationFailed,
+                Partial = last.Partial || last.Stage is DrawStage.ConfirmBlank or DrawStage.Drawing
+            };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return last with { Stage = DrawStage.Stopped };
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or JsonException
+                                      or InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            Trace.TraceWarning("Drawing protocol failure after {0} objects: {1}", last.Completed, error.GetType().Name);
+            return last with
+            {
+                Stage = DrawStage.Failed, Issue = DrawIssue.AutomationFailed,
+                Partial = last.Partial || last.Stage is DrawStage.ConfirmBlank or DrawStage.Drawing
+            };
+        }
+        finally
+        {
+            finished.Cancel();
+            if (stopping is not null)
+                await stopping.ConfigureAwait(false);
+            if (!process.HasExited)
+                StopProcess(process);
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            if ((await diagnostics.ConfigureAwait(false)).Length != 0)
+                Trace.TraceWarning("Drawing worker reported diagnostics. Exit code {0}.", process.ExitCode);
+        }
+    }
+
+    internal static ProcessStartInfo BuildCommand(string runner, TargetSoftware target, string? executable = null)
+    {
+        ProcessStartInfo start = new(executable ?? Path.Combine(runner, "runtime", "python.exe"))
+        {
+            WorkingDirectory = runner, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardInputEncoding = Utf8, StandardOutputEncoding = Utf8, StandardErrorEncoding = Utf8
+        };
+        foreach (string argument in new[] { "-B", "-X", "utf8", Path.Combine(runner, "approved_drawing.py"),
+                     "--app", Target(target) })
+            start.ArgumentList.Add(argument);
+        return start;
+    }
+
+    internal static string Encode(ReviewedDrawing review, DrawingOptions options) =>
+        JsonSerializer.Serialize(new
+        {
+            schema_version = 1,
+            target = Target(review.Request.Software),
+            width_mm = review.Plan.WidthMm,
+            height_mm = review.Plan.HeightMm,
+            frame_mm = new[] { options.FrameWidthMm, options.FrameHeightMm },
+            wilcom_angle_only = options.WilcomAngleOnly,
+            regions = review.Plan.Regions.Select(region => new { region = region.Region, shapes = region.ShapeCount }),
+            shapes = review.Plan.Shapes.Select(shape => new
+            {
+                region = shape.Region, stitch = shape.Stitch.ToString().ToUpperInvariant(),
+                color = shape.ThreadColor, angle = shape.AngleDegrees,
+                outline = Coordinates(shape.Outline), holes = shape.Holes.Select(Coordinates)
+            })
+        });
+
+    private static IEnumerable<float[]> Coordinates(IReadOnlyList<DesignPoint> points) =>
+        points.Select(point => new[] { point.X, point.Y });
+
+    private static string Target(TargetSoftware software) => software switch
+    {
+        TargetSoftware.Wilcom => "wilcom",
+        TargetSoftware.PeDesign => "pe-design",
+        _ => throw new ArgumentOutOfRangeException(nameof(software))
+    };
+
+    private static async Task StopOnRequestAsync(Process process, CancellationToken cancellation, CancellationToken finished)
+    {
+        using CancellationTokenSource signal = CancellationTokenSource.CreateLinkedTokenSource(cancellation, finished);
+        try { await Task.Delay(Timeout.Infinite, signal.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (signal.IsCancellationRequested) { }
+        if (!cancellation.IsCancellationRequested || finished.IsCancellationRequested || process.HasExited)
+            return;
+
+        // Closing the command stream makes the worker stop before sending its next input.
+        try { process.StandardInput.Close(); }
+        catch (IOException) { }
+        Task exited = process.WaitForExitAsync();
+        if (await Task.WhenAny(exited, Task.Delay(TimeSpan.FromSeconds(5), finished)).ConfigureAwait(false) != exited
+            && !finished.IsCancellationRequested)
+            StopProcess(process);
+    }
+
+    private static void StopProcess(Process process)
+    {
+        try { process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) when (process.HasExited) { }
+        catch (Win32Exception) when (process.HasExited) { }
+    }
+
+    internal static DrawUpdate Decode(string line, DrawUpdate last, int total)
+    {
+        using JsonDocument document = JsonDocument.Parse(line);
+        JsonElement root = document.RootElement;
+        DrawStage stage = root.GetProperty("stage").GetString() switch
+        {
+            "mark_top_left" => DrawStage.MarkTopLeft,
+            "mark_bottom_right" => DrawStage.MarkBottomRight,
+            "confirm_blank" => DrawStage.ConfirmBlank,
+            "drawing" or "object_sent" => DrawStage.Drawing,
+            "completed" => DrawStage.Completed,
+            "stopped" => DrawStage.Stopped,
+            "failed" => DrawStage.Failed,
+            _ => throw new InvalidDataException("Unknown drawing progress event.")
+        };
+        int completed = root.GetProperty("completed").GetInt32();
+        bool partial = root.GetProperty("partial").GetBoolean();
+        if (completed < last.Completed || completed > total
+            || (stage == DrawStage.Completed && (completed != total || partial)))
+            throw new InvalidDataException("Invalid number of objects sent.");
+        int region = root.TryGetProperty("region", out JsonElement regionValue) ? regionValue.GetInt32() : last.Region;
+        DrawIssue issue = stage == DrawStage.Failed ? Issue(root.GetProperty("code").GetString()) : DrawIssue.None;
+        string? color = root.TryGetProperty("color", out JsonElement colorValue) ? colorValue.GetString() : null;
+        bool run = root.TryGetProperty("kind", out JsonElement kind) && kind.GetString() == "run";
+        return new DrawUpdate(stage, completed, region, partial, issue, color, run);
+    }
+
+    private static DrawIssue Issue(string? code) => code switch
+    {
+        "invalid_plan" => DrawIssue.InvalidPlan,
+        "frame_invalid" => DrawIssue.FrameInvalid,
+        "plan_limit" => DrawIssue.PlanLimit,
+        "windows_required" => DrawIssue.WindowsRequired,
+        "calibration_missing" => DrawIssue.CalibrationMissing,
+        "calibration_mismatch" => DrawIssue.CalibrationMismatch,
+        "color_missing" => DrawIssue.ColorMissing,
+        "target_window" => DrawIssue.TargetWindow,
+        "focus_lost" => DrawIssue.FocusLost,
+        "window_moved" => DrawIssue.WindowMoved,
+        "hotkeys_busy" => DrawIssue.HotkeysBusy,
+        "input_blocked" => DrawIssue.InputBlocked,
+        "position_blocked" => DrawIssue.PositionBlocked,
+        "confirmation_timeout" => DrawIssue.ConfirmationTimeout,
+        _ => DrawIssue.AutomationFailed
+    };
+}

@@ -37,6 +37,7 @@ internal sealed class SetupPanel : UserControl
     private readonly NumericUpDown angle = new() { Minimum = 0, Maximum = 179, Value = 45, Dock = DockStyle.Fill };
     private readonly Label angleNote = Ui.Label();
     private readonly Button analyze = new() { Dock = DockStyle.Fill, AutoSize = true, Font = Style.Emphasis };
+    private readonly Button draw = new() { Dock = DockStyle.Fill, AutoSize = true, Enabled = false };
     private readonly Label status = Ui.Label();
     private readonly ToolTip tips = new();
     private readonly Panel scroller = new() { Dock = DockStyle.Fill, AutoScroll = true, TabStop = false };
@@ -49,6 +50,7 @@ internal sealed class SetupPanel : UserControl
     internal event Action<string>? ArtworkRejected;
     internal event Action? InputChanged;
     internal event EventHandler? AnalyzeRequested;
+    internal event EventHandler? DrawRequested;
     internal Button AnalyzeButton => analyze;
     internal TargetSoftware Target => (TargetSoftware)target.SelectedIndex;
     internal decimal DesignWidth => width.Value;
@@ -105,6 +107,7 @@ internal sealed class SetupPanel : UserControl
         actions.AutoSize = true;
         actions.Padding = new Padding(0, Style.Sm, 0, 0);
         Add(actions, analyze);
+        Add(actions, draw);
         Add(actions, status);
         root.Controls.Add(actions, 0, 1);
         Controls.Add(root);
@@ -130,6 +133,7 @@ internal sealed class SetupPanel : UserControl
         }
         browse.Click += (_, _) => Browse();
         analyze.Click += (_, _) => AnalyzeRequested?.Invoke(this, EventArgs.Empty);
+        draw.Click += (_, _) => DrawRequested?.Invoke(this, EventArgs.Empty);
         target.SelectedIndexChanged += (_, _) =>
         {
             if (translating) return;
@@ -152,6 +156,9 @@ internal sealed class SetupPanel : UserControl
     {
         translating = true;
         heading.Text = Ui.Text("Setup");
+        draw.Text = Ui.Text("DrawAction");
+        draw.AccessibleName = Ui.Caption("DrawAction");
+        tips.SetToolTip(draw, Ui.Text("DrawTip"));
         AccessibleName = heading.Text;
         artworkLabel.Text = Ui.Text("Artwork");
         targetLabel.Text = Ui.Text("Target");
@@ -201,6 +208,8 @@ internal sealed class SetupPanel : UserControl
         stopping = cancelling;
         UpdateContext();
     }
+
+    internal void SetDrawAvailable(bool available) => draw.Enabled = available && !busy;
 
     internal void SetStatus(string text, bool isError)
     {

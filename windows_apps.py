@@ -33,7 +33,9 @@ HOTKEYS = {8: 0x77, 9: 0x78, 10: 0x79}
 
 
 class AutomationError(RuntimeError):
-    pass
+    def __init__(self, message, code="automation_failed"):
+        super().__init__(message)
+        self.code = code
 
 
 class Keyboard(ctypes.Structure):
@@ -110,7 +112,8 @@ class Windows:
             if not self.u.RegisterHotKey(None, index, 0x4000, key):
                 for value in registered:
                     self.u.UnregisterHotKey(None, value)
-                raise AutomationError(f"Windows không cấp được phím F{index}. Đóng bộ chạy khác hoặc ứng dụng đang giữ phím này.")
+                raise AutomationError(f"Windows không cấp được phím F{index}. Đóng bộ chạy khác hoặc ứng dụng đang giữ phím này.",
+                                      "hotkeys_busy")
             registered.append(index)
         return self
 
@@ -134,7 +137,7 @@ class Windows:
             self.u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         return pid.value
 
-    def executable(self, hwnd):
+    def image_path(self, hwnd):
         handle = self.kernel.OpenProcess(0x1000, False, self.process(hwnd))
         if not handle:
             return ""
@@ -142,10 +145,21 @@ class Windows:
             size = w.DWORD(2048)
             value = ctypes.create_unicode_buffer(size.value)
             if self.kernel.QueryFullProcessImageNameW(handle, 0, value, ctypes.byref(size)):
-                return Path(value.value).name.lower()
+                return value.value
             return ""
         finally:
             self.kernel.CloseHandle(handle)
+
+    def executable(self, hwnd):
+        return Path(self.image_path(hwnd)).name.lower()
+
+    def installation(self):
+        path = self.image_path(self.window)
+        if not path:
+            raise AutomationError("Không đọc được bộ cài phần mềm thêu.", "target_window")
+        image = Path(path)
+        metadata = image.stat()
+        return [str(image).casefold(), metadata.st_size, metadata.st_mtime_ns]
 
     def target(self, app, title_override):
         ignored = {"chrome.exe", "msedge.exe", "firefox.exe", "explorer.exe", "cmd.exe",
@@ -216,7 +230,7 @@ class Windows:
         message = w.MSG()
         while self.u.PeekMessageW(ctypes.byref(message), None, 0x0312, 0x0312, 1):
             if message.wParam == 10:
-                raise AutomationError("Đã dừng theo F10. Các đối tượng hoàn tất vẫn ở trong thiết kế.")
+                raise AutomationError("Đã dừng theo F10. Các đối tượng hoàn tất vẫn ở trong thiết kế.", "stopped")
             return int(message.wParam)
         return None
 
@@ -250,7 +264,7 @@ class Windows:
         self.next_hotkey()
         buffer = (Input * len(events))(*events)
         if self.u.SendInput(len(events), buffer, ctypes.sizeof(Input)) != len(events):
-            raise AutomationError("Windows chặn phím hoặc chuột. Hai chương trình cần chạy cùng mức quyền.")
+            raise AutomationError("Windows chặn phím hoặc chuột. Hai chương trình cần chạy cùng mức quyền.", "input_blocked")
 
     def press(self, key):
         vk = {"enter": 13, "esc": 27}[key]
@@ -271,9 +285,12 @@ class Windows:
                     self.delay(seconds)
         target = self.u.WindowFromPoint(w.POINT(x, y))
         if self.process(target) != self.window_pid or (canvas and not self.is_canvas(point)):
-            raise AutomationError("Vị trí vẽ bị cửa sổ hoặc bảng khác che.")
+            raise AutomationError("Vị trí vẽ bị cửa sổ hoặc bảng khác che.", "position_blocked")
         if not self.u.SetCursorPos(x, y):
             raise AutomationError("Windows không cho di chuyển con trỏ.")
+        cursor = w.POINT()
+        if not self.u.GetCursorPos(ctypes.byref(cursor)) or (cursor.x, cursor.y) != (x, y):
+            raise AutomationError("Con trỏ đã rời vị trí thao tác.", "position_blocked")
         down = Input(0, InputData(mouse=Mouse(0, 0, 0, 2, 0, 0)))
         up = Input(0, InputData(mouse=Mouse(0, 0, 0, 4, 0, 0)))
         self.send(down, up)
@@ -323,9 +340,12 @@ def calibrate(app, title):
     with Windows() as api:
         api.target(app, title)
         print("Dùng thiết kế trống. Chỉ trỏ chuột vào nút chọn công cụ hoặc thông số khi ghi.", flush=True)
-        profile = {"signature": api.signature(), "tools": {}, "colors": {"fill": {}, "run": {}}}
+        profile = {"signature": api.signature(), "installation": api.installation(),
+                   "window_class": api.class_name(api.window), "title_pattern": title or APPS[app],
+                   "tools": {}, "colors": {"fill": {}, "run": {}}}
         existing = read_profile(app, required=False)
-        if existing and existing["signature"] == profile["signature"]:
+        if (existing and existing["signature"] == profile["signature"]
+                and existing.get("installation") == profile["installation"]):
             profile["colors"] = existing["colors"]
         for stitch, label in TOOLS[app].items():
             api.press("esc")

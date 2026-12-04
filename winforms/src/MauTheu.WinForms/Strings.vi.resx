@@ -354,4 +354,154 @@
   <data name="AnalysisFailed" xml:space="preserve">
     <value>Không hoàn tất được phân tích. Thử lại hoặc chọn ảnh đơn giản hơn.</value>
   </data>
+  <data name="DrawAction" xml:space="preserve">
+    <value>Vẽ vào &amp;bản thiết kế đang mở…</value>
+  </data>
+  <data name="DrawTip" xml:space="preserve">
+    <value>Vẽ toàn bộ kế hoạch đã duyệt vào một thiết kế mới, trống.</value>
+  </data>
+  <data name="DrawTitle" xml:space="preserve">
+    <value>Vẽ vào thiết kế đang mở</value>
+  </data>
+  <data name="DrawSummary" xml:space="preserve">
+    <value>{0:N0} đối tượng trong {1} · {2:0.#} × {3:0.#} mm</value>
+  </data>
+  <data name="DrawPrepare" xml:space="preserve">
+    <value>Mở thiết kế mới, trống trong cửa sổ đã hiệu chuẩn. Giữ nguyên bố cục thanh công cụ và tỷ lệ, bật thước hoặc lưới mm, và tắt bắt dính lưới và tự cuộn nếu có.</value>
+  </data>
+  <data name="DrawKeys" xml:space="preserve">
+    <value>Sau khi bấm Bắt đầu, chuyển sang phần mềm thêu. Trỏ vào góc trên trái và nhấn F8, rồi làm tương tự ở góc dưới phải. Kiểm tra thiết kế đang trống và nhấn F9. Giữ cửa sổ đó ở trước đến khi xong. Nhấn F10 để dừng.</value>
+  </data>
+  <data name="DrawFrameHint" xml:space="preserve">
+    <value>Nhập chiều rộng và chiều cao hình chữ nhật đo được trên khung vẽ. Chừa khoảng trống bao quanh mẫu.</value>
+  </data>
+  <data name="DrawFrameWidth" xml:space="preserve">
+    <value>Chiều rộng đo được (mm)</value>
+  </data>
+  <data name="DrawFrameHeight" xml:space="preserve">
+    <value>Chiều cao đo được (mm)</value>
+  </data>
+  <data name="DrawAngleOnly" xml:space="preserve">
+    <value>Wilcom yêu cầu góc ngay sau khi kết thúc lỗ</value>
+  </data>
+  <data name="DrawPeDirection" xml:space="preserve">
+    <value>PE-DESIGN dùng thiết lập hướng của vùng khi vẽ. Mũi tên trong bản xem trước thể hiện hướng ước tính.</value>
+  </data>
+  <data name="DrawBlankCheck" xml:space="preserve">
+    <value>Tôi đã duyệt kế hoạch này và mở một thiết kế mới, trống.</value>
+  </data>
+  <data name="DrawCalibrationGuide" xml:space="preserve">
+    <value>Mở hướng dẫn thiết lập công cụ và màu chỉ</value>
+  </data>
+  <data name="DrawGuideUnavailable" xml:space="preserve">
+    <value>Mở HUONG_DAN_WINDOWS.md trong gói WinForms hoặc thư mục mã nguồn.</value>
+  </data>
+  <data name="DrawProgressAccessible" xml:space="preserve">
+    <value>Đối tượng đã gửi đến phần mềm thêu</value>
+  </data>
+  <data name="DrawClose" xml:space="preserve">
+    <value>Đón&amp;g</value>
+  </data>
+  <data name="DrawStop" xml:space="preserve">
+    <value>Dừng (F10)</value>
+  </data>
+  <data name="DrawStart" xml:space="preserve">
+    <value>&amp;Bắt đầu</value>
+  </data>
+  <data name="DrawStopping" xml:space="preserve">
+    <value>Đang dừng phiên vẽ. Giữ thiết kế mở để kiểm tra.</value>
+  </data>
+  <data name="DrawChecking" xml:space="preserve">
+    <value>Đang kiểm tra kế hoạch đã duyệt và hiệu chuẩn tại máy…</value>
+  </data>
+  <data name="DrawMarkTopLeft" xml:space="preserve">
+    <value>Chuyển sang cửa sổ {0} đã hiệu chuẩn. Trỏ vào góc trên trái của hình chữ nhật đã đo và nhấn F8.</value>
+  </data>
+  <data name="DrawMarkBottomRight" xml:space="preserve">
+    <value>Trỏ vào góc dưới phải của cùng hình chữ nhật và nhấn F8.</value>
+  </data>
+  <data name="DrawConfirmBlank" xml:space="preserve">
+    <value>Kiểm tra thiết kế ở cửa sổ trước đang trống, rồi nhấn F9 để gửi {0:N0} đối tượng. Nhấn F10 để dừng.</value>
+  </data>
+  <data name="DrawProgress" xml:space="preserve">
+    <value>Đã gửi {0:N0}/{1:N0} đối tượng · Vùng {2:N0}. Nhấn F10 để dừng.</value>
+  </data>
+  <data name="DrawCompleted" xml:space="preserve">
+    <value>Đã gửi đủ {0:N0} đối tượng.</value>
+  </data>
+  <data name="DrawSaveManually" xml:space="preserve">
+    <value>Kiểm tra hình và thuộc tính mũi trong phần mềm thêu, sau đó tự lưu tại đó.</value>
+  </data>
+  <data name="DrawStopped" xml:space="preserve">
+    <value>Đã dừng vẽ sau khi gửi {0:N0}/{1:N0} đối tượng.</value>
+  </data>
+  <data name="DrawPartial" xml:space="preserve">
+    <value>Đã gửi {0:N0}/{1:N0} đối tượng. Có thể còn biên đang vẽ dở. Kiểm tra thiết kế đang mở và nhấn Esc trong phần mềm thêu nếu còn biên đang vẽ. Mở thiết kế mới, trống trước khi vẽ lại.</value>
+  </data>
+  <data name="DrawRecover" xml:space="preserve">
+    <value>Đã gửi {0:N0}/{1:N0} đối tượng. Kiểm tra phần đã vẽ trong thiết kế. Mở thiết kế mới, trống trước khi vẽ lại.</value>
+  </data>
+  <data name="DrawRunColor" xml:space="preserve">
+    <value>đường</value>
+  </data>
+  <data name="DrawFillColor" xml:space="preserve">
+    <value>vùng</value>
+  </data>
+  <data name="DrawIssueStale" xml:space="preserve">
+    <value>Phân tích thông số hiện tại và duyệt kế hoạch mới trước khi vẽ.</value>
+  </data>
+  <data name="DrawIssueBlankRequired" xml:space="preserve">
+    <value>Mở thiết kế mới, trống và xác nhận trước khi bắt đầu.</value>
+  </data>
+  <data name="DrawIssuePlanLimit" xml:space="preserve">
+    <value>Kế hoạch vượt giới hạn vẽ 350 đối tượng hoặc 10.000 điểm. Thử ảnh đơn giản hơn rồi phân tích lại.</value>
+  </data>
+  <data name="DrawIssueInvalidPlan" xml:space="preserve">
+    <value>Bộ chạy và đích đã chọn không vẽ được kế hoạch này. Hãy phân tích lại.</value>
+  </data>
+  <data name="DrawIssueFrameInvalid" xml:space="preserve">
+    <value>Kiểm tra kích thước khung, mức thu phóng và thứ tự hai góc. Toàn bộ thiết kế phải nằm trong khung đo và có khoảng chừa.</value>
+  </data>
+  <data name="DrawIssuePeAngle" xml:space="preserve">
+    <value>Công cụ vẽ PE-DESIGN dùng thiết lập hướng của vùng. Bỏ góc cố định và phân tích lại để vẽ mẫu này.</value>
+  </data>
+  <data name="DrawIssueRunnerUnavailable" xml:space="preserve">
+    <value>Chưa có bộ chạy vẽ. Giải nén đầy đủ gói WinForms đúng phiên bản rồi thử lại.</value>
+  </data>
+  <data name="DrawIssueWindowsRequired" xml:space="preserve">
+    <value>Cần Windows để vẽ vào phần mềm thêu.</value>
+  </data>
+  <data name="DrawIssueCalibrationMissing" xml:space="preserve">
+    <value>Hiệu chuẩn công cụ cho bản cài này bằng bộ chạy hiện tại. Mở hướng dẫn để xem các bước F8 và F9.</value>
+  </data>
+  <data name="DrawIssueCalibrationMismatch" xml:space="preserve">
+    <value>Bản cài, bố cục, kích thước cửa sổ hoặc DPI khác lúc hiệu chuẩn. Khôi phục thiết lập đã dùng hoặc hiệu chuẩn lại.</value>
+  </data>
+  <data name="DrawIssueColorMissing" xml:space="preserve">
+    <value>Gán màu xem trước {0} cho công cụ {1} theo hướng dẫn hiệu chuẩn, rồi thử lại.</value>
+  </data>
+  <data name="DrawIssueTargetWindow" xml:space="preserve">
+    <value>Đưa cửa sổ phần mềm thêu đã hiệu chuẩn lên trước khi đánh dấu góc đầu tiên. Đóng các hộp thoại của cửa sổ đó.</value>
+  </data>
+  <data name="DrawIssueFocusLost" xml:space="preserve">
+    <value>Thiết kế đích mất tiêu điểm, đã đóng hoặc đã đổi. Kiểm tra thiết kế trước khi bắt đầu phiên khác.</value>
+  </data>
+  <data name="DrawIssueWindowMoved" xml:space="preserve">
+    <value>Cửa sổ đích đã di chuyển, đổi kích thước hoặc đổi DPI. Khôi phục cửa sổ đã hiệu chuẩn và đo lại khung.</value>
+  </data>
+  <data name="DrawIssueHotkeysBusy" xml:space="preserve">
+    <value>Đóng bộ chạy vẽ khác hoặc giải phóng các phím F8, F9 và F10 trước khi bắt đầu.</value>
+  </data>
+  <data name="DrawIssueInputBlocked" xml:space="preserve">
+    <value>Windows đã chặn thao tác chuột hoặc bàn phím. Mở hai ứng dụng cùng mức quyền rồi thử lại trong thiết kế trống.</value>
+  </data>
+  <data name="DrawIssuePositionBlocked" xml:space="preserve">
+    <value>Có điểm vẽ bị che hoặc con trỏ đã di chuyển. Dọn vùng vẽ và giữ chuột yên khi vẽ.</value>
+  </data>
+  <data name="DrawIssueConfirmationTimeout" xml:space="preserve">
+    <value>Bộ chạy đã chờ đánh dấu góc hoặc xác nhận thiết kế trống quá lâu. Bắt đầu phiên mới khi đích đã sẵn sàng.</value>
+  </data>
+  <data name="DrawIssueAutomationFailed" xml:space="preserve">
+    <value>Bộ chạy vẽ kết thúc bất thường. Kiểm tra thiết kế đích và bộ chạy đã cài trước khi thử lại.</value>
+  </data>
 </root>

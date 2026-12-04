@@ -98,12 +98,13 @@ Expand-Archive -LiteralPath .\dist\Mau-Theu-WinForms-x64.zip -DestinationPath .\
 $debugRunner = ".\winforms\src\MauTheu.WinForms\bin\Debug\net10.0-windows\runner"
 New-Item -ItemType Directory -Path $debugRunner -Force | Out-Null
 Copy-Item -Path ".\dist\WinForms-extracted\runner\*" -Destination $debugRunner -Recurse -Force
+Copy-Item -LiteralPath .\HUONG_DAN_WINDOWS.md -Destination (Split-Path -Parent $debugRunner) -Force
 ```
 
 Khi sửa Python hoặc thay model trong mã nguồn, đồng bộ các tệp này vào runner Debug để lần chạy tiếp theo dùng nội dung mới.
 
 ```powershell
-$runnerSources = @("ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py", "pes_export.py")
+$runnerSources = @("ve_theu.py", "approved_drawing.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py", "pes_export.py")
 Copy-Item -LiteralPath $runnerSources -Destination $debugRunner -Force
 Copy-Item -LiteralPath .\models\loai-mui.json.gz -Destination (Join-Path $debugRunner "models") -Force
 ```
