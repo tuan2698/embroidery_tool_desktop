@@ -568,8 +568,9 @@ def preview_color_map(image, width_mm, colors, *, raster, background_color=None)
         palette_after[0, color] = np.median(image[labels == color, :3], axis=0) / 255
     lab_after = cv2.cvtColor(palette_after, cv2.COLOR_BGR2LAB)[0]
     gradient_merged = _collapse_smooth_gradients(labels, lab_after, counts_after)
-    # Clear artwork and luma texture have different tolerances. Texture needs local evidence.
-    flattened = gradient_merged or (raster and len(groups) > 1 and flatten_texture(labels, groups, lab, width_mm))
+    # Always evaluate texture flattening on raster artwork even when a gradient also merged.
+    texture_flattened = bool(raster and len(groups) > 1 and flatten_texture(labels, groups, lab, width_mm))
+    flattened = gradient_merged or texture_flattened
     if _reduce_palette(labels, image, colors):
         return labels, True
     return labels, flattened

@@ -1,6 +1,7 @@
 """Build editable outlines for the native digitizing tools in both applications."""
 
 from dataclasses import asdict, dataclass, replace
+import heapq
 import math
 
 import cv2
@@ -395,7 +396,7 @@ def satin_route(mask, scale, *, occupied=None, offset=(0, 0), bounds=None, min_w
     return route if not any(graph.values()) else ()
 
 
-def join_covered_fills(regions, size, scale, border, model):
+def join_covered_fills(regions, size, scale, border, model, border_owner=None):
     """Join broad fills through short corridors that the final satin will cover."""
     maximum_gap = 2.0 / scale
     for base in sorted(regions.copy(), key=lambda r: -r["features"][0]):
@@ -432,6 +433,12 @@ def join_covered_fills(regions, size, scale, border, model):
                 canvas |= bridge
                 canvas[y:y+h, x:x+w] |= other["mask"]
                 other["absorbed"] = True
+                under = set(base.get("under_borders", ())) | set(other.get("under_borders", ()))
+                if border_owner is not None:
+                    owners = np.unique(border_owner[bridge != 0])
+                    under |= {int(o) for o in owners if int(o) >= 0 and int(o) != base["color_index"]}
+                if under:
+                    base["under_borders"] = under
                 candidates = [r for r in candidates if r is not other]
                 joined = True
                 break
@@ -457,6 +464,7 @@ def prepare_borders(regions, size, scale, model):
         x, y, w, h = region["box"]
         occupied[y:y+h, x:x+w] |= region["mask"]
     border = np.zeros(size, np.uint8)
+    border_owner = np.full(size, -1, np.int32)
     for region in candidates:
         x, y, w, h = region["box"]
         length = region["features"][3]
@@ -466,7 +474,9 @@ def prepare_borders(regions, size, scale, model):
                             bounds=size, min_width_mm=min_width)
         if route:
             region["route"] = route
-            border[y:y+h, x:x+w] |= region["mask"]
+            m = region["mask"] != 0
+            border[y:y+h, x:x+w][m] = 1
+            border_owner[y:y+h, x:x+w][m] = region["color_index"]
     if not border.any():
         return
     # Grow fills only beneath a planned satin border, preserving the exterior and holes.
@@ -480,10 +490,51 @@ def prepare_borders(regions, size, scale, model):
         right, bottom = min(size[1], x+w+radius), min(size[0], y+h+radius)
         mask = np.zeros((bottom-top, right-left), np.uint8)
         mask[y-top:y-top+h, x-left:x-left+w] = region["mask"]
-        mask |= cv2.dilate(mask, kernel) & border[top:bottom, left:right]
+        grown = (cv2.dilate(mask, kernel) & (1 - mask)) & border[top:bottom, left:right]
+        if grown.any():
+            owners = np.unique(border_owner[top:bottom, left:right][grown != 0])
+            under = {int(o) for o in owners if int(o) >= 0 and int(o) != region["color_index"]}
+            if under:
+                region["under_borders"] = region.get("under_borders", set()) | under
+        mask |= grown
         region.update(mask=mask, box=(left, top, right-left, bottom-top))
     if any(r.get("compact") for r in regions):
-        join_covered_fills(regions, size, scale, border, model)
+        join_covered_fills(regions, size, scale, border, model, border_owner=border_owner)
+
+
+def _order_colors(colors, priority_key, before_edges):
+    """Order thread colors by priority while honoring explicit before-edges (e.g. dilated fills before borders)."""
+    keys = {c: priority_key(c) for c in colors}
+    indegree = {c: 0 for c in colors}
+    outgoing = {c: set() for c in colors}
+    for src, dsts in before_edges.items():
+        if src not in outgoing:
+            continue
+        for dst in dsts:
+            if dst in outgoing and dst != src and dst not in outgoing[src]:
+                outgoing[src].add(dst)
+                indegree[dst] += 1
+
+    ready = [(keys[c], c) for c in colors if indegree[c] == 0]
+    heapq.heapify(ready)
+    ordered = []
+    placed = set()
+    while len(ordered) < len(colors):
+        if not ready:
+            next_c = min((c for c in colors if c not in placed), key=lambda c: keys[c])
+            heapq.heappush(ready, (keys[next_c], next_c))
+        _, c = heapq.heappop(ready)
+        if c in placed:
+            continue
+        placed.add(c)
+        ordered.append(c)
+        for nxt in outgoing[c]:
+            if nxt in placed:
+                continue
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                heapq.heappush(ready, (keys[nxt], nxt))
+    return ordered
 
 
 def create_shapes(args, model):
@@ -496,6 +547,7 @@ def create_shapes(args, model):
     shapes = []
     summary = []
     outline_shapes = []
+    prepared_border_colors = set()
     override = getattr(args, "stitch", "auto")
     fill_angle = getattr(args, "fill_angle", None)
 
@@ -519,6 +571,7 @@ def create_shapes(args, model):
         if "route" in region:
             contour, holes = max(contours_of(mask), key=lambda family: cv2.contourArea(family[0]))
             stitch = "SATIN"
+            prepared_border_colors.add(color)
             loop = trace_loop(contour, scale)
             inner = [trace_loop(hole, scale, hole=True) for hole in holes]
             pieces.append(Shape(region_id, stitch, color, to_mm(loop),
@@ -577,7 +630,7 @@ def create_shapes(args, model):
                 pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                     tuple(to_mm(points) for points in inner if points is not None), angle))
 
-        if stitch == "RUN" or "route" in region:
+        if stitch == "RUN" or "route" in region or any(p.needle_path for p in pieces):
             outline_shapes.extend(pieces)
         else:
             shapes.extend(pieces)
@@ -599,8 +652,19 @@ def create_shapes(args, model):
     for s in outline_shapes:
         if s.stitch == "RUN":
             run_counts[s.color] = run_counts.get(s.color, 0) + 1
-    last_colors = {s.color for s in outline_shapes if s.needle_path}
-    last_colors |= {c for c, rc in run_counts.items() if rc >= fill_counts.get(c, 0) and color_fill_area.get(c, 0.0) < 120.0}
+    promoted_satin_colors = {s.color for s in outline_shapes if s.needle_path} - prepared_border_colors
+    run_colors = {c for c, rc in run_counts.items()
+                  if rc >= fill_counts.get(c, 0) and color_fill_area.get(c, 0.0) < 120.0} - prepared_border_colors - promoted_satin_colors
+
+    def _color_tier(c):
+        # Strictly sew dilated-under border colors last, after promoted satin and run-heavy accents.
+        if c in prepared_border_colors:
+            return 3
+        if c in promoted_satin_colors:
+            return 2
+        if c in run_colors:
+            return 1
+        return 0
 
     all_shapes = shapes + outline_shapes
     by_color = {}
@@ -624,11 +688,26 @@ def create_shapes(args, model):
             ordered_group.append(remaining.pop(best_i))
         return ordered_group
 
+    index_to_hex = {}
+    before_edges = {c: set() for c in by_color}
+    for _, reg in ordered:
+        b, g, r = reg["bgr"]
+        index_to_hex[reg["color_index"]] = f"#{r:02X}{g:02X}{b:02X}"
+    for _, reg in ordered:
+        b, g, r = reg["bgr"]
+        c_fill = f"#{r:02X}{g:02X}{b:02X}"
+        if c_fill not in before_edges:
+            continue
+        for border_idx in reg.get("under_borders", ()):
+            c_border = index_to_hex.get(border_idx)
+            if c_border and c_border != c_fill and c_border in before_edges:
+                before_edges[c_fill].add(c_border)
+
     is_compact = any(r.get("compact") for r in regions)
     if is_compact:
-        color_order = sorted(by_color, key=lambda c: (c in last_colors, c))
+        color_order = _order_colors(by_color, lambda c: (_color_tier(c), c), before_edges)
     else:
-        color_order = sorted(by_color, key=lambda c: (c in last_colors, -color_fill_area.get(c, 0.0), c))
+        color_order = _order_colors(by_color, lambda c: (_color_tier(c), -color_fill_area.get(c, 0.0), c), before_edges)
 
     shapes = []
     for c in color_order:
