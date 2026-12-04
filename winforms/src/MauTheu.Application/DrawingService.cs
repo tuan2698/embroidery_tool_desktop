@@ -4,10 +4,14 @@ namespace MauTheu.Application;
 
 public sealed record ReviewedDrawing(PreviewRequest Request, EmbroideryPlan Plan)
 {
+    public decimal? TatamiRowSpacingMm => Plan.Shapes.Any(shape => shape.Stitch == StitchKind.Tatami)
+        ? Request.Fabric?.TrialTatamiSpacingMm : null;
+
     public bool Matches(PreviewRequest current) =>
         string.Equals(Request.ArtworkPath, current.ArtworkPath, StringComparison.Ordinal)
         && Request.Software == current.Software && Request.WidthMm == current.WidthMm
-        && Request.StitchOverride == current.StitchOverride && Request.AngleOverride == current.AngleOverride;
+        && Request.StitchOverride == current.StitchOverride && Request.AngleOverride == current.AngleOverride
+        && Request.Fabric == current.Fabric;
 }
 
 public sealed record DrawingOptions(decimal FrameWidthMm, decimal FrameHeightMm, bool BlankDesignConfirmed, bool WilcomAngleOnly);
@@ -19,11 +23,11 @@ public enum DrawIssue
     None, Stale, BlankRequired, PlanLimit, InvalidPlan, FrameInvalid, PeAngle,
     RunnerUnavailable, WindowsRequired, CalibrationMissing, CalibrationMismatch, ColorMissing,
     TargetWindow, FocusLost, WindowMoved, HotkeysBusy, InputBlocked, PositionBlocked,
-    ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed
+    ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed, PesPresetMismatch
 }
 
 public sealed record DrawUpdate(DrawStage Stage, int Completed = 0, int Region = 0, bool Partial = false,
-    DrawIssue Issue = DrawIssue.None, string? Color = null, bool IsRunColor = false);
+    DrawIssue Issue = DrawIssue.None, string? Color = null, bool IsRunColor = false, decimal? TatamiRowSpacingMm = null);
 
 public interface IDrawingEngine
 {

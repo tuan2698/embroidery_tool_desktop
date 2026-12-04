@@ -288,14 +288,14 @@ def _needle_path_mm(needle_path):
     return [np.asarray(out, dtype=np.float64)]
 
 
-def _shape_stitch_paths(shape):
+def _shape_stitch_paths(shape, tatami_row_spacing_mm):
     if shape.needle_path:
         return _needle_path_mm(shape.needle_path)
     if shape.stitch == "RUN":
         return _run_path_mm(shape.outline)
     if shape.stitch == "SATIN":
         return _satin_region_blocks_mm(shape.outline, shape.holes, shape.angle)
-    return _tatami_blocks_mm(shape.outline, shape.holes, shape.angle)
+    return _tatami_blocks_mm(shape.outline, shape.holes, shape.angle, row_step_mm=tatami_row_spacing_mm)
 
 
 def _emit_stitch(pattern, last_emitted, x, y):
@@ -354,7 +354,7 @@ def _chain_run_paths(paths):
     return chained
 
 
-def build_pes_pattern(shapes):
+def build_pes_pattern(shapes, *, tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM):
     """Build a Brother PES v6 EmbPattern directly from planned Shapes."""
     pattern = EmbPattern()
     current_color = None
@@ -370,11 +370,11 @@ def build_pes_pattern(shapes):
             run_paths = []
             color = shape.color
             while i < len(shapes) and not shapes[i].needle_path and shapes[i].stitch == "RUN" and shapes[i].color == color:
-                run_paths.extend(_shape_stitch_paths(shapes[i]))
+                run_paths.extend(_shape_stitch_paths(shapes[i], tatami_row_spacing_mm))
                 i += 1
             grouped_entries.append((color, _chain_run_paths(run_paths)))
         else:
-            grouped_entries.append((shape.color, _shape_stitch_paths(shape)))
+            grouped_entries.append((shape.color, _shape_stitch_paths(shape, tatami_row_spacing_mm)))
             i += 1
 
     max_units = MAX_STITCH_MM * UNITS_PER_MM
@@ -441,11 +441,11 @@ def build_pes_pattern(shapes):
     return pattern
 
 
-def export_pes(shapes, output_path, *, require_stitches=False):
+def export_pes(shapes, output_path, *, require_stitches=False, tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM):
     """Write planned shapes to a Brother PES v6 file (preserving exact 24-bit RGB threads)."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    pattern = build_pes_pattern(shapes)
+    pattern = build_pes_pattern(shapes, tatami_row_spacing_mm=tatami_row_spacing_mm)
     if require_stitches and not any(command & COMMAND_MASK == STITCH for _, _, command in pattern.stitches):
         raise ValueError("Mẫu không có mũi thêu để xuất.")
     write_pes(pattern, str(output_path), {"version": 6})

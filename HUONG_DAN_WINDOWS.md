@@ -12,6 +12,8 @@ Mẫu thêu tự chọn phần mềm đích nếu chỉ phát hiện một trong
 
 Nút **Vẽ vào bản thiết kế đang mở** tự phân tích ảnh khi cần, tạo mũi và màu từ kế hoạch rồi thêm mẫu vào thiết kế hiện tại. Bạn có thể bấm **Phân tích ảnh** trước để xem hình, màu và các vùng. Kết quả nhập là dữ liệu mũi thêu PES, được chỉnh sửa theo mũi. Mẫu thêu xử lý kích thước từ kế hoạch theo mm. Các bước hiệu chuẩn, gán màu, đo khung và phím F8/F9 chỉ dùng cho CLI bên dưới.
 
+Khi kế hoạch có mũi Tatami, **Loại vải** quyết định khoảng cách hàng lúc tạo PES. Hộp trạng thái hiện giá trị đã dùng sau khi thêm mẫu thành công. Kiểm tra hướng và khoảng cách trên mũi đã nhập, rồi thêu thử với hướng dẫn lớp lót, lớp ổn định và bù co theo vải. [Nghiệm thu Phase 4](HUONG_DAN_VAI_VA_MUI.md#nghiệm-thu-phase-4-trên-wilcom-e2-và-pe-design-11)
+
 **Đã kiểm tra trên PE-DESIGN 11** với mẫu 6 màu khoảng 80 × 96 mm và lượt thêm một mẫu vào thiết kế đã có nội dung. **Wilcom e2** đang chờ kiểm tra trên bản cài thực tế.
 
 ### Khi nút Vẽ báo lỗi

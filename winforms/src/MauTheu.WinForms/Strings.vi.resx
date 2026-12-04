@@ -94,7 +94,13 @@
     <value>Terry / khăn bông</value>
   </data>
   <data name="FabricTrial" xml:space="preserve">
-    <value>Khoảng cách hàng Tatami thử nghiệm {0:0.00} mm. {1}</value>
+    <value>Khi tạo mũi Tatami, khoảng cách hàng là {0:0.00} mm. Hướng dẫn thử theo vải · {1}</value>
+  </data>
+  <data name="DrawImportedTatami" xml:space="preserve">
+    <value>Đã thêm mẫu. Khoảng cách hàng Tatami dùng để tạo mũi là {0:0.00} mm.</value>
+  </data>
+  <data name="DrawIssuePesPresetMismatch" xml:space="preserve">
+    <value>Bộ chạy chưa xác nhận khoảng cách hàng Tatami. Hãy dùng bộ chạy đi kèm bản WinForms này.</value>
   </data>
   <data name="NoteCotton" xml:space="preserve">
     <value>Bắt đầu với lớp lót nhẹ theo bề rộng vùng.</value>
