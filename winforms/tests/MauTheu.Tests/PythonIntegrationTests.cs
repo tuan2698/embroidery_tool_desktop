@@ -224,6 +224,73 @@ public sealed class PythonIntegrationTests
     }
 
     [PythonTheory]
+    [InlineData("pes_export", "pes_export.py")]
+    [InlineData("pyembroidery", "pyembroidery==1.5.1")]
+    public async Task PreviewWorksWithoutOptionalPesModules(string missingModule, string recoveryHint)
+    {
+        string runner = Path.GetFullPath(Environment.GetEnvironmentVariable(RunnerVariable)!);
+        string image = Path.Combine(AppContext.BaseDirectory, "fixtures", FixturePng);
+        string temp = Directory.CreateTempSubdirectory("mau-theu-legacy-runner-").FullName;
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        try
+        {
+            var preview = await Run("--plan", "--app", "pe-design", "--width-mm", "80");
+            Assert.True(preview.ExitCode == 0, preview.Error);
+            using var plan = System.Text.Json.JsonDocument.Parse(preview.Output);
+            Assert.Equal(3, plan.RootElement.GetProperty("regions").GetArrayLength());
+
+            var source = await Run("--source-preview");
+            Assert.True(source.ExitCode == 0, source.Error);
+            using var artwork = System.Text.Json.JsonDocument.Parse(source.Output);
+            Assert.False(string.IsNullOrEmpty(artwork.RootElement.GetProperty("png").GetString()));
+
+            string output = Path.Combine(temp, "requested.pes");
+            var export = await Run("--export-pes", output, "--app", "pe-design", "--width-mm", "80", "--json-errors");
+            Assert.Equal(1, export.ExitCode);
+            using var failure = System.Text.Json.JsonDocument.Parse(export.Output);
+            Assert.Equal("pes_export_unavailable", failure.RootElement.GetProperty("code").GetString());
+            Assert.Contains(recoveryHint, export.Error);
+            Assert.False(File.Exists(output));
+        }
+        finally
+        {
+            Directory.Delete(temp, recursive: true);
+        }
+
+        async Task<(int ExitCode, string Output, string Error)> Run(params string[] arguments)
+        {
+            // Block the selected import even when the packaged Python already provides it.
+            const string launch = """
+                import runpy, sys
+                from pathlib import Path
+                sys.modules[sys.argv.pop(1)] = None
+                script = sys.argv.pop(1)
+                sys.path.insert(0, str(Path(script).parent))
+                runpy.run_path(script, run_name="__main__")
+                """;
+            System.Diagnostics.ProcessStartInfo start = new(ResolvePython(runner))
+            {
+                WorkingDirectory = runner,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (string argument in new[] { "-B", "-X", "utf8", "-c", launch, missingModule,
+                                                Path.Combine(runner, "ve_theu.py"), image }.Concat(arguments))
+                start.ArgumentList.Add(argument);
+
+            using System.Diagnostics.Process process = System.Diagnostics.Process.Start(start)!;
+            Task<string> output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            Task<string> error = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            return (process.ExitCode, await output, await error);
+        }
+    }
+
+    [PythonTheory]
     [InlineData(TargetSoftware.PeDesign, "pe-design")]
     [InlineData(TargetSoftware.Wilcom, "wilcom")]
     public async Task ExportPesProducesValidBrotherV6FileMatchingPlanColorsBoundsAndHoles(TargetSoftware software, string appArg)

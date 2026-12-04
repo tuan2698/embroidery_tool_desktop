@@ -12,7 +12,6 @@ import cv2
 
 from mau_theu import ArtworkError, positive_number
 from native_shapes import create_shapes, plan_as_dict
-from pes_export import export_pes, inspect_pes
 from stitch_engine import load_model, source_preview
 from windows_apps import APPS, AutomationError, bind_color, calibrate, run_drawing
 
@@ -107,6 +106,20 @@ def main():
             if args.plan:
                 print(json.dumps(plan_as_dict(shapes, plan), ensure_ascii=False, indent=2))
             elif args.export_pes:
+                try:
+                    from pes_export import export_pes, inspect_pes
+                except ModuleNotFoundError as error:
+                    if error.name == "pes_export":
+                        raise ArtworkError(
+                            "pes_export_unavailable",
+                            "Thiếu pes_export.py. Đồng bộ runner từ mã nguồn hoặc giải nén ZIP WinForms mới.",
+                        ) from error
+                    if error.name == "pyembroidery":
+                        raise ArtworkError(
+                            "pes_export_unavailable",
+                            "Thiếu pyembroidery. Dùng ZIP WinForms mới hoặc cài pyembroidery==1.5.1 vào Python đang chạy.",
+                        ) from error
+                    raise
                 export_pes(shapes, args.export_pes)
                 summary = {k: v for k, v in inspect_pes(args.export_pes).items() if k != "segments"}
                 print(json.dumps({"plan": plan, "pes": summary}, ensure_ascii=False, indent=2))
