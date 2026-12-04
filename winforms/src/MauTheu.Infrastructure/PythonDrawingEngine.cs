@@ -124,7 +124,8 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             {
                 region = shape.Region, stitch = shape.Stitch.ToString().ToUpperInvariant(),
                 color = shape.ThreadColor, angle = shape.AngleDegrees,
-                outline = Coordinates(shape.Outline), holes = shape.Holes.Select(Coordinates)
+                outline = Coordinates(shape.Outline), holes = shape.Holes.Select(Coordinates),
+                needle_path = Coordinates(shape.NeedlePath)
             })
         });
 

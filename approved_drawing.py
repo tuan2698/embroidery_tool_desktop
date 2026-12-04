@@ -14,7 +14,7 @@ import time
 from types import SimpleNamespace
 
 from native_shapes import Shape, draw_positions
-from windows_apps import APPS, AutomationError, Windows, draw_object, read_profile
+from windows_apps import APPS, AutomationError, Windows, draw_object, drawing_style, read_profile
 
 MAX_OBJECTS = 350
 MAX_POINTS = 10_000
@@ -74,12 +74,16 @@ def decode(request, target):
             raise DrawError("invalid_plan")
         outline = points(item["outline"], 2 if stitch == "RUN" else 3, width, height)
         holes = tuple(points(hole, 3, width, height) for hole in item["holes"])
-        if holes and (target == "pe-design" or stitch == "RUN"):
+        path = item.get("needle_path", [])
+        if not isinstance(path, list) or (path and stitch != "SATIN"):
             raise DrawError("invalid_plan")
-        total += len(outline) + sum(map(len, holes))
+        needle_path = points(path, 2, width, height) if path else ()
+        if holes and (stitch == "RUN" or (target == "pe-design" and not needle_path)):
+            raise DrawError("invalid_plan")
+        total += len(outline) + sum(map(len, holes)) + len(needle_path)
         if total > MAX_POINTS:
             raise DrawError("plan_limit")
-        shapes.append(Shape(region, stitch, color.upper(), outline, holes, angle))
+        shapes.append(Shape(region, stitch, color.upper(), outline, holes, angle, needle_path=needle_path))
 
     counts = Counter(shape.region for shape in shapes)
     declarations = request["regions"]
@@ -96,7 +100,7 @@ def decode(request, target):
     return shapes, SimpleNamespace(app=target, frame=frame, wilcom_angle_only=angle_only)
 
 
-def style_bindings(profile, shapes):
+def style_bindings(profile, target, shapes):
     try:
         _, width, height, _ = profile["signature"]
 
@@ -110,10 +114,10 @@ def style_bindings(profile, shapes):
         colors = profile["colors"]
         steps = []
         for shape in shapes:
-            tool = tools.get(shape.stitch)
+            tool_name, kind = drawing_style(target, shape)
+            tool = tools.get(tool_name)
             if not valid(tool):
                 raise DrawError("calibration_missing")
-            kind = "run" if shape.stitch == "RUN" else "fill"
             thread = colors[kind].get(shape.color)
             if not valid(thread):
                 raise DrawError("color_missing", color=shape.color, kind=kind)
@@ -196,7 +200,7 @@ def draw(review, prepared, api, emit):
                 or not profile.get("window_class") or profile["window_class"] == "#32770"):
             raise DrawError("calibration_missing")
         re.compile(profile["title_pattern"])
-        bindings = style_bindings(profile, shapes)
+        bindings = style_bindings(profile, target, shapes)
     except (OSError, KeyError, ValueError, TypeError, re.error) as error:
         raise DrawError("calibration_missing") from error
 

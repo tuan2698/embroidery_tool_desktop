@@ -77,6 +77,33 @@ public sealed class DrawingTests
     }
 
     [Fact]
+    public void ReviewedSatinNeedlePathIsSentAndIncludedInThePointLimit()
+    {
+        ReviewedDrawing review = Review(TargetSoftware.PeDesign);
+        EmbroideryShape shape = Assert.Single(review.Plan.Shapes) with
+        {
+            Stitch = StitchKind.Satin,
+            NeedlePath = [new(-6, -3), new(2, 9), new(8, -3)],
+            Holes = [new DesignPoint[] { new(-3, 1), new(0, 0), new(1, 3) }]
+        };
+        review = review with { Plan = review.Plan with { Shapes = [shape] } };
+        Assert.Equal(DrawIssue.None, DrawingService.CheckPlan(review, review.Request));
+        using JsonDocument payload = JsonDocument.Parse(PythonDrawingEngine.Encode(review, Options));
+        float[][]? path = payload.RootElement.GetProperty("shapes")[0].GetProperty("needle_path").Deserialize<float[][]>();
+        Assert.NotNull(path);
+        Assert.Equal(3, path.Length);
+        Assert.Equal(new float[] { -6, -3 }, path[0]);
+        Assert.Equal(new float[] { 8, -3 }, path[2]);
+
+        EmbroideryShape tooLong = shape with
+        {
+            NeedlePath = Enumerable.Repeat(shape.NeedlePath[0], DrawingService.MaxPoints).ToArray()
+        };
+        ReviewedDrawing overBudget = review with { Plan = review.Plan with { Shapes = [tooLong] } };
+        Assert.Equal(DrawIssue.PlanLimit, DrawingService.CheckPlan(overBudget, overBudget.Request));
+    }
+
+    [Fact]
     public void ProtocolReportsPartialProgressAndRejectsPrematureSuccess()
     {
         DrawUpdate last = new(DrawStage.Drawing, 2, 7);

@@ -44,10 +44,11 @@ public sealed class DrawingService(IDrawingEngine engine)
         EmbroideryPlan plan = review.Plan;
         if (!float.IsFinite(plan.WidthMm) || !float.IsFinite(plan.HeightMm)
             || plan.WidthMm != (float)current.WidthMm || plan.HeightMm is <= 0 or > 400 || plan.Shapes.Count == 0
-            || (current.Software == TargetSoftware.PeDesign && plan.Shapes.Any(shape => shape.Holes.Count > 0)))
+            || (current.Software == TargetSoftware.PeDesign
+                && plan.Shapes.Any(shape => shape.Holes.Count > 0 && shape.NeedlePath.Count == 0)))
             return DrawIssue.InvalidPlan;
         if (plan.Shapes.Count > MaxObjects || plan.Shapes.Sum(shape =>
-                (long)shape.Outline.Count + shape.Holes.Sum(hole => (long)hole.Count)) > MaxPoints)
+                (long)shape.Outline.Count + shape.NeedlePath.Count + shape.Holes.Sum(hole => (long)hole.Count)) > MaxPoints)
             return DrawIssue.PlanLimit;
         if (current.Software == TargetSoftware.PeDesign && current.AngleOverride.HasValue)
             return DrawIssue.PeAngle;

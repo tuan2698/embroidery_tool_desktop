@@ -1,10 +1,12 @@
 """Exercise the drawing worker with a fake Windows input surface."""
 
 from copy import deepcopy
+from threading import Event
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from approved_drawing import DrawError, decode, draw
+from approved_drawing import DrawError, ReviewedWindows, decode, draw
 
 
 PLAN = {
@@ -66,9 +68,9 @@ class Surface:
         assert self.confirmed
         self.actions.append(("press", key))
 
-    def click(self, point):
+    def click(self, point, canvas=False):
         assert self.confirmed
-        self.actions.append(("click", tuple(point)))
+        self.actions.append(("canvas_click" if canvas else "click", tuple(point)))
 
     def delay(self, seconds):
         pass
@@ -114,6 +116,58 @@ class ReviewedDrawingTests(unittest.TestCase):
         for review, target in variants:
             with self.assertRaisesRegex(DrawError, "invalid_plan"):
                 decode(review, target)
+
+    def test_satin_needle_path_uses_line_color_and_native_adapter(self):
+        for target, tool in (("wilcom", "NEEDLE_PATH"), ("pe-design", "RUN")):
+            with self.subTest(target=target):
+                review = deepcopy(PLAN)
+                review["target"] = target
+                review["regions"][0]["shapes"] = 1
+                review["shapes"] = review["shapes"][:1]
+                review["shapes"][0].update(stitch="SATIN", needle_path=[[-6, -3], [2, 9], [8, -3]])
+                profile = deepcopy(PROFILE)
+                profile["tools"][tool] = [[31, 25]]
+                profile["colors"]["run"]["#123456"] = [[51, 25]]
+                api = Surface()
+                with patch("approved_drawing.read_profile", return_value=profile):
+                    draw(review, decode(review, target), api, lambda *_args, **_values: None)
+                self.assertEqual(
+                    [("press", "esc"), ("click", (31, 25)), ("click", (51, 25)),
+                     ("canvas_click", (276, 288)), ("canvas_click", (308, 336)), ("canvas_click", (332, 288)),
+                     ("press", "enter"), ("press", "esc")],
+                    api.actions[5:],
+                )
+
+    def test_window_guard_rejects_focus_document_dpi_and_cancellation_changes(self):
+        api = ReviewedWindows.__new__(ReviewedWindows)
+        api.cancelled = Event()
+        api.window, api.window_pid = 10, 123
+        api.window_size, api.window_origin, api.window_dpi = (700, 700), (0, 0), 96
+        api.document_title = "Design 1"
+        window = {"foreground": 10, "pid": 123, "title": "Design 1*", "dpi": 96, "origin": (0, 0)}
+        api.u = SimpleNamespace(GetForegroundWindow=lambda: window["foreground"],
+                                GetDpiForWindow=lambda _: window["dpi"])
+        api.process = lambda _: window["pid"]
+        api.title = lambda _: window["title"]
+        api.size = lambda: (700, 700)
+        api.to_screen = lambda _: window["origin"]
+        api.guard()
+        for key, value, code in (
+            ("foreground", 11, "focus_lost"),
+            ("pid", 234, "focus_lost"),
+            ("title", "Design 2", "focus_lost"),
+            ("dpi", 120, "window_moved"),
+            ("origin", (100, 0), "window_moved"),
+        ):
+            with self.subTest(key=key):
+                original = window[key]
+                window[key] = value
+                with self.assertRaisesRegex(DrawError, code):
+                    api.guard()
+                window[key] = original
+        api.cancelled.set()
+        with self.assertRaisesRegex(DrawError, "stopped"):
+            api.guard()
 
     def test_missing_exact_color_and_focus_loss_before_f9_send_no_input(self):
         missing = deepcopy(PROFILE)
