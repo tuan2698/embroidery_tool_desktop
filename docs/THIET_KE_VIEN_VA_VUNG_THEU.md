@@ -90,7 +90,7 @@ Phép đo chóp mũi dùng cùng mặt nạ artwork cho các bản, bỏ dải b
 
 ## Xuất file máy thực tế (Brother PES v6) và kiểm chứng đọc lại đa mẫu
 
-Để đóng khoảng trống giữa bản xem trước JSON và file máy thêu thật mà không cần adapter chỉ dùng cho test, sản phẩm đã bổ sung module [pes_export.py](../pes_export.py) và cờ CLI `--export-pes <duong-dan.pes>` trong [ve_theu.py](../ve_theu.py). Đường xuất này nhận trực tiếp danh sách `Shape` do `create_shapes()` sinh ra cho cả hai đích `pe-design` và `wilcom`:
+Để đóng khoảng trống giữa bản xem trước JSON và file máy thêu thật mà không cần adapter chỉ dùng cho test, sản phẩm đã bổ sung module `pes_export.py` và cờ CLI `--export-pes <duong-dan.pes>` trong `ve_theu.py`. Đường xuất này nhận trực tiếp danh sách `Shape` do `create_shapes()` sinh ra cho cả hai đích `pe-design` và `wilcom`:
 
 - **Định dạng và đơn vị:** xuất chuẩn **Brother PES v6** (`#PES0060`) bằng `pyembroidery.write_pes(..., {"version": 6})`, lưu chính xác màu chỉ RGB 24-bit (khắc phục lỗi PES v1 lượng tử hóa bảng 64 màu PEC khiến màu kem `#FCEDD6` bị lệch sang hồng nhạt `#FDD9DE`), tọa độ đơn vị `0,1 mm`.
 - **Sinh lệnh mũi theo từng loại đối tượng:** `needle_path` xuất nguyên tọa độ viền đã làm mượt và rút ngắn bờ trong; `SATIN` phủ ngang theo `shape.angle` có lót tâm; `TATAMI` cắt quét chính xác đa giác trừ mọi lỗ theo **lưới hàng thẳng hàng toàn cục** (`k × 0,40 mm`) để các mảnh `pe_polygons` giáp mí không tạo khe hở, nối hành trình bên trong vùng phủ khi tránh được lỗ và chặn tuyệt đối mọi mũi vượt `6,8 mm`; `RUN` chia bước `1,9 mm`.

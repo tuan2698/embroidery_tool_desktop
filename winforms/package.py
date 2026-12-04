@@ -10,13 +10,13 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNNER_FILES = (
-    "ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py",
+    "ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py", "pes_export.py",
     "models/loai-mui.json.gz", "models/bao-cao-train.txt",
 )
 DOCS = (
     "vi_du.png", "KE_HOACH_WINFORMS.md", "HUONG_DAN_VAI_VA_MUI.md",
     "HUONG_DAN_WINDOWS.md", "HUONG_DAN_RUN_BUILD_DEBUG.md", "CHECKLIST_PHASE_1.md",
-    "THIET_KE_GIAO_DIEN_WINFORMS.md", "REVIEWER.md",
+    "THIET_KE_GIAO_DIEN_WINFORMS.md", "REVIEWER.md", "docs/THIET_KE_VIEN_VA_VUNG_THEU.md",
 )
 TEST_ARTWORK = ("vi_du.svg", "nhieu-chi-tiet.png", "mau-phang.png", "mau-co-texture.png",
                 "mau-gan-mau.png", "mau-nhieu-mau.png")

@@ -134,6 +134,17 @@ dotnet publish .\winforms\src\MauTheu.WinForms\MauTheu.WinForms.csproj -c Releas
 & .\dist\WinForms-extracted\runner\runtime\python.exe -B .\winforms\package.py --publish-dir .\dist\WinForms-build --pyembroidery-wheel .\dist\pyembroidery-1.5.1-py2.py3-none-any.whl
 ```
 
+### Thử xuất PES từ ZIP đã giải nén
+
+Mở PowerShell tại thư mục chứa `MauTheu.exe`. Chạy lệnh với ảnh SVG có lỗ đi kèm gói.
+
+```powershell
+& .\runner\runtime\python.exe -B .\runner\ve_theu.py .\vi_du.svg --app pe-design --width-mm 80 --export-pes .\vi_du-pe-design.pes
+& .\runner\runtime\python.exe -B .\runner\ve_theu.py .\vi_du.svg --app wilcom --width-mm 80 --export-pes .\vi_du-wilcom.pes
+```
+
+Mỗi lệnh trả JSON tóm tắt file sau khi đọc lại. Mở file PES trong trình xem hoặc phần mềm thêu để xác nhận màu, kích thước và lỗ còn trống. Xem [cách xuất và đối chiếu PES](docs/THIET_KE_VIEN_VA_VUNG_THEU.md#xuất-file-máy-thực-tế-brother-pes-v6-và-kiểm-chứng-đọc-lại-đa-mẫu).
+
 ## Kiểm tra khi gặp lỗi
 
 | Dấu hiệu | Cách kiểm tra |
