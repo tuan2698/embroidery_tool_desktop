@@ -569,29 +569,35 @@ def create_shapes(args, model):
 
         pieces = []
         if "route" in region:
-            contour, holes = max(contours_of(mask), key=lambda family: cv2.contourArea(family[0]))
-            stitch = "SATIN"
-            prepared_border_colors.add(color)
-            loop = trace_loop(contour, scale)
-            inner = [trace_loop(hole, scale, hole=True) for hole in holes]
-            pieces.append(Shape(region_id, stitch, color, to_mm(loop),
-                                tuple(to_mm(h) for h in inner if h is not None),
-                                needle_path=to_mm(region["route"])))
-        elif stitch == "RUN":
+            families = contours_of(mask)
+            contour, holes = max(families, key=lambda family: cv2.contourArea(family[0])) if families else (None, [])
+            loop = trace_loop(contour, scale) if contour is not None else None
+            if loop is not None:
+                stitch = "SATIN"
+                prepared_border_colors.add(color)
+                inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+                pieces.append(Shape(region_id, stitch, color, to_mm(loop),
+                                    tuple(to_mm(h) for h in inner if h is not None),
+                                    needle_path=to_mm(region["route"])))
+            else:
+                stitch = "RUN"
+        if not pieces and stitch == "RUN":
             _, typical, wide, _, _, _ = region["features"]
             # Strokes >= 1.15 mm wide (e.g. bold lettering) cannot be covered by a single 0.30 mm run line.
-            if override == "auto" and fill_angle is None and typical >= 0.70 and wide >= 1.15:
-                letter_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
-                if letter_route:
-                    contour, holes = max(contours_of(mask), key=lambda family: cv2.contourArea(family[0]))
-                    stitch = "SATIN"
-                    loop = trace_loop(contour, scale)
-                    inner = [trace_loop(hole, scale, hole=True) for hole in holes]
-                    pieces.append(Shape(region_id, stitch, color, to_mm(loop),
-                                        tuple(to_mm(h) for h in inner if h is not None),
-                                        needle_path=to_mm(letter_route)))
-                else:
-                    stitch = "SATIN"
+            if "route" not in region and override == "auto" and fill_angle is None and typical >= 0.70 and wide >= 1.15:
+                families = contours_of(mask)
+                contour, holes = max(families, key=lambda family: cv2.contourArea(family[0])) if families else (None, [])
+                loop = trace_loop(contour, scale) if contour is not None else None
+                if loop is not None:
+                    letter_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
+                    if letter_route:
+                        stitch = "SATIN"
+                        inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+                        pieces.append(Shape(region_id, stitch, color, to_mm(loop),
+                                            tuple(to_mm(h) for h in inner if h is not None),
+                                            needle_path=to_mm(letter_route)))
+                    else:
+                        stitch = "SATIN"
             if stitch == "RUN":
                 paths = running_paths(mask, scale)
                 for path in paths:

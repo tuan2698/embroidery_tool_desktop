@@ -137,7 +137,7 @@ def _subdivide_segment(a, b, max_step_mm):
             for i in range(1, steps + 1)]
 
 
-def _chain_blocks_inside_polygon(raw_paths_rot, loops, max_travel_mm=4.0):
+def _chain_blocks_inside_polygon(raw_paths_rot, loops, max_travel_mm=4.0, allow_reverse=True):
     """Connect adjacent fill blocks only over short interior bridges (<=4 mm)
     strictly inside the polygon so no visible long diagonal travel lines cross finished fills."""
     if len(raw_paths_rot) <= 1:
@@ -153,7 +153,8 @@ def _chain_blocks_inside_polygon(raw_paths_rot, loops, max_travel_mm=4.0):
         best_dist = float("inf")
         best_inside = False
         for idx, cand in enumerate(remaining):
-            for rev, start_pt in ((False, cand[0]), (True, cand[-1])):
+            orientations = ((False, cand[0]), (True, cand[-1])) if allow_reverse else ((False, cand[0]),)
+            for rev, start_pt in orientations:
                 d = math.hypot(start_pt[0] - end_pt[0], start_pt[1] - end_pt[1])
                 inside = d <= max_travel_mm and _segment_inside_loops(end_pt, start_pt, loops)
                 if (inside and not best_inside) or (inside == best_inside and d < best_dist):
@@ -262,7 +263,8 @@ def _satin_region_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_ROW_S
             pts_rot.extend(_subdivide_segment(left, right, MAX_STITCH_MM))
         if len(pts_rot) >= 2:
             raw_paths.append(pts_rot)
-    chained = _chain_blocks_inside_polygon(raw_paths, loops)
+    # Preserve underlay-before-cover orientation on structured satin blocks.
+    chained = _chain_blocks_inside_polygon(raw_paths, loops, allow_reverse=False)
     return [_rotate_points(p, angle_deg) for p in chained]
 
 
