@@ -71,6 +71,14 @@ Nghiên cứu có thể tiếp tục ở mọi phase và phiên làm việc. Ưu
 - **Đổi ngôn ngữ.** Cung cấp mục **Settings → Language** với hai lựa chọn **English** và **Tiếng Việt** ngay trong app. Cập nhật Form từ resource, giữ ảnh và thông số đang nhập, rồi lưu lựa chọn theo tài khoản Windows. Khi bổ sung ngôn ngữ, thêm bộ resource, mục chọn ngôn ngữ và bài kiểm tra tương ứng.
 - **Kiểm thử phát hành.** Kiểm tra đủ khóa và tham số định dạng giữa hai bản dịch. Thử lần chạy đầu, đổi qua lại, mở lại, thiếu khóa, mã ngôn ngữ chưa hỗ trợ, số thập phân và tiếng Việt có dấu. Kiểm tra cắt chữ và phím truy cập ở cả hai ngôn ngữ tại 100%, 125% và 150% DPI. Kiểm tra resource tiếng Việt trong bản publish Windows x64.
 
+| English | Tiếng Việt |
+|---|---|
+| Tatami (Wilcom) / Fill Stitch (PE-DESIGN) | Tatami (Wilcom) / Mũi phủ (PE-DESIGN) |
+| Satin / Satin Stitch | Satin / Mũi Satin |
+| Run / Running Stitch | Mũi chạy |
+| Underlay | Lớp lót |
+| Pull Compensation | Bù co |
+
 ## Phân công giữa model, preset và ứng dụng
 
 - **Model** dự đoán loại mũi theo vùng dựa trên hình dạng và kích thước. Model hiện học chủ yếu từ nhãn suy ra bằng đường kim PES, nên học các thuộc tính sâu hơn cần nhãn theo đối tượng.

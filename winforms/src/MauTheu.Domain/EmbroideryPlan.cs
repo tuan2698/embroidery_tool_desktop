@@ -5,13 +5,17 @@ public enum StitchKind { Run, Satin, Tatami }
 
 public readonly record struct DesignPoint(float X, float Y);
 public sealed record EmbroideryShape(int Region, StitchKind Stitch, string ThreadColor,
-    IReadOnlyList<DesignPoint> Outline, IReadOnlyList<IReadOnlyList<DesignPoint>> Holes, float AngleDegrees);
+    IReadOnlyList<DesignPoint> Outline, IReadOnlyList<IReadOnlyList<DesignPoint>> Holes, float AngleDegrees)
+{
+    public IReadOnlyList<DesignPoint> NeedlePath { get; init; } = [];
+}
 public sealed record RegionAdvice(int Region, StitchKind Prediction, StitchKind? Applied, string ThreadColor, int ShapeCount);
 
 public sealed record EmbroideryPlan(float WidthMm, float HeightMm,
     IReadOnlyList<EmbroideryShape> Shapes, IReadOnlyList<RegionAdvice> Regions)
 {
     public bool Simplified { get; init; }
+    public int ColorCount => Shapes.Select(shape => shape.ThreadColor).Distinct(StringComparer.OrdinalIgnoreCase).Count();
 }
 
 public sealed class PreviewRequest
@@ -49,4 +53,4 @@ public sealed class PreviewRequest
     public decimal? AngleOverride { get; }
 }
 
-public sealed record FabricPreset(string Name, decimal TrialTatamiSpacingMm, string TrialNote);
+public sealed record FabricPreset(string Id, decimal TrialTatamiSpacingMm);

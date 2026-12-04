@@ -60,10 +60,15 @@ dotnet build winforms/MauTheu.slnx -c Debug
 
 Cần có `dist/Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`. Script dùng Python runtime Windows trong ZIP này, rồi lấy mã Python và model hiện tại từ workspace. Nếu ZIP nằm ở vị trí khác, truyền `--runtime-zip` với đường dẫn phù hợp. [Tùy chọn dotnet publish](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-publish)
 
+Tải wheel `pyembroidery-1.5.1-py2.py3-none-any.whl` vào `dist`. Wheel dùng giấy phép MIT và có SHA-256 `bdc63706986d42fd80efb3541e0995e452eb071f36bccd9ecb4d07bf33307c79`. Script kiểm tra checksum rồi chép thư viện và giấy phép vào runtime Windows. Bước đóng gói dùng file đã tải và chạy offline. [Wheel trên PyPI](https://pypi.org/project/pyembroidery/1.5.1/#files)
+
 ```sh
+.venv/bin/python -m pip download --no-deps --only-binary=:all: \
+  --dest dist pyembroidery==1.5.1
 dotnet publish winforms/src/MauTheu.WinForms/MauTheu.WinForms.csproj \
   -c Release -r win-x64 --self-contained true -o dist/WinForms-build
-.venv/bin/python -B winforms/package.py --publish-dir dist/WinForms-build
+.venv/bin/python -B winforms/package.py --publish-dir dist/WinForms-build \
+  --pyembroidery-wheel dist/pyembroidery-1.5.1-py2.py3-none-any.whl
 ```
 
 Nếu dùng SDK giải nén vào một thư mục riêng và script không tự tìm được thông báo bản quyền .NET, truyền `--dotnet-root` trỏ vào thư mục có `LICENSE.txt` và `ThirdPartyNotices.txt`. Gói kết quả là `dist/Mau-Theu-WinForms-x64.zip`.
@@ -98,10 +103,12 @@ Copy-Item -Path ".\dist\WinForms-extracted\runner\*" -Destination $debugRunner -
 Khi sửa Python hoặc thay model trong mã nguồn, đồng bộ các tệp này vào runner Debug để lần chạy tiếp theo dùng nội dung mới.
 
 ```powershell
-$runnerSources = @("ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py")
+$runnerSources = @("ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py", "pes_export.py")
 Copy-Item -LiteralPath $runnerSources -Destination $debugRunner -Force
 Copy-Item -LiteralPath .\models\loai-mui.json.gz -Destination (Join-Path $debugRunner "models") -Force
 ```
+
+Để thử `--export-pes` với runner Debug, chuẩn bị runtime từ ZIP WinForms có kèm `pyembroidery` hoặc dùng các lệnh ở mục [thử xuất PES](#thử-xuất-pes-từ-zip-đã-giải-nén).
 
 Bấm **F5** trong Visual Studio. Đặt breakpoint ở `MainForm.Analyze` để xem dữ liệu từ giao diện, `PythonPreviewEngine.BuildCommand` để xem tham số gọi model, hoặc `PythonPlanContract.Decode` để xem kết quả trả về. Muốn khởi động bản Debug từ PowerShell, dùng lệnh sau.
 
@@ -122,12 +129,23 @@ F5 theo dõi tiến trình C#. Model chạy trong một tiến trình Python ri�
 
 ### Publish từ Windows
 
-Dùng cùng đích `win-x64`. Lệnh đóng gói bên dưới dùng Python đi kèm đã giải nén ở bước Debug. Script mặc định lấy runtime từ `dist\Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`.
+Dùng cùng đích `win-x64`. Đặt wheel đã tải ở mục trên vào `dist`. Lệnh đóng gói bên dưới dùng Python đi kèm đã giải nén ở bước Debug. Script mặc định lấy runtime từ `dist\Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`.
 
 ```powershell
 dotnet publish .\winforms\src\MauTheu.WinForms\MauTheu.WinForms.csproj -c Release -r win-x64 --self-contained true -o .\dist\WinForms-build
-& .\dist\WinForms-extracted\runner\runtime\python.exe -B .\winforms\package.py --publish-dir .\dist\WinForms-build
+& .\dist\WinForms-extracted\runner\runtime\python.exe -B .\winforms\package.py --publish-dir .\dist\WinForms-build --pyembroidery-wheel .\dist\pyembroidery-1.5.1-py2.py3-none-any.whl
 ```
+
+### Thử xuất PES từ ZIP đã giải nén
+
+Mở PowerShell tại thư mục chứa `MauTheu.exe`. Chạy lệnh với ảnh SVG có lỗ đi kèm gói.
+
+```powershell
+& .\runner\runtime\python.exe -B .\runner\ve_theu.py .\vi_du.svg --app pe-design --width-mm 80 --export-pes .\vi_du-pe-design.pes
+& .\runner\runtime\python.exe -B .\runner\ve_theu.py .\vi_du.svg --app wilcom --width-mm 80 --export-pes .\vi_du-wilcom.pes
+```
+
+Mỗi lệnh trả JSON tóm tắt file sau khi đọc lại. Mở file PES trong trình xem hoặc phần mềm thêu để xác nhận màu, kích thước và lỗ còn trống. Xem [cách xuất và đối chiếu PES](docs/THIET_KE_VIEN_VA_VUNG_THEU.md#xuất-file-máy-thực-tế-brother-pes-v6-và-kiểm-chứng-đọc-lại-đa-mẫu).
 
 ## Kiểm tra khi gặp lỗi
 

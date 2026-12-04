@@ -9,8 +9,9 @@
 - [x] Kiểm tra tích hợp đầy đủ bốn tổ hợp PNG/SVG × Wilcom/PE-DESIGN. Mỗi tổ hợp chạy cả Auto và ghi đè Tatami ở 35°. SVG thử có lỗ để kiểm tra cách lập biên dạng của hai nhánh.
 - [x] Test ảnh hỏng có tên tiếng Việt, lỗi hợp đồng JSON và dừng tiến trình khi Python đã bắt đầu chạy.
 - [x] Sửa lỗi góc rất sát 180° bị làm tròn thành 180° phía C#. Thêm kiểm tra dữ liệu vùng rỗng và thông báo lỗi hợp đồng trong Form. Mũi tên hướng ưu tiên vị trí nằm trên mảng phủ khi vùng có lỗ.
-- [x] Bộ test tự động trên Mac M3 bao gồm ca ảnh chi tiết `C05.PNG` từng báo hơn 150 vùng. Cả hai chế độ đều phải trả kế hoạch và thông tin đã giản lược các chi tiết nhỏ. Đã publish bản Release `win-x64` self-contained.
-- [x] Gói WinForms có model, runtime, checklist, `vi_du.png` và `vi_du.svg` để nghiệm thu.
+- [x] Bộ test tự động kiểm tra ảnh PNG nhiều vùng trong cả hai chế độ. `nhieu-chi-tiet.png` là mẫu tổng hợp có một vành xanh và 180 chấm tách rời. Có thể chạy lại cùng test với `C05.PNG`, mẫu từng báo hơn 150 vùng. Cả hai chế độ đều phải trả kế hoạch và thông tin đã giản lược các chi tiết nhỏ.
+- [x] Bản xem trước gom màu gần trong CIELAB. Với PNG, bộ phân tích làm phẳng các sắc độ tương thích khi phát hiện nhiều mảnh nhỏ xen kẽ trong cùng mảng. Bộ test kiểm tra nét mặt, điểm nhấn nhỏ, lỗ và khe giữa hai mảng cùng màu.
+- [x] Gói WinForms Release `win-x64` self-contained có model, runtime, checklist và các ảnh cho W01–W02, W09–W10.
 
 ## Pending trên Windows x64
 
@@ -26,9 +27,27 @@ Tải và giải nén gói WinForms mới. Chạy `MauTheu.exe` và thực hiệ
 | [ ] | W06 · Dừng và bố cục | Nếu ảnh phân tích đủ lâu, bấm **Dừng phân tích**. Thu nhỏ cửa sổ và thử ở DPI cao đang dùng. | Có thông báo dừng, các ô nhập dùng lại được. Nút, nội dung vải và bảng vùng vẫn đọc được. |
 | [ ] | W07 · Ranh giới của chế độ xem trước | Mở sẵn một thiết kế thêu bất kỳ rồi phân tích lại trong WinForms. | Thiết kế đang mở giữ dữ liệu hiện có. App không tạo tệp EMB/PES/DST hoặc điều khiển cửa sổ phần mềm thêu. |
 | [ ] | W08 · Debug mã nguồn | Nếu dùng VS Code, chạy **Mẫu thêu: Debug WinForms (Windows)** với F5. Nếu dùng Visual Studio, chọn startup project và chuẩn bị runner Debug. | Breakpoint trong `MainForm.Analyze` chạy khi bấm **Phân tích ảnh**. Model được nạp từ runner Debug và có kết quả xem trước. |
-| [ ] | W09 · PNG nhiều chi tiết | Chọn `C05.PNG` trong thư mục mẫu hoặc ảnh đã báo hơn 150 vùng. Thử ở 80 mm với cả hai phần mềm. | Form hiện bản xem trước và thông báo đã giản lược các chi tiết nhỏ. Kiểm tra các mảng chính và lỗ cần giữ trước khi dùng kế hoạch. |
+| [ ] | W09 · PNG nhiều chi tiết | Chọn `nhieu-chi-tiet.png` trong gói, hoặc `C05.PNG` nếu có mẫu gốc. Dùng 80 mm và **Tự động theo từng vùng** với cả hai phần mềm. | Form hiện bản xem trước và thông báo đã giản lược màu hoặc chi tiết nhỏ. Với mẫu tổng hợp, lỗ lớn giữa vành xanh vẫn trống ở cả hai nhánh. |
+| [ ] | W10 · Texture và gộp màu | Phân tích `mau-phang.png` và `mau-co-texture.png` ở 80 mm, chọn **Tự động theo từng vùng** và thử cả hai đích. Thử thêm `mau-gan-mau.png` và `mau-nhieu-mau.png`. | Hai mẫu nhân vật có 4 màu, 6 vùng, hai mắt và hai má tách rời, điểm nhấn vàng và lỗ trống. Wilcom có 6 đối tượng, PE-DESIGN có 9. Mẫu gần màu có 2 màu, 3 vùng, khe giữa hai mảng màu kem giữ nguyên. Mẫu nhiều màu giữ 8 màu và điểm đậm nhỏ. |
 
-W01–W07 và W09 là nghiệm thu bản chạy. W08 là nghiệm thu quy trình cho người phát triển. Ghi **PASS/FAIL**, bản Windows và ảnh lỗi nếu có. Chốt Phase 1 sau khi bản chạy đạt các ca nghiệm thu. Nếu máy phân tích xong trước khi kịp bấm Dừng, ghi kết quả của ca này là chưa thử và dùng một ảnh lớn hơn.
+W01–W07 và W09–W10 là nghiệm thu bản chạy. W08 là nghiệm thu quy trình cho người phát triển. Ghi mã commit hoặc SHA-256 gói, SHA-256 model (`runner/models/loai-mui.json.gz`), bản Windows x64, DPI và **PASS/FAIL/PENDING** theo từng ca. Lưu ảnh màn hình nếu có lỗi. Chốt Phase 1 sau khi bản chạy đạt các ca nghiệm thu. Nếu máy phân tích xong trước khi kịp bấm Dừng, ghi kết quả của ca này là chưa thử và dùng một ảnh lớn hơn. Xem [mẫu ghi kết quả](REVIEWER.md#mẫu-ghi-kết-quả).
+
+## So sánh bộ phân tích trước và sau
+
+Chạy `ve_theu.py --plan` trên macOS với cùng model, khổ 80 mm và loại mũi Auto. Bản trước là `2bce62c`. Mỗi ô ghi **màu RGB khác nhau / vùng nguồn / đối tượng dự kiến**. Các mẫu `mau-*.png` là ảnh tổng hợp có trong gói.
+
+| Mẫu | Wilcom trước → sau | PE-DESIGN trước → sau |
+|---|---:|---:|
+| `mau-co-texture.png` | 8 / 150 / 1.651 → **4 / 6 / 6** | 8 / 150 / 1.652 → **4 / 6 / 9** |
+| `mau-phang.png` | 4 / 6 / 6 → 4 / 6 / 6 | 4 / 6 / 9 → 4 / 6 / 9 |
+| `mau-gan-mau.png` | 2 / 3 / 3 → 2 / 3 / 3 | 2 / 3 / 3 → 2 / 3 / 3 |
+| `mau-nhieu-mau.png` | 7 / 8 / 8 → 8 / 8 / 8 | 7 / 8 / 9 → 8 / 8 / 9 |
+| `vi_du.png` | 3 / 3 / 3 → 3 / 3 / 3 | 3 / 3 / 3 → 3 / 3 / 3 |
+| `vi_du.svg` | 3 / 3 / 3 → 3 / 3 / 3 | 3 / 3 / 4 → 3 / 3 / 4 |
+| `nhieu-chi-tiet.png` | 2 / 150 / 150 → 2 / 150 / 150 | 2 / 150 / 151 → 2 / 150 / 151 |
+| `C05.PNG` của bộ mẫu local | 12 / 150 / 891 → 12 / 150 / 891 | 12 / 150 / 998 → 12 / 150 / 998 |
+
+Màu thứ tám trong `mau-nhieu-mau.png` giữ được điểm nhấn đậm nhỏ. Khi ảnh vẫn vượt 150 vùng sau bước gộp, app dùng đường dự phòng đã có để trả bản xem trước kèm cảnh báo giản lược. Kết quả với `gau2.png` cần chạy lại trên ảnh gốc. Các số liệu trong bảng là kết quả hình học của bản xem trước trên macOS. Các ca trên giao diện Windows vẫn chờ xác nhận.
 
 ## Chạy lại bộ test tự động
 
@@ -47,6 +66,8 @@ dotnet test .\winforms\tests\MauTheu.Tests\MauTheu.Tests.csproj -c Debug
 ```
 
 Khi chưa đặt `MAUTHEU_PHASE1_RUNNER`, xUnit bỏ qua các ca tích hợp Python và chạy nhóm unit test. Xem [hướng dẫn run, build và debug](HUONG_DAN_RUN_BUILD_DEBUG.md) để chuẩn bị runner và công cụ trên từng máy.
+
+Nếu có bản gốc `C05.PNG`, thêm `-p:Phase1DetailedArtwork="<đường dẫn tuyệt đối đến C05.PNG>"` vào lệnh `dotnet test` để chạy lại hai ca ảnh nhiều chi tiết với mẫu đó.
 
 ## Các phase tiếp theo
 

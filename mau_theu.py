@@ -21,6 +21,13 @@ class TooManyRegionsError(ValueError):
     pass
 
 
+class ArtworkError(ValueError):
+    def __init__(self, code, message, **parameters):
+        super().__init__(message)
+        self.code = code
+        self.parameters = parameters
+
+
 def read_artwork(path):
     if path.suffix.lower() != ".png":
         raise ValueError("Hãy dùng artwork PNG có nền trong suốt.")
@@ -88,10 +95,11 @@ def measure_region(mask, mm_per_pixel):
     ], distance
 
 
-def extract_regions(args, image=None, *, trim_excess=False):
+def extract_regions(args, image=None, *, trim_excess=False, color_map=None):
     if image is None:
         image = read_artwork(args.image)
-    color_map = segment_colors(image, args.colors)
+    if color_map is None:
+        color_map = segment_colors(image, args.colors)
     _, _, artwork_width, _ = cv2.boundingRect((color_map >= 0).astype(np.uint8))
     mm_per_pixel = args.width_mm / artwork_width
     min_area_px = max(3, math.ceil(args.min_area_mm2 / mm_per_pixel ** 2))
@@ -111,7 +119,7 @@ def extract_regions(args, image=None, *, trim_excess=False):
             groups.append((color_index, color, components, stats, centroids))
 
     if not candidates:
-        raise ValueError("Không tìm thấy vùng đủ lớn. Kiểm tra ảnh, chiều rộng thật và --min-area-mm2.")
+        raise ArtworkError("no_regions", "Không tìm thấy vùng đủ lớn. Kiểm tra ảnh, chiều rộng thật và --min-area-mm2.")
     if len(candidates) > MAX_REGIONS:
         if not trim_excess:
             raise TooManyRegionsError("Ảnh tạo hơn 150 vùng. Hãy dùng logo phẳng hơn hoặc tăng --min-area-mm2.")

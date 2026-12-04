@@ -18,6 +18,7 @@ APPS = {
 TOOLS = {
     "wilcom": {
         "RUN": "Run",
+        "NEEDLE_PATH": "Manual → Single stitch",
         "SATIN": "Complex Fill → Satin",
         "TATAMI": "Complex Fill → Tatami",
     },
@@ -378,7 +379,7 @@ def draw_object(api, app, shape, outline, holes, field, wilcom_angle_only):
     for point in outline:
         api.click(point, canvas=True)
     api.press("enter")
-    if app == "pe-design" or shape.stitch == "RUN":
+    if app == "pe-design" or shape.stitch == "RUN" or shape.needle_path:
         return
     for hole in holes:
         for point in hole:
@@ -397,7 +398,10 @@ def run_drawing(args, shapes, plan):
     with Windows() as api:
         api.target(args.app, args.window_title)
         profile = bound_profile(args.app, api)
-        needed = {"run" if shape.stitch == "RUN" else "fill" for shape in shapes}
+        if args.app == "wilcom" and any(s.needle_path for s in shapes):
+            if "NEEDLE_PATH" not in profile["tools"]:
+                raise AutomationError("Chạy --cai-dat để ghi công cụ Manual của Wilcom cho viền satin.")
+        needed = {"run" if shape.stitch == "RUN" or shape.needle_path else "fill" for shape in shapes}
         for kind in needed:
             if not args.current_thread and not profile["colors"][kind]:
                 raise AutomationError(f"Chưa gán bảng màu {kind}. Dùng --gan-mau hoặc --mau-hien-tai để thử.")
@@ -418,10 +422,13 @@ def run_drawing(args, shapes, plan):
         api.wait_key({9})
         for shape, outline, holes in positioned:
             api.press("esc")
-            for point in profile["tools"][shape.stitch]:
+            tool = shape.stitch
+            if shape.needle_path:
+                tool = "NEEDLE_PATH" if args.app == "wilcom" else "RUN"
+            for point in profile["tools"][tool]:
                 api.click(point)
             if not args.current_thread:
-                kind = "run" if shape.stitch == "RUN" else "fill"
+                kind = "run" if shape.stitch == "RUN" or shape.needle_path else "fill"
                 palette = profile["colors"][kind]
                 for point in palette[nearest_color(shape.color, palette)]:
                     api.click(point)

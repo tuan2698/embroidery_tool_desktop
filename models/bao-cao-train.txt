@@ -1,11 +1,12 @@
 Huấn luyện loại mũi từ dữ liệu PES
 Nhãn được suy từ tọa độ và nhịp mũi, chưa được xác nhận bằng thuộc tính đối tượng.
-PES tìm thấy: 445. Bản trùng byte: 122.
-PES duy nhất đọc được: 323/323. Có vùng để học: 323.
+PES tìm thấy: 529. Bản trùng byte: 122.
+PES duy nhất đọc được: 407/407. Có vùng để học: 407.
 mau_theu: 94 PES tìm thấy, 94 PES duy nhất đọc được, 94 PES có vùng để học.
 mau_theu_2: 25 PES tìm thấy, 25 PES duy nhất đọc được, 25 PES có vùng để học.
 mau_theu_3: 326 PES tìm thấy, 204 PES duy nhất đọc được, 204 PES có vùng để học.
-EMB: 51 file, 22 file chưa thấy PES cùng tên.
+mau_theu_geneva: 84 PES tìm thấy, 84 PES duy nhất đọc được, 84 PES có vùng để học.
+EMB: 105 file, 22 file chưa thấy PES cùng tên.
 Danh sách EMB chưa thấy PES cùng tên:
 - mau_theu_2/BinhSua.EMB
 - mau_theu_2/banhchung.EMB
@@ -29,35 +30,25 @@ Danh sách EMB chưa thấy PES cùng tên:
 - mau_theu_2/rong mat vui.EMB
 - mau_theu_2/ronghong.EMB
 - mau_theu_2/unicorn.EMB
-Vùng được gán nhãn: 3020 · {'TATAMI': 914, 'SATIN': 1944, 'RUN': 162}.
-Đánh giá: 252 nhóm train / 53 nhóm kiểm tra.
-Macro F1 so với nhãn suy: 0.948.
-Macro F1 khi luôn chọn SATIN: 0.248.
-Ảnh ghép theo tên với 147 PES duy nhất. Ảnh được dùng để kiểm tra hình bóng.
+Vùng được gán nhãn: 3625 · {'TATAMI': 1116, 'SATIN': 2313, 'RUN': 196}.
+Trọng số mỗi vùng nguồn mới: 0.75 lần mẫu gốc.
+Đánh giá: 269 nhóm train / 90 nhóm kiểm tra.
+Macro F1 so với nhãn suy: 0.951.
+Macro F1 khi luôn chọn SATIN: 0.269.
+Ảnh ghép theo tên với 231 PES duy nhất. Ảnh được dùng để kiểm tra hình bóng.
 Đối chiếu .jpg: 91 cặp đo được, IoU trung vị 0.932.
 Đối chiếu .png: 56 cặp đo được, IoU trung vị 0.983.
+Đối chiếu .svg: 84 cặp đo được, IoU trung vị 0.941.
 
               precision    recall  f1-score   support
 
-         RUN       1.00      1.00      1.00        65
-       SATIN       0.97      0.92      0.95       297
-      TATAMI       0.85      0.95      0.90       141
+         RUN       1.00      1.00      1.00        39
+       SATIN       0.98      0.93      0.95       667
+      TATAMI       0.85      0.95      0.90       283
 
-    accuracy                           0.94       503
-   macro avg       0.94      0.96      0.95       503
-weighted avg       0.94      0.94      0.94       503
+    accuracy                           0.94       989
+   macro avg       0.94      0.96      0.95       989
+weighted avg       0.94      0.94      0.94       989
 
-Tập kiểm tra chỉ gồm các nhóm mới so với thư mục dữ liệu của model cũ.
-Macro F1 model cũ trên cùng tập kiểm tra: 0.939.
-              precision    recall  f1-score   support
-
-         RUN       1.00      0.97      0.98        65
-       SATIN       0.96      0.93      0.94       297
-      TATAMI       0.86      0.93      0.89       141
-
-    accuracy                           0.93       503
-   macro avg       0.94      0.94      0.94       503
-weighted avg       0.94      0.93      0.93       503
-
-Nhóm giữ lại: 10, 19, 19.., 20.., 3.., 6, B1, B11, B2, BE13, BE14, BE19, BE32, BE39, CONEJO, DV76, K01, K03, K04, K10, K18, MochaBear01, P1, P15, P16, P2, P26, P3, P36, P4, P48, P5, TC02, TC07, TC13, TC15, TC17, b5, cho 5cm, chuot 5 cm, conngua2, conngua9, dinosaurio 2, dinosaurio 3, elefantita, em be cam lá cờ, embegaibo, embetraibo, ho 5 cm, logo, ngua 5cm, p23, trau 5 cm
+Nhóm giữ lại: 13.., 2 coelhos, 2.., 4, 6, A5, B10, B4, B6, BE02, BE03, BE33, BE40, BE44, CUTE133, EPN1217, GAU - TUI LI XI, K02, M36, P12, P19, P2, P31, P40, P45, P47, P51, P6, P7, S20, S28, S33, S39, S42, S56, S58, TC07, TC12, animalitos (105), bear-fluent-hatch, bus-twemoji-hatch, chipmunk-noto-hatch, chuot 5 cm, con meo kity, conho, conkhunglong, conkhunglong1sung, cricket-twemoji-inkstitch, cute164, cute165, cute166, cute173, cute182, cute50, cute51, cute74, cute89, cute93, cute94, dog-face-twemoji-hatch, em be mam cam long den, empty-nest-twemoji-hatch, fallen-leaf-noto-inkstitch, gau dung 10cm, girafa, hair-pick-noto, ho 5 cm, logo192, m11, m80, ngua 5cm, olive-noto-hatch, osito13ALTURA, parrot-twemoji-hatch, penguin-twemoji-inkstitch, phoenix-noto-hatch, pickup-truck-noto-hatch, playkit, rabbit-face-twemoji-hatch, seedling-noto, shamrock-twemoji-inkstitch, spider-noto-hatch, stop-sign-noto-hatch, straight-ruler-twemoji-hatch, strawberry-noto12-hatch, swann-twemoji-inkstitch, tear-off-calendar-fluent-hatch, tulip-noto-hatch, watermelon-twemoji-inkstitch, womans-hat-noto-inkstitch
 Mẫu lỗi: không có

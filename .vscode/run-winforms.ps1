@@ -39,7 +39,7 @@ $debugOutput = Join-Path $projectDirectory 'bin\Debug\net10.0-windows'
 $debugRunner = Join-Path $debugOutput 'runner'
 Copy-Item -LiteralPath $packagedRunner -Destination $debugOutput -Recurse -Force
 
-$runnerSources = @('ve_theu.py', 'mau_theu.py', 'native_shapes.py', 'stitch_engine.py', 'windows_apps.py')
+$runnerSources = @('ve_theu.py', 'mau_theu.py', 'native_shapes.py', 'stitch_engine.py', 'windows_apps.py', 'pes_export.py')
 foreach ($source in $runnerSources) {
     Copy-Item -LiteralPath (Join-Path $workspace $source) -Destination $debugRunner -Force
 }

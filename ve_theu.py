@@ -10,9 +10,9 @@ from xml.etree.ElementTree import ParseError
 
 import cv2
 
-from mau_theu import positive_number
+from mau_theu import ArtworkError, positive_number
 from native_shapes import create_shapes, plan_as_dict
-from stitch_engine import load_model
+from stitch_engine import load_model, source_preview
 from windows_apps import APPS, AutomationError, bind_color, calibrate, run_drawing
 
 
@@ -45,11 +45,14 @@ def fill_angle(value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path, nargs="?", help="PNG hoặc SVG")
-    parser.add_argument("--app", required=True, choices=APPS)
+    parser.add_argument("--app", choices=APPS)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--cai-dat", action="store_true", help="Ghi nút của ba công cụ thêu tại máy Windows")
     mode.add_argument("--gan-mau", type=color_hex, help="Ghi chọn màu chỉ; dùng giá trị #RRGGBB trong ngoặc kép")
     mode.add_argument("--plan", action="store_true", help="In kế hoạch dạng JSON ra màn hình. Chạy được trên Mac.")
+    mode.add_argument("--export-pes", type=Path, help="Xuất file máy thêu Brother PES trực tiếp từ kế hoạch. Chạy được trên Mac và Windows.")
+    mode.add_argument("--source-preview", action="store_true", help="In ảnh PNG và khung artwork dạng JSON.")
+    parser.add_argument("--json-errors", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--loai-mau", choices=("fill", "run"), default="fill")
     parser.add_argument("--width-mm", type=positive_number, help="Bề rộng phần artwork muốn thêu")
     parser.add_argument("--khung-mm", dest="field_mm", type=dimensions, default=(100.0, 100.0),
@@ -68,30 +71,65 @@ def main():
                         help="Wilcom nhảy thẳng tới đặt góc sau khi kết thúc lỗ, bỏ bước điểm vào/ra")
     args = parser.parse_args()
 
-    if sys.platform != "win32" and not args.plan:
-        parser.error("Vẽ và thiết lập công cụ cần Windows. Trên Mac, dùng --plan.")
+    if args.source_preview:
+        if args.image is None:
+            parser.error("Cần đường dẫn ảnh để xem ảnh gốc.")
+    elif args.app is None:
+        parser.error("the following arguments are required: --app")
+    if sys.platform != "win32" and not (args.plan or args.source_preview or args.export_pes):
+        parser.error("Vẽ và thiết lập công cụ cần Windows. Trên Mac, dùng --plan hoặc --export-pes.")
     if args.wilcom_angle_only and args.app != "wilcom":
         parser.error("--wilcom-angle-only dùng cho Wilcom.")
-    if args.fill_angle is not None and args.app == "pe-design" and not args.plan:
+    if args.fill_angle is not None and args.app == "pe-design" and not (args.plan or args.export_pes):
         parser.error("PE-DESIGN hiện áp dụng hướng mũi trong chế độ xem trước. Hướng thật dùng thiết lập của PE-DESIGN.")
+    if args.export_pes is not None and args.export_pes.suffix.lower() != ".pes":
+        parser.error("--export-pes cần đường dẫn có đuôi .pes.")
     setup = args.cai_dat or args.gan_mau
     if setup and (args.image or args.width_mm):
         parser.error("Thiết lập chạy riêng. Bỏ đường dẫn ảnh và --width-mm.")
-    if not setup and (args.image is None or args.width_mm is None or args.width_mm > 400):
+    if not (setup or args.source_preview) and (args.image is None or args.width_mm is None or args.width_mm > 400):
         parser.error("Cần ảnh và --width-mm lớn hơn 0, tối đa 400.")
 
     try:
-        if args.cai_dat:
+        if args.source_preview:
+            print(json.dumps(source_preview(args.image)))
+        elif args.cai_dat:
             calibrate(args.app, args.window_title)
         elif args.gan_mau:
             bind_color(args.app, args.window_title, args.gan_mau, args.loai_mau)
         else:
-            shapes, plan = create_shapes(args, load_model(args.model))
+            try:
+                model = load_model(args.model)
+            except (EOFError, OSError, ValueError, KeyError) as error:
+                raise ArtworkError("model_unavailable", str(error)) from error
+            shapes, plan = create_shapes(args, model)
             if args.plan:
                 print(json.dumps(plan_as_dict(shapes, plan), ensure_ascii=False, indent=2))
+            elif args.export_pes:
+                try:
+                    from pes_export import export_pes, inspect_pes
+                except ModuleNotFoundError as error:
+                    if error.name == "pes_export":
+                        raise ArtworkError(
+                            "pes_export_unavailable",
+                            "Thiếu pes_export.py. Đồng bộ runner từ mã nguồn hoặc giải nén ZIP WinForms mới.",
+                        ) from error
+                    if error.name == "pyembroidery":
+                        raise ArtworkError(
+                            "pes_export_unavailable",
+                            "Thiếu pyembroidery. Dùng ZIP WinForms mới hoặc cài pyembroidery==1.5.1 vào Python đang chạy.",
+                        ) from error
+                    raise
+                export_pes(shapes, args.export_pes)
+                summary = {k: v for k, v in inspect_pes(args.export_pes).items() if k != "segments"}
+                print(json.dumps({"plan": plan, "pes": summary}, ensure_ascii=False, indent=2))
             else:
                 run_drawing(args, shapes, plan)
     except (AutomationError, EOFError, OSError, ValueError, KeyError, cv2.error, ParseError, re.error) as error:
+        if args.json_errors:
+            code = error.code if isinstance(error, ArtworkError) else "analysis_failed"
+            parameters = error.parameters if isinstance(error, ArtworkError) else {}
+            print(json.dumps({"code": code, "parameters": parameters}, ensure_ascii=False))
         parser.exit(1, f"Lỗi: {error}\n")
 
 

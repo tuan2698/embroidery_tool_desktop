@@ -2,6 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <Phase1DetailedArtwork Condition="'$(Phase1DetailedArtwork)' == ''">fixtures/nhieu-chi-tiet.png</Phase1DetailedArtwork>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -9,7 +10,15 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" PrivateAssets="all" />
     <ProjectReference Include="../../src/MauTheu.Infrastructure/MauTheu.Infrastructure.csproj" />
     <None Include="../../../vi_du.png" Link="fixtures/vi_du.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../mau_theu/C05.PNG" Link="fixtures/C05.PNG" CopyToOutputDirectory="PreserveNewest" />
+    <None Remove="fixtures/nhieu-chi-tiet.png" />
+    <None Include="$(Phase1DetailedArtwork)" Link="fixtures/nhieu-chi-tiet.png" CopyToOutputDirectory="Always" />
     <None Update="fixtures/vi_du.svg" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="fixtures/mau-*.png" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../src/MauTheu.WinForms/PreviewTransform.cs" Link="PreviewTransform.cs" />
+    <Compile Include="../../src/MauTheu.WinForms/WorkspaceSplitter.cs" Link="WorkspaceSplitter.cs" />
+    <None Include="../../src/MauTheu.WinForms/Strings*.resx" Link="fixtures/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../src/MauTheu.WinForms/Strings.resx" LogicalName="MauTheu.WinForms.Strings.resources" />
+    <EmbeddedResource Include="../../src/MauTheu.WinForms/Strings.vi.resx" LogicalName="MauTheu.WinForms.Strings.vi.resources" />
   </ItemGroup>
 </Project>
