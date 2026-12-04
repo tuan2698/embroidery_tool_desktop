@@ -103,10 +103,12 @@ Copy-Item -Path ".\dist\WinForms-extracted\runner\*" -Destination $debugRunner -
 Khi sửa Python hoặc thay model trong mã nguồn, đồng bộ các tệp này vào runner Debug để lần chạy tiếp theo dùng nội dung mới.
 
 ```powershell
-$runnerSources = @("ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py")
+$runnerSources = @("ve_theu.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py", "windows_apps.py", "pes_export.py")
 Copy-Item -LiteralPath $runnerSources -Destination $debugRunner -Force
 Copy-Item -LiteralPath .\models\loai-mui.json.gz -Destination (Join-Path $debugRunner "models") -Force
 ```
+
+Để thử `--export-pes` với runner Debug, chuẩn bị runtime từ ZIP WinForms có kèm `pyembroidery` hoặc dùng các lệnh ở mục [thử xuất PES](#thử-xuất-pes-từ-zip-đã-giải-nén).
 
 Bấm **F5** trong Visual Studio. Đặt breakpoint ở `MainForm.Analyze` để xem dữ liệu từ giao diện, `PythonPreviewEngine.BuildCommand` để xem tham số gọi model, hoặc `PythonPlanContract.Decode` để xem kết quả trả về. Muốn khởi động bản Debug từ PowerShell, dùng lệnh sau.
 
