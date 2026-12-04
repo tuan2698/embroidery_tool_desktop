@@ -60,10 +60,15 @@ dotnet build winforms/MauTheu.slnx -c Debug
 
 Cần có `dist/Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`. Script dùng Python runtime Windows trong ZIP này, rồi lấy mã Python và model hiện tại từ workspace. Nếu ZIP nằm ở vị trí khác, truyền `--runtime-zip` với đường dẫn phù hợp. [Tùy chọn dotnet publish](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-publish)
 
+Tải wheel `pyembroidery-1.5.1-py2.py3-none-any.whl` vào `dist`. Wheel dùng giấy phép MIT và có SHA-256 `bdc63706986d42fd80efb3541e0995e452eb071f36bccd9ecb4d07bf33307c79`. Script kiểm tra checksum rồi chép thư viện và giấy phép vào runtime Windows. Bước đóng gói dùng file đã tải và chạy offline. [Wheel trên PyPI](https://pypi.org/project/pyembroidery/1.5.1/#files)
+
 ```sh
+.venv/bin/python -m pip download --no-deps --only-binary=:all: \
+  --dest dist pyembroidery==1.5.1
 dotnet publish winforms/src/MauTheu.WinForms/MauTheu.WinForms.csproj \
   -c Release -r win-x64 --self-contained true -o dist/WinForms-build
-.venv/bin/python -B winforms/package.py --publish-dir dist/WinForms-build
+.venv/bin/python -B winforms/package.py --publish-dir dist/WinForms-build \
+  --pyembroidery-wheel dist/pyembroidery-1.5.1-py2.py3-none-any.whl
 ```
 
 Nếu dùng SDK giải nén vào một thư mục riêng và script không tự tìm được thông báo bản quyền .NET, truyền `--dotnet-root` trỏ vào thư mục có `LICENSE.txt` và `ThirdPartyNotices.txt`. Gói kết quả là `dist/Mau-Theu-WinForms-x64.zip`.
@@ -122,11 +127,11 @@ F5 theo dõi tiến trình C#. Model chạy trong một tiến trình Python ri�
 
 ### Publish từ Windows
 
-Dùng cùng đích `win-x64`. Lệnh đóng gói bên dưới dùng Python đi kèm đã giải nén ở bước Debug. Script mặc định lấy runtime từ `dist\Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`.
+Dùng cùng đích `win-x64`. Đặt wheel đã tải ở mục trên vào `dist`. Lệnh đóng gói bên dưới dùng Python đi kèm đã giải nén ở bước Debug. Script mặc định lấy runtime từ `dist\Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip`.
 
 ```powershell
 dotnet publish .\winforms\src\MauTheu.WinForms\MauTheu.WinForms.csproj -c Release -r win-x64 --self-contained true -o .\dist\WinForms-build
-& .\dist\WinForms-extracted\runner\runtime\python.exe -B .\winforms\package.py --publish-dir .\dist\WinForms-build
+& .\dist\WinForms-extracted\runner\runtime\python.exe -B .\winforms\package.py --publish-dir .\dist\WinForms-build --pyembroidery-wheel .\dist\pyembroidery-1.5.1-py2.py3-none-any.whl
 ```
 
 ## Kiểm tra khi gặp lỗi
