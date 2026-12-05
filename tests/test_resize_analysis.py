@@ -170,6 +170,98 @@ class ResizeAnalysisTests(unittest.TestCase):
                     ]
                     self.assertTrue(dark_mouth_segs, f"Missing dark mouth stitches in reopened PES at {width} mm")
 
+    def test_dark_matte_removed_background_does_not_mint_false_exterior_outline(self):
+        # Light-edged motif antialiased against a dark opaque matte background (12, 12, 16),
+        # with >150 interior texture speckles forcing compact_color_map, plus a legitimate
+        # dark eye and thin 2 px interior mouth.
+        hi = np.full((520, 520, 3), (12, 12, 16), dtype=np.uint8)
+        cv2.circle(hi, (260, 260), 200, (240, 242, 248), -1, cv2.LINE_AA)
+        dark_matte = cv2.resize(hi, (260, 260), interpolation=cv2.INTER_AREA)
+        edge_band = np.zeros((260, 260), dtype=np.uint8)
+        cv2.circle(edge_band, (130, 130), 100, 1, 4)
+        blurred = cv2.GaussianBlur(dark_matte, (5, 5), 1.3)
+        dark_matte[edge_band > 0] = blurred[edge_band > 0]
+        for y in range(56, 204, 8):
+            for x in range(56, 204, 8):
+                if (x - 130) ** 2 + (y - 130) ** 2 < 78 ** 2:
+                    dark_matte[y:y + 2, x:x + 2] = (140, 180, 225)
+        cv2.circle(dark_matte, (105, 115), 14, (20, 20, 24), -1, cv2.LINE_AA)
+        cv2.line(dark_matte, (118, 148), (146, 148), (20, 20, 24), 2, cv2.LINE_AA)
+
+        # Transparent PNG with a legitimate thin 2 px dark exterior border + interior marks.
+        alpha_im = np.zeros((260, 260, 4), dtype=np.uint8)
+        cv2.circle(alpha_im, (130, 130), 100, (240, 242, 248, 255), -1, cv2.LINE_AA)
+        for y in range(56, 204, 8):
+            for x in range(56, 204, 8):
+                if (x - 130) ** 2 + (y - 130) ** 2 < 78 ** 2:
+                    alpha_im[y:y + 2, x:x + 2] = (140, 180, 225, 255)
+        cv2.circle(alpha_im, (130, 130), 99, (20, 20, 24, 255), 2, cv2.LINE_AA)
+        cv2.circle(alpha_im, (105, 115), 14, (20, 20, 24, 255), -1, cv2.LINE_AA)
+        cv2.line(alpha_im, (118, 148), (146, 148), (20, 20, 24, 255), 2, cv2.LINE_AA)
+
+        # Dark-matte PNG with a legitimate distinct dark silhouette border.
+        hi_sil = hi.copy()
+        cv2.circle(hi_sil, (260, 260), 196, (90, 28, 18), 10, cv2.LINE_AA)
+        sil_im = cv2.resize(hi_sil, (260, 260), interpolation=cv2.INTER_AREA)
+        sil_blur = cv2.GaussianBlur(sil_im, (5, 5), 1.3)
+        sil_im[edge_band > 0] = sil_blur[edge_band > 0]
+        for y in range(56, 204, 8):
+            for x in range(56, 204, 8):
+                if (x - 130) ** 2 + (y - 130) ** 2 < 78 ** 2:
+                    sil_im[y:y + 2, x:x + 2] = (140, 180, 225)
+        cv2.circle(sil_im, (105, 115), 14, (20, 20, 24), -1, cv2.LINE_AA)
+        cv2.line(sil_im, (118, 148), (146, 148), (20, 20, 24), 2, cv2.LINE_AA)
+
+        def shape_span(shape):
+            xs = [pt[0] for pt in shape.outline]
+            ys = [pt[1] for pt in shape.outline]
+            return max(max(xs) - min(xs), max(ys) - min(ys))
+
+        with TemporaryDirectory() as directory:
+            matte_path = Path(directory) / "dark_matte.png"
+            alpha_path = Path(directory) / "alpha_border.png"
+            sil_path = Path(directory) / "dark_silhouette.png"
+            self.assertTrue(cv2.imwrite(str(matte_path), dark_matte))
+            self.assertTrue(cv2.imwrite(str(alpha_path), alpha_im))
+            self.assertTrue(cv2.imwrite(str(sil_path), sil_im))
+
+            # 1) Dark matte with auto background removal: no false exterior dark outline,
+            #    while both interior dark eye and 2 px mouth survive.
+            with patch("stitch_engine.compact_color_map", wraps=compact_color_map) as compact:
+                shapes, summary = create_shapes(options(matte_path, 80, "pe-design", plan_for_pes=True), TEST_MODEL)
+                compact.assert_called_once()
+            self.assertEqual(2, summary["colors"])
+            dark = [s for s in shapes if int(s.color[1:3], 16) < 80]
+            self.assertEqual(2, len(dark))
+            self.assertTrue(all(shape_span(s) < 20.0 for s in dark),
+                            f"Spurious exterior dark outline minted: {[shape_span(s) for s in dark]}")
+
+            # 2) Same dark-matte PNG with explicit --background keep: background & thin mouth kept.
+            keep_opts = options(matte_path, 80, "pe-design", plan_for_pes=True)
+            keep_opts.background = "keep"
+            with patch("stitch_engine.compact_color_map", wraps=compact_color_map) as compact:
+                keep_shapes, _ = create_shapes(keep_opts, TEST_MODEL)
+                compact.assert_called_once()
+            keep_dark = [s for s in keep_shapes if int(s.color[1:3], 16) < 80]
+            self.assertTrue(any(shape_span(s) > 70.0 for s in keep_dark))
+            self.assertTrue(any(shape_span(s) < 15.0 for s in keep_dark))
+
+            # 3) Transparent PNG: legitimate thin 2 px exterior dark border still preserved.
+            with patch("stitch_engine.compact_color_map", wraps=compact_color_map) as compact:
+                alpha_shapes, _ = create_shapes(options(alpha_path, 80, "pe-design", plan_for_pes=True), TEST_MODEL)
+                compact.assert_called_once()
+            alpha_dark = [s for s in alpha_shapes if int(s.color[1:3], 16) < 80]
+            self.assertTrue(any(shape_span(s) > 70.0 for s in alpha_dark))
+
+            # 4) Dark matte with legitimate distinct dark silhouette: silhouette + interior marks preserved.
+            with patch("stitch_engine.compact_color_map", wraps=compact_color_map) as compact:
+                sil_shapes, summary = create_shapes(options(sil_path, 80, "pe-design", plan_for_pes=True), TEST_MODEL)
+                compact.assert_called_once()
+            self.assertEqual(3, summary["colors"])
+            sil_dark = [s for s in sil_shapes if int(s.color[1:3], 16) < 100]
+            self.assertTrue(any(shape_span(s) > 70.0 for s in sil_dark))
+            self.assertGreaterEqual(len(sil_dark), 3)
+
     def test_small_solid_detail_and_fine_line_survive_reviewed_pes_at_two_widths(self):
         pixels = np.zeros((430, 540, 4), dtype=np.uint8)
         cv2.ellipse(pixels, (270, 214), (244, 174), 0, 0, 360, (170, 210, 235, 255), -1)

@@ -692,7 +692,7 @@ def smooth_visible_colors(image, width_mm):
     return smoothed
 
 
-def compact_color_map(image, max_colors):
+def compact_color_map(image, max_colors, background_color=None):
     """Recover flat thread colors from locally uniform interiors of noisy illustrations."""
     bgr = cv2.medianBlur(image[:, :, :3], 3)
     lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
@@ -745,11 +745,11 @@ def compact_color_map(image, max_colors):
         labels[visible & ~trusted] = lookup[closest[visible & ~trusted]]
     labels[~visible] = -1
     _reduce_palette(labels, image, max_colors)
-    _preserve_thin_dark_strokes(labels, image, visible)
+    _preserve_thin_dark_strokes(labels, image, visible, background_color=background_color)
     return labels
 
 
-def _preserve_thin_dark_strokes(labels, image, visible):
+def _preserve_thin_dark_strokes(labels, image, visible, background_color=None):
     """Restore connected 1.5-2 px high-contrast dark strokes eroded by compact core filtering."""
     active = [int(color) for color in np.unique(labels[visible])]
     if len(active) < 2:
@@ -780,6 +780,29 @@ def _preserve_thin_dark_strokes(labels, image, visible):
     if not candidates.any():
         return
 
+    if background_color is not None:
+        bg_bgr = np.asarray(background_color, dtype=np.float32)
+        kernel7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        near_bg = cv2.dilate((~visible).astype(np.uint8), kernel7,
+                             borderType=cv2.BORDER_CONSTANT, borderValue=1) > 0
+        exterior = candidates & near_bg
+        if exterior.any():
+            raw_bgr = image[:, :, :3].astype(np.float32)
+            dark_set = set(dark_ids)
+            for color in active:
+                if color in dark_set:
+                    continue
+                selected = exterior & (labels == color)
+                if not selected.any():
+                    continue
+                assigned_bgr = np.median(raw_bgr[labels == color], axis=0)
+                coords = np.nonzero(selected)
+                blended = _segment_distance_srgb(raw_bgr[coords], assigned_bgr, bg_bgr) <= 20.0
+                if blended.any():
+                    candidates[coords[0][blended], coords[1][blended]] = False
+        if not candidates.any():
+            return
+
     count, components, stats, _ = cv2.connectedComponentsWithStats(candidates.astype(np.uint8), connectivity=8)
     for index in range(1, count):
         area = int(stats[index, cv2.CC_STAT_AREA])
@@ -808,7 +831,7 @@ def artwork_regions(args):
                                      complexity_area_px=3 if raster else None)
     except TooManyRegionsError:
         if raster:
-            compact = compact_color_map(image, color_count)
+            compact = compact_color_map(image, color_count, background_color=background_color)
             if compact is not None:
                 try:
                     _, regions = extract_regions(options, image, color_map=compact, recover_thin=recover_thin)
