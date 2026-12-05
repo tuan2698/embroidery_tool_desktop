@@ -262,6 +262,56 @@ class ResizeAnalysisTests(unittest.TestCase):
             self.assertTrue(any(shape_span(s) > 70.0 for s in sil_dark))
             self.assertGreaterEqual(len(sil_dark), 3)
 
+    def test_compact_thin_dark_stroke_recovery_excludes_interior_foreground_aa_halo(self):
+        # Textured light fill adjacent to a very dark circle plus an unrelated medium-dark
+        # palette square: interior AA transition pixels around the dark circle must NOT be
+        # painted with the unrelated medium-dark label, while a genuine thin dark mouth eroded
+        # by compact_color_map is still restored.
+        img = np.zeros((280, 280, 4), dtype=np.uint8)
+        cv2.circle(img, (140, 140), 120, (242, 245, 248, 255), -1)
+        for y in range(44, 236, 8):
+            for x in range(44, 236, 8):
+                if (x - 140) ** 2 + (y - 140) ** 2 < 102 ** 2:
+                    img[y:y + 2, x:x + 2] = (140, 180, 225, 255)
+
+        dark_center = (102, 130)
+        cv2.circle(img, dark_center, 34, (10, 12, 14, 255), -1)
+        yy, xx = np.ogrid[:280, :280]
+        dist_c = np.sqrt((xx - dark_center[0]) ** 2 + (yy - dark_center[1]) ** 2)
+        ramp = (dist_c >= 33.5) & (dist_c <= 36.5)
+        t = np.clip((dist_c[ramp] - 33.5) / 3.0, 0.0, 1.0)[:, None]
+        img[ramp, :3] = np.round(
+            (1.0 - t) * np.array([10.0, 12.0, 14.0]) + t * np.array([242.0, 245.0, 248.0])
+        ).astype(np.uint8)
+
+        # Unrelated medium-dark patch (Lab L < 120) on the right side (x > 0 in mm).
+        cv2.rectangle(img, (175, 105), (225, 155), (100, 102, 104, 255), -1)
+        # Genuine thin 1 px dark mouth below (eroded by compact_color_map, must be restored).
+        cv2.line(img, (120, 205), (165, 205), (10, 12, 14, 255), 1)
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "interior_aa_halo.png"
+            self.assertTrue(cv2.imwrite(str(path), img))
+            with patch("stitch_engine.compact_color_map", wraps=compact_color_map) as compact:
+                shapes, _ = create_shapes(options(path, 80, "pe-design", plan_for_pes=True), TEST_MODEL)
+                compact.assert_called_once()
+
+        def center_x(shape):
+            xs = [pt[0] for pt in shape.outline]
+            return 0.5 * (min(xs) + max(xs))
+
+        # No medium-dark (#40..#85 luma) halo may be minted on the left around the dark circle (cx < 0).
+        medium_dark = [s for s in shapes if 65 <= int(s.color[1:3], 16) <= 135]
+        self.assertEqual(1, len(medium_dark),
+                         f"Expected only the right-side medium-dark square, got {[(s.color, s.stitch, round(center_x(s), 1)) for s in medium_dark]}")
+        self.assertGreater(center_x(medium_dark[0]), 10.0)
+
+        # Both the very dark circle and the genuine thin dark mouth must survive.
+        very_dark = [s for s in shapes if int(s.color[1:3], 16) < 45]
+        self.assertEqual(2, len(very_dark))
+        self.assertTrue(any(s.stitch == "RUN" for s in very_dark))
+        self.assertTrue(any(s.stitch != "RUN" for s in very_dark))
+
     def test_small_solid_detail_and_fine_line_survive_reviewed_pes_at_two_widths(self):
         pixels = np.zeros((430, 540, 4), dtype=np.uint8)
         cv2.ellipse(pixels, (270, 214), (244, 174), 0, 0, 360, (170, 210, 235, 255), -1)

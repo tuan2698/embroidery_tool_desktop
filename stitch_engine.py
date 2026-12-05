@@ -780,26 +780,59 @@ def _preserve_thin_dark_strokes(labels, image, visible, background_color=None):
     if not candidates.any():
         return
 
+    raw_bgr = image[:, :, :3].astype(np.float32)
+    bgr_tones = {color: np.median(raw_bgr[labels == color], axis=0) for color in active}
+    dark_set = set(dark_ids)
+    kernel7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+
     if background_color is not None:
         bg_bgr = np.asarray(background_color, dtype=np.float32)
-        kernel7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
         near_bg = cv2.dilate((~visible).astype(np.uint8), kernel7,
                              borderType=cv2.BORDER_CONSTANT, borderValue=1) > 0
         exterior = candidates & near_bg
         if exterior.any():
-            raw_bgr = image[:, :, :3].astype(np.float32)
-            dark_set = set(dark_ids)
             for color in active:
                 if color in dark_set:
                     continue
                 selected = exterior & (labels == color)
                 if not selected.any():
                     continue
-                assigned_bgr = np.median(raw_bgr[labels == color], axis=0)
                 coords = np.nonzero(selected)
-                blended = _segment_distance_srgb(raw_bgr[coords], assigned_bgr, bg_bgr) <= 20.0
+                blended = _segment_distance_srgb(raw_bgr[coords], bgr_tones[color], bg_bgr) <= 20.0
                 if blended.any():
                     candidates[coords[0][blended], coords[1][blended]] = False
+        if not candidates.any():
+            return
+
+    # Reject interior antialiased blends between two foreground colors when they match an
+    # unrelated dark palette label (`best_dark_id != other`), avoiding spurious dark halos.
+    if len(active) >= 3:
+        near_other = {
+            other: cv2.dilate(
+                (labels == other).astype(np.uint8), kernel7,
+                borderType=cv2.BORDER_CONSTANT, borderValue=0) > 0
+            for other in active
+        }
+        for color in active:
+            if color in dark_set:
+                continue
+            cand_color = candidates & (labels == color)
+            if not cand_color.any():
+                continue
+            assigned_bgr = bgr_tones[color]
+            for other, near_mask in near_other.items():
+                if other == color:
+                    continue
+                selected = cand_color & near_mask & (best_dark_id != other)
+                if not selected.any():
+                    continue
+                coords = np.nonzero(selected)
+                blended = _segment_distance_srgb(raw_bgr[coords], assigned_bgr, bgr_tones[other]) <= 20.0
+                if blended.any():
+                    candidates[coords[0][blended], coords[1][blended]] = False
+                    cand_color[coords[0][blended], coords[1][blended]] = False
+                    if not cand_color.any():
+                        break
         if not candidates.any():
             return
 
