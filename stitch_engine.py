@@ -745,7 +745,53 @@ def compact_color_map(image, max_colors):
         labels[visible & ~trusted] = lookup[closest[visible & ~trusted]]
     labels[~visible] = -1
     _reduce_palette(labels, image, max_colors)
+    _preserve_thin_dark_strokes(labels, image, visible)
     return labels
+
+
+def _preserve_thin_dark_strokes(labels, image, visible):
+    """Restore connected 1.5-2 px high-contrast dark strokes eroded by compact core filtering."""
+    active = [int(color) for color in np.unique(labels[visible])]
+    if len(active) < 2:
+        return
+    raw_lab = cv2.cvtColor(image[:, :, :3], cv2.COLOR_BGR2LAB).astype(np.float32)
+    tones = {color: np.median(raw_lab[labels == color], axis=0) for color in active}
+    dark_ids = [color for color, tone in tones.items() if tone[0] < 120.0]
+    if not dark_ids:
+        return
+
+    assigned_lab = np.zeros_like(raw_lab)
+    for color, tone in tones.items():
+        assigned_lab[labels == color] = tone
+    dist_assigned = np.linalg.norm(raw_lab - assigned_lab, axis=2)
+
+    best_dark_dist = np.full(visible.shape, np.inf, dtype=np.float32)
+    best_dark_id = np.full(visible.shape, -1, dtype=labels.dtype)
+    for color in dark_ids:
+        dist = np.linalg.norm(raw_lab - tones[color], axis=2)
+        better = dist < best_dark_dist
+        best_dark_dist[better] = dist[better]
+        best_dark_id[better] = color
+
+    is_dark = np.isin(labels, dark_ids)
+    candidates = (visible & ~is_dark & (best_dark_dist < 85.0)
+                  & (best_dark_dist < dist_assigned - 20.0)
+                  & (raw_lab[:, :, 0] < assigned_lab[:, :, 0] - 40.0))
+    if not candidates.any():
+        return
+
+    count, components, stats, _ = cv2.connectedComponentsWithStats(candidates.astype(np.uint8), connectivity=8)
+    for index in range(1, count):
+        area = int(stats[index, cv2.CC_STAT_AREA])
+        span = max(int(stats[index, cv2.CC_STAT_WIDTH]), int(stats[index, cv2.CC_STAT_HEIGHT]))
+        if area < 10 or span < 6:
+            continue
+        x, y, width, height, _ = stats[index]
+        rows = slice(y, y + height)
+        cols = slice(x, x + width)
+        mask = components[rows, cols] == index
+        if float(np.median(best_dark_dist[rows, cols][mask])) <= 45.0:
+            labels[rows, cols][mask] = best_dark_id[rows, cols][mask]
 
 
 def artwork_regions(args):

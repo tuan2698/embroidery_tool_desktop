@@ -108,6 +108,68 @@ class ResizeAnalysisTests(unittest.TestCase):
             self.assertEqual(1, len(pes_plan["shapes"]))
             self.assertEqual(1, len(pes_plan["shapes"][0]["holes"]))
 
+    def test_compact_color_map_preserves_thin_antialiased_dark_facial_strokes_without_speckles(self):
+        # 280x220 pastel motif with >150 texture speckles (forcing compact_color_map),
+        # a thick dark outer ring (dark tone in palette), two anti-aliased 1.5-2px interior
+        # dark facial marks, and isolated 1-2px dark noise speckles that must stay suppressed.
+        pixels = np.zeros((220, 280, 4), dtype=np.uint8)
+        cv2.ellipse(pixels, (140, 110), (118, 90), 0, 0, 360, (240, 220, 232, 255), -1)
+        # High-frequency contrasting speckles (>150 components) that force compact_color_map.
+        for y in range(44, 176, 8):
+            for x in range(48, 232, 10):
+                pixels[y:y + 2, x:x + 2] = (170, 145, 210, 255)
+        cv2.ellipse(pixels, (140, 110), (118, 90), 0, 0, 360, (28, 24, 58, 255), 5, cv2.LINE_AA)
+        # Two intentional anti-aliased ~1.5-2 px facial marks (closed eyelash + small Y-mouth).
+        cv2.ellipse(pixels, (104, 102), (16, 8), 0, 15, 165, (24, 22, 54, 255), 2, cv2.LINE_AA)
+        cv2.line(pixels, (134, 120), (140, 127), (24, 22, 54, 255), 2, cv2.LINE_AA)
+        cv2.line(pixels, (146, 120), (140, 127), (24, 22, 54, 255), 2, cv2.LINE_AA)
+        cv2.line(pixels, (140, 127), (140, 136), (24, 22, 54, 255), 2, cv2.LINE_AA)
+        # Isolated 1x1 and 1x2 dark noise speckles inside the face that must NOT be restored.
+        for sx, sy in ((80, 72), (195, 76), (175, 148), (92, 152)):
+            pixels[sy, sx:sx + 2] = (24, 22, 54, 255)
+
+        with TemporaryDirectory() as directory:
+            image = Path(directory) / "facial_strokes.png"
+            self.assertTrue(cv2.imwrite(str(image), pixels))
+            color_map = compact_color_map(pixels, 12)
+            self.assertIsNotNone(color_map)
+            # Only 2 colors (pastel fill + dark outline/facial marks), no extra palette drift.
+            self.assertEqual(2, len(np.unique(color_map[color_map >= 0])))
+            dark_label = int(color_map[20, 140])
+            # Both facial marks survive in compact_color_map; isolated 1x2 speckles are erased.
+            self.assertGreater(int(np.count_nonzero(color_map[102:114, 86:122] == dark_label)), 15)
+            self.assertGreater(int(np.count_nonzero(color_map[118:138, 132:149] == dark_label)), 15)
+            for sx, sy in ((80, 72), (195, 76), (175, 148), (92, 152)):
+                self.assertNotEqual(dark_label, int(color_map[sy, sx]))
+
+            # Verify compact_color_map runs end-to-end and reopened PES covers the restored facial marks.
+            for width in (40, 80):
+                with self.subTest(width=width), patch("stitch_engine.compact_color_map", wraps=compact_color_map) as compact:
+                    shapes, summary = create_shapes(options(image, width, "pe-design", plan_for_pes=True), TEST_MODEL)
+                    compact.assert_called_once()
+                    self.assertEqual(2, summary["colors"])
+                    review = plan_as_dict(shapes, summary) | {"target": "pe-design"}
+                    dest = image.with_name(f"facial_{width}.pes")
+                    result = subprocess.run(
+                        [sys.executable, "-B", str(ROOT / "approved_drawing.py"), "--app", "pe-design",
+                         "--export-pes", str(dest)], input=json.dumps(review) + "\n", text=True,
+                        capture_output=True, check=True, timeout=30)
+                    self.assertEqual("completed", json.loads(result.stdout)["stage"])
+                    stitches = inspect_pes(dest)
+                    self.assertEqual(0, stitches["zero_len_stitches"])
+                    self.assertAlmostEqual(width, stitches["width_mm"], delta=1.0)
+                    # Check dark stitches exist in the mouth region near design center-bottom.
+                    scale = width / 241.0
+                    mouth_y_lo, mouth_y_hi = (116 - 110) * scale, (140 - 110) * scale
+                    mouth_x_lo, mouth_x_hi = (130 - 140) * scale, (150 - 140) * scale
+                    dark_mouth_segs = [
+                        seg for seg in stitches["segments"]
+                        if int(seg[0][1:3], 16) < 90
+                        and mouth_x_lo <= 0.5 * (seg[1][0] + seg[2][0]) <= mouth_x_hi
+                        and mouth_y_lo <= 0.5 * (seg[1][1] + seg[2][1]) <= mouth_y_hi
+                    ]
+                    self.assertTrue(dark_mouth_segs, f"Missing dark mouth stitches in reopened PES at {width} mm")
+
     def test_small_solid_detail_and_fine_line_survive_reviewed_pes_at_two_widths(self):
         pixels = np.zeros((430, 540, 4), dtype=np.uint8)
         cv2.ellipse(pixels, (270, 214), (244, 174), 0, 0, 360, (170, 210, 235, 255), -1)
