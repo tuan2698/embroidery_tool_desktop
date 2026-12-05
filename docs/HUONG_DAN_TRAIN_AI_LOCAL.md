@@ -136,7 +136,7 @@ Windows PowerShell dùng `& $python -B ve_theu.py` với cùng tham số và `Ge
 
 ### Xác minh model khi đóng gói
 
-Lệnh `winforms/package.py` mặc định dùng cặp đã khóa trong Git và kiểm tra cả checksum lẫn số PES và vùng. Gói thử nghiệm với ứng viên dùng thêm `--model-run "$TRAIN_RUN/selected"`. Script xác minh model, baseline, report và ID lần train trước khi chọn model ứng viên cho runtime. ZIP chứa `runner/models/model-package.json` với trạng thái `experimental` cùng SHA-256 các file đã đưa vào gói. Dùng thông tin này để đối chiếu byte sau khi giải nén.
+Lệnh `winforms/package.py` mặc định dùng cặp đã khóa trong Git và kiểm tra cả checksum lẫn số PES và vùng. Với checkout Windows cũ có CRLF, script đổi xuống dòng về LF trong bản báo cáo mặc định đưa vào gói để khớp byte đã khóa. Gói thử nghiệm với ứng viên dùng thêm `--model-run "$TRAIN_RUN/selected"`. Script xác minh model, baseline, report và ID lần train trước khi chọn model ứng viên cho runtime. ZIP chứa `runner/models/model-package.json` với trạng thái `experimental` cùng SHA-256 các file đã đưa vào gói. Dùng thông tin này để đối chiếu byte sau khi giải nén.
 
 Khi chủ sản phẩm đã duyệt ứng viên, dùng `--commercial --model-run "$TRAIN_RUN/selected" --acceptance "$TRAIN_RUN/acceptance.json" --release-approval approval.json` cùng các [tham số đóng gói Windows](../HUONG_DAN_RUN_BUILD_DEBUG.md#publish-windows-từ-macos). Hồ sơ `approval.json` chứa:
 

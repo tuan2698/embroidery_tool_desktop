@@ -187,6 +187,20 @@ class ModelPipelineTests(unittest.TestCase):
         self.assertEqual(record["artifacts"], {name: digest(profiles[name]) for name in (MODEL, REPORT)})
         self.assertEqual("experimental", json.loads(profiles[PACKAGE])["kind"])
 
+    def test_legacy_windows_checkout_packages_canonical_report_bytes(self):
+        for name in (MODEL, LEGACY):
+            (self.root / name).write_bytes((ROOT / "models" / name).read_bytes())
+        report = (ROOT / "models" / REPORT).read_bytes()
+        windows_report = report.replace(b"\n", b"\r\n")
+        self.assertNotEqual(report, windows_report)
+        (self.root / REPORT).write_bytes(windows_report)
+        files = package_model_files(self.root, experimental_default=True)
+        self.assertEqual(report, files[REPORT])
+        self.assertEqual(windows_report, (self.root / REPORT).read_bytes())
+        (self.root / REPORT).write_bytes(windows_report + b"Changed content\r\n")
+        with self.assertRaisesRegex(ValueError, "Artifact SHA-256 mismatch"):
+            package_model_files(self.root, experimental_default=True)
+
     def test_approval_checks_exact_run_and_acceptance_hashes(self):
         # Isolated schema fixture only. No file is trained, packaged or presented as approved data.
         manifest_sha = digest(b"manifest schema fixture")

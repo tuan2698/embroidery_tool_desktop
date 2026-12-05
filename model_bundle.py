@@ -56,12 +56,14 @@ def read_record(path):
     return document, data
 
 
-def read_artifacts(directory, expected, names):
+def read_artifacts(directory, expected, names, *, normalize_legacy_report=False):
     if not isinstance(expected, dict) or set(expected) != set(names):
         raise ValueError("Record must identify every required artifact by SHA-256.")
     artifacts = {}
     for name in names:
         payload = (directory / name).read_bytes()
+        if normalize_legacy_report and name == REPORT:
+            payload = payload.replace(b"\r\n", b"\n")
         if digest(payload) != expected[name]:
             raise ValueError(f"Artifact SHA-256 mismatch for {name}.")
         artifacts[name] = payload
@@ -72,7 +74,7 @@ def legacy_bundle(directory):
     record, data = read_record(directory / LEGACY)
     if record.get("kind") != "legacy-experimental" or not has_text(record.get("source_commit")):
         raise ValueError("Expected the pinned experimental model pair.")
-    files = read_artifacts(directory, record.get("artifacts"), (MODEL, REPORT))
+    files = read_artifacts(directory, record.get("artifacts"), (MODEL, REPORT), normalize_legacy_report=True)
     source = read_object(gzip.decompress(files[MODEL]), MODEL)["source"]
     report = files[REPORT].decode("utf-8")
     counts = (re.search(r"(?m)^PES duy nhất đọc được:.*Có vùng để học: (\d+)\.", report),
