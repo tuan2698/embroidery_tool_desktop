@@ -52,6 +52,7 @@ def main():
     mode.add_argument("--plan", action="store_true", help="In kế hoạch dạng JSON ra màn hình. Chạy được trên Mac.")
     mode.add_argument("--export-pes", type=Path, help="Xuất file máy thêu Brother PES trực tiếp từ kế hoạch. Chạy được trên Mac và Windows.")
     mode.add_argument("--source-preview", action="store_true", help="In ảnh PNG và khung artwork dạng JSON.")
+    parser.add_argument("--plan-for-pes", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--json-errors", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--loai-mau", choices=("fill", "run"), default="fill")
     parser.add_argument("--width-mm", type=positive_number, help="Bề rộng phần artwork muốn thêu")
@@ -70,6 +71,9 @@ def main():
     parser.add_argument("--wilcom-angle-only", action="store_true",
                         help="Wilcom nhảy thẳng tới đặt góc sau khi kết thúc lỗ, bỏ bước điểm vào/ra")
     args = parser.parse_args()
+
+    if args.plan_for_pes and not args.plan:
+        parser.error("--plan-for-pes cần --plan.")
 
     if args.source_preview:
         if args.image is None:

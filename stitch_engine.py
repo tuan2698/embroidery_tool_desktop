@@ -16,6 +16,7 @@ from mau_theu import ArtworkError, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsErr
 
 
 MAX_COLOR_CLUSTERS = 12
+NORMAL_DESIGN_WIDTH_MM = 80.0
 
 
 def rasterize_svg(path):
@@ -199,11 +200,12 @@ def group_colors(counts, compatible):
     return groups
 
 
-def flatten_texture(labels, groups, lab, width_mm):
+def flatten_texture(labels, groups, lab, width_mm=NORMAL_DESIGN_WIDTH_MM):
     """Merge interleaved shades within each connected patch of the motif."""
     color_count = len(lab)
     counts = np.bincount(labels[labels >= 0], minlength=color_count)
-    radius = max(1, min(12, round(0.65 * labels.shape[1] / width_mm)))
+    # Detect source raster texture at the nominal design width so shrinking cannot erase real features.
+    radius = max(1, min(12, round(0.65 * labels.shape[1] / NORMAL_DESIGN_WIDTH_MM)))
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
     fragmented = set()
     contacts = np.zeros((color_count, color_count), dtype=np.int32)
@@ -680,7 +682,7 @@ def running_paths(mask, mm_per_pixel):
 
 def smooth_visible_colors(image, width_mm):
     # Average foreground colors without letting transparent pixels bleed into the artwork.
-    sigma = min(6.0, 0.40 * image.shape[1] / width_mm)
+    sigma = min(6.0, 0.40 * image.shape[1] / max(width_mm, NORMAL_DESIGN_WIDTH_MM))
     visible = (image[:, :, 3] >= OPAQUE_ALPHA).astype(np.float32)
     weights = cv2.GaussianBlur(visible, (0, 0), sigma)
     colors = cv2.GaussianBlur(image[:, :, :3] * visible[:, :, None], (0, 0), sigma)
@@ -750,17 +752,20 @@ def artwork_regions(args):
     image, background_color = _read_artwork(args.image, args.background)
     options = SimpleNamespace(width_mm=args.width_mm, min_area_mm2=args.min_area_mm2)
     raster = args.image.suffix.lower() == ".png"
+    recover_thin = (args.width_mm < NORMAL_DESIGN_WIDTH_MM and args.min_area_mm2 <= 0.24
+                    and getattr(args, "stitch", "auto") == "auto" and getattr(args, "fill_angle", None) is None)
     color_count = args.colors or MAX_COLOR_CLUSTERS
     color_map, flattened = preview_color_map(
         image, args.width_mm, color_count, raster=raster, background_color=background_color)
     try:
-        _, regions = extract_regions(options, image, color_map=color_map)
+        _, regions = extract_regions(options, image, color_map=color_map, recover_thin=recover_thin,
+                                     complexity_area_px=3 if raster else None)
     except TooManyRegionsError:
         if raster:
             compact = compact_color_map(image, color_count)
             if compact is not None:
                 try:
-                    _, regions = extract_regions(options, image, color_map=compact)
+                    _, regions = extract_regions(options, image, color_map=compact, recover_thin=recover_thin)
                     for region in regions:
                         region["compact"] = True
                     return image, regions, len({r["color_index"] for r in regions}), True
@@ -770,7 +775,8 @@ def artwork_regions(args):
         if raster:
             image = smooth_visible_colors(image, args.width_mm)
         options.colors = args.colors or estimate_colors(image)
-        _, regions = extract_regions(options, image, trim_excess=bool(args.plan or getattr(args, "export_pes", None)))
+        _, regions = extract_regions(options, image, recover_thin=recover_thin,
+                                     trim_excess=bool(args.plan or getattr(args, "export_pes", None)))
         return image, regions, options.colors, True
     colors = len({region["color_index"] for region in regions})
     return image, regions, colors, flattened

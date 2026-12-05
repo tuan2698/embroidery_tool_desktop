@@ -8,10 +8,13 @@ import cv2
 import numpy as np
 
 from mau_theu import ArtworkError
-from stitch_engine import artwork_regions, classify, running_paths, skeleton_graph
+from stitch_engine import NORMAL_DESIGN_WIDTH_MM, artwork_regions, classify, running_paths, skeleton_graph
 
 
 MIN_HOLE_AREA_MM2 = 0.20
+# OpenCV RETR_CCOMP gives contourArea 2.0 for a 1-px pinhole and 4.0 for a 2-px pinhole,
+# while a real 2x2-px hole is 7.0. Ignore 1-2 px raster speckles even when enlarged.
+MIN_HOLE_CONTOUR_PX = 4.5
 
 
 @dataclass(frozen=True)
@@ -57,10 +60,14 @@ def pe_polygons(mask, min_hole_area):
 
 def trace_loop(contour, scale, hole=False):
     contour = contour.reshape(-1, 2)
-    if len(contour) < 3 or cv2.contourArea(contour) * scale ** 2 < (MIN_HOLE_AREA_MM2 if hole else 0.04):
+    area_px = cv2.contourArea(contour) if len(contour) >= 3 else 0.0
+    if len(contour) < 3 or area_px * scale ** 2 < (MIN_HOLE_AREA_MM2 if hole else 0.04):
+        return None
+    if hole and area_px <= MIN_HOLE_CONTOUR_PX:
         return None
     perimeter = cv2.arcLength(contour, True)
-    tolerance = min(max(0.6, 0.13 / scale), max(0.6, 0.013 * perimeter))
+    # Cap pixel-space simplification so shrinking to small mm widths does not turn smooth curves blocky.
+    tolerance = min(max(0.6, 0.13 / scale), 1.25, max(0.6, 0.013 * perimeter))
     simplified = cv2.approxPolyDP(contour, tolerance, True).reshape(-1, 2)
     if len(simplified) < 3:
         simplified = contour
@@ -449,12 +456,16 @@ def join_covered_fills(regions, size, scale, border, model, border_owner=None):
     regions[:] = [r for r in regions if not r.get("absorbed")]
 
 
-def prepare_borders(regions, size, scale, model):
+def prepare_borders(regions, size, scale, model, *, small=False):
     candidates = []
     occupied = np.zeros(size, np.uint8)
     for region in regions:
         _, typical, wide, length, _, density = region["features"]
         if length < 8 or wide > 3.5 or typical < 0.35 or density > 0.48:
+            continue
+        # Shrinking a fill with cut-outs can put it inside the absolute border-width limits.
+        # Keep it as a fill if the core is wide relative to the entire region.
+        if small and wide > 0.10 * length:
             continue
         families = contours_of(region["mask"])
         has_hole = any(cv2.contourArea(h) * scale ** 2 > 0.4 for _, holes in families for h in holes)
@@ -550,14 +561,22 @@ def create_shapes(args, model):
     prepared_border_colors = set()
     override = getattr(args, "stitch", "auto")
     fill_angle = getattr(args, "fill_angle", None)
+    small_auto = args.width_mm < NORMAL_DESIGN_WIDTH_MM and override == "auto" and fill_angle is None
 
     if override == "auto" and fill_angle is None:
-        prepare_borders(regions, (height, width), scale, model)
+        prepare_borders(regions, (height, width), scale, model, small=small_auto)
 
     ordered = sorted(enumerate(regions, 1), key=lambda item: -item[1]["features"][0])
     for region_id, region in ordered:
         predicted, confidence = classify(model, region["features"])
         stitch = predicted if override == "auto" else override
+        _, typical, wide, length, _, density = region["features"]
+        if region.get("fine_line"):
+            stitch = "RUN"
+        elif (small_auto and stitch == "RUN" and typical >= 0.28 and wide >= 0.60
+              and density >= 0.24 and length <= 10.0 * wide):
+            # A running line cannot cover a compact solid eye, horn, or accent with a sewable core.
+            stitch = "SATIN"
         x, y, _, _ = region["box"]
         mask = region["mask"]
         b, g, r = region["bgr"]
@@ -619,8 +638,10 @@ def create_shapes(args, model):
             # A value just below 180 can round to 180 in the C# preview's float.
             angle = round(angle, 3) % 180
             non_gui = bool(args.plan or getattr(args, "export_pes", None))
-            if args.app == "pe-design" and not getattr(args, "export_pes", None) and any(holes for _, holes in families):
-                min_hole_area = MIN_HOLE_AREA_MM2 / scale ** 2 if non_gui or region.get("compact") else 0
+            preserve_holes = getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None)
+            if args.app == "pe-design" and not preserve_holes and any(holes for _, holes in families):
+                min_hole_area = (max(MIN_HOLE_CONTOUR_PX, MIN_HOLE_AREA_MM2 / scale ** 2)
+                                 if non_gui or region.get("compact") else MIN_HOLE_CONTOUR_PX)
                 families = list(pe_polygons(mask, min_hole_area))
 
             for contour, holes in families:
@@ -629,7 +650,8 @@ def create_shapes(args, model):
                     continue
                 inner = [trace_loop(hole, scale, hole=True) for hole in holes]
                 if args.app == "wilcom" and any(
-                    points is None and cv2.contourArea(hole) * scale ** 2 >= MIN_HOLE_AREA_MM2
+                    points is None and cv2.contourArea(hole) > MIN_HOLE_CONTOUR_PX
+                    and cv2.contourArea(hole) * scale ** 2 >= MIN_HOLE_AREA_MM2
                     for hole, points in zip(holes, inner)
                 ):
                     raise ValueError(f"Vùng {region_id} có lỗ không thể chuyển thành biên dạng.")

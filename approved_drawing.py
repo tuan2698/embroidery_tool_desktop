@@ -18,6 +18,8 @@ from windows_apps import APPS, AutomationError, Windows, draw_object, drawing_st
 
 MAX_OBJECTS = 350
 MAX_POINTS = 10_000
+MAX_PES_OBJECTS = 1_000
+MAX_PES_POINTS = 50_000
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
 STITCHES = {"RUN", "SATIN", "TATAMI"}
 
@@ -34,8 +36,8 @@ def number(value, minimum, maximum):
     return value
 
 
-def points(source, minimum, width, height):
-    if (not isinstance(source, list) or not minimum <= len(source) <= MAX_POINTS
+def points(source, minimum, width, height, limit=MAX_POINTS):
+    if (not isinstance(source, list) or not minimum <= len(source) <= limit
             or any(not isinstance(point, list) or len(point) != 2 for point in source)):
         raise DrawError("invalid_plan")
     return tuple((number(point[0], -width / 2 - 0.01, width / 2 + 0.01),
@@ -63,7 +65,8 @@ def decode(request, target, *, for_export=False):
     wire_shapes = request["shapes"]
     if not isinstance(wire_shapes, list) or not wire_shapes:
         raise DrawError("invalid_plan")
-    if len(wire_shapes) > MAX_OBJECTS:
+    max_objects, max_points = (MAX_PES_OBJECTS, MAX_PES_POINTS) if for_export else (MAX_OBJECTS, MAX_POINTS)
+    if len(wire_shapes) > max_objects:
         raise DrawError("plan_limit")
 
     shapes = []
@@ -75,16 +78,16 @@ def decode(request, target, *, for_export=False):
         number(angle, 0, 180)
         if angle == 180:
             raise DrawError("invalid_plan")
-        outline = points(item["outline"], 2 if stitch == "RUN" else 3, width, height)
-        holes = tuple(points(hole, 3, width, height) for hole in item["holes"])
+        outline = points(item["outline"], 2 if stitch == "RUN" else 3, width, height, max_points)
+        holes = tuple(points(hole, 3, width, height, max_points) for hole in item["holes"])
         path = item.get("needle_path", [])
         if not isinstance(path, list) or (path and stitch != "SATIN"):
             raise DrawError("invalid_plan")
-        needle_path = points(path, 2, width, height) if path else ()
+        needle_path = points(path, 2, width, height, max_points) if path else ()
         if holes and (stitch == "RUN" or (not for_export and target == "pe-design" and not needle_path)):
             raise DrawError("invalid_plan")
         total += len(outline) + sum(map(len, holes)) + len(needle_path)
-        if total > MAX_POINTS:
+        if total > max_points:
             raise DrawError("plan_limit")
         shapes.append(Shape(region, stitch, color.upper(), outline, holes, angle, needle_path=needle_path))
 

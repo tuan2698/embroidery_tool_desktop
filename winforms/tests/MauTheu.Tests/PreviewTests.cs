@@ -28,7 +28,7 @@ public sealed class PreviewTests
         Assert.Equal(new[]
         {
             "-B", "-X", "utf8", Path.Combine("runner", "ve_theu.py"), request.ArtworkPath, "--json-errors",
-            "--app", cliValue, "--width-mm", "80.5", "--stitch", "TATAMI", "--plan", "--fill-angle", "35.5"
+            "--app", cliValue, "--width-mm", "80.5", "--stitch", "TATAMI", "--plan", "--plan-for-pes", "--fill-angle", "35.5"
         }, arguments.ToArray());
     }
 

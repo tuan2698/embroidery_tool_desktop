@@ -95,7 +95,29 @@ def measure_region(mask, mm_per_pixel):
     ], distance
 
 
-def extract_regions(args, image=None, *, trim_excess=False, color_map=None):
+def _sewable_thin_components(image, color_map, components, stats, bgr, min_area_px, scale):
+    """Recover long contrasting lines below the area threshold as running stitches."""
+    spans = np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) * scale
+    areas_px = stats[:, cv2.CC_STAT_AREA]
+    areas_mm = areas_px * scale ** 2
+    candidates = np.flatnonzero((areas_px >= 3) & (areas_px < min_area_px) & (areas_mm >= 0.06)
+                                & (spans >= 1.0) & (areas_mm <= 0.30 * spans))
+    recovered = set()
+    for index in candidates:
+        if index == 0:
+            continue
+        x, y, width, height, _ = stats[index]
+        rows = slice(max(y - 1, 0), y + height + 1)
+        cols = slice(max(x - 1, 0), x + width + 1)
+        mask = (components[rows, cols] == index).astype(np.uint8)
+        adjacent = (cv2.dilate(mask, None) != 0) & (mask == 0) & (color_map[rows, cols] >= 0)
+        if not adjacent.any() or np.linalg.norm(np.median(image[rows, cols, :3][adjacent], axis=0) - bgr) >= 55:
+            recovered.add(index)
+    return recovered
+
+
+def extract_regions(args, image=None, *, trim_excess=False, color_map=None, complexity_area_px=None,
+                    recover_thin=False):
     if image is None:
         image = read_artwork(args.image)
     if color_map is None:
@@ -103,8 +125,11 @@ def extract_regions(args, image=None, *, trim_excess=False, color_map=None):
     _, _, artwork_width, _ = cv2.boundingRect((color_map >= 0).astype(np.uint8))
     mm_per_pixel = args.width_mm / artwork_width
     min_area_px = max(3, math.ceil(args.min_area_mm2 / mm_per_pixel ** 2))
+    # Keep cleanup selection independent of sewing width so shrinking or enlarging cannot jump across the 150-region cliff.
+    complexity_threshold_px = min_area_px if complexity_area_px is None else min(min_area_px, max(3, int(complexity_area_px)))
     groups = []
     candidates = []
+    complexity = 0
 
     for color_index in range(int(color_map.max()) + 1):
         color_mask = (color_map == color_index).astype(np.uint8)
@@ -113,10 +138,17 @@ def extract_regions(args, image=None, *, trim_excess=False, color_map=None):
         color = tuple(int(channel) for channel in np.median(image[color_mask > 0, :3], axis=0))
         _, components, stats, centroids = cv2.connectedComponentsWithStats(color_mask, connectivity=8)
         areas = stats[:, cv2.CC_STAT_AREA]
+        complexity += int(np.count_nonzero(areas[1:] >= complexity_threshold_px))
+        if complexity > MAX_REGIONS and not trim_excess:
+            raise TooManyRegionsError("Ảnh tạo hơn 150 vùng. Hãy dùng logo phẳng hơn hoặc tăng --min-area-mm2.")
         indexes = np.flatnonzero(areas[1:] >= min_area_px) + 1
+        recovered = (_sewable_thin_components(image, color_map, components, stats, color, min_area_px, mm_per_pixel)
+                     if recover_thin else set())
+        if recovered:
+            indexes = sorted(set(indexes) | recovered)
         if len(indexes):
             candidates.extend((int(areas[index]), len(groups), index) for index in indexes)
-            groups.append((color_index, color, components, stats, centroids))
+            groups.append((color_index, color, components, stats, centroids, recovered))
 
     if not candidates:
         raise ArtworkError("no_regions", "Không tìm thấy vùng đủ lớn. Kiểm tra ảnh, chiều rộng thật và --min-area-mm2.")
@@ -127,7 +159,7 @@ def extract_regions(args, image=None, *, trim_excess=False, color_map=None):
 
     regions = []
     for _, group, index in candidates:
-        color_index, color, components, stats, centroids = groups[group]
+        color_index, color, components, stats, centroids, recovered = groups[group]
         x, y, width, height, _ = stats[index]
         mask = (components[y:y + height, x:x + width] == index).astype(np.uint8)
         features, distance = measure_region(mask, mm_per_pixel)
@@ -142,6 +174,8 @@ def extract_regions(args, image=None, *, trim_excess=False, color_map=None):
             "color_index": color_index,
             "bgr": color,
         })
+        if index in recovered:
+            regions[-1]["fine_line"] = True
     regions.sort(key=lambda region: (region["box"][1], region["box"][0]))
     return image, regions
 

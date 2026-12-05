@@ -43,13 +43,7 @@ public sealed class PythonIntegrationTests
         if (fixture == FixtureSvg)
         {
             EmbroideryShape[] green = overridden.Shapes.Where(shape => shape.ThreadColor == "#10744B").ToArray();
-            if (software == TargetSoftware.Wilcom)
-                Assert.Single(Assert.Single(green).Holes);
-            else
-            {
-                Assert.Equal(2, green.Length);
-                Assert.All(green, shape => Assert.Empty(shape.Holes));
-            }
+            Assert.Single(Assert.Single(green).Holes);
         }
     }
 
@@ -70,7 +64,7 @@ public sealed class PythonIntegrationTests
 
     [PythonTheory]
     [InlineData(TargetSoftware.Wilcom, 6)]
-    [InlineData(TargetSoftware.PeDesign, 9)]
+    [InlineData(TargetSoftware.PeDesign, 6)]
     public async Task TextureFlattensToTheSameRegionsAsFlatArtwork(TargetSoftware software, int objectCount)
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
