@@ -94,7 +94,16 @@
     <value>Terry cloth</value>
   </data>
   <data name="FabricTrial" xml:space="preserve">
-    <value>Trial Tatami spacing {0:0.00} mm. {1}</value>
+    <value>Tatami rows in the generated stitches use {0:0.00} mm spacing. Trial guidance for the fabric · {1}</value>
+  </data>
+  <data name="DrawImportedTatami" xml:space="preserve">
+    <value>Design added. Tatami row spacing used to generate the stitches was {0:0.00} mm.</value>
+  </data>
+  <data name="DrawIssuePesPresetMismatch" xml:space="preserve">
+    <value>The runner could not confirm Tatami row spacing. Use the runner bundled with this WinForms build.</value>
+  </data>
+  <data name="DrawIssuePesEmptyTatami" xml:space="preserve">
+    <value>A Tatami shape is too small to generate stitches. Try increasing the design width or changing the stitch type.</value>
   </data>
   <data name="NoteCotton" xml:space="preserve">
     <value>Start with light underlay suited to the region width.</value>

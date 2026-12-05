@@ -21,7 +21,7 @@ public sealed record EmbroideryPlan(float WidthMm, float HeightMm,
 public sealed class PreviewRequest
 {
     public PreviewRequest(string artworkPath, TargetSoftware software, decimal widthMm,
-                          StitchKind? stitchOverride, decimal? angleOverride)
+                          StitchKind? stitchOverride, decimal? angleOverride, FabricPreset? fabric = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(artworkPath);
         if (!Enum.IsDefined(software))
@@ -44,6 +44,7 @@ public sealed class PreviewRequest
         WidthMm = widthMm;
         StitchOverride = stitchOverride;
         AngleOverride = angleOverride;
+        Fabric = fabric;
     }
 
     public string ArtworkPath { get; }
@@ -51,6 +52,7 @@ public sealed class PreviewRequest
     public decimal WidthMm { get; }
     public StitchKind? StitchOverride { get; }
     public decimal? AngleOverride { get; }
+    public FabricPreset? Fabric { get; }
 }
 
 public sealed record FabricPreset(string Id, decimal TrialTatamiSpacingMm);

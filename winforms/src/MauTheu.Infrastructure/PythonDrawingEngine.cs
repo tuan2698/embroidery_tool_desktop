@@ -72,7 +72,12 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             }
             await process.WaitForExitAsync().ConfigureAwait(false);
             if (terminal is not null && (process.ExitCode == 0) == (terminal.Stage != DrawStage.Failed))
+            {
+                if (outputFile is not null && terminal.Stage == DrawStage.Completed
+                    && terminal.TatamiRowSpacingMm != review.TatamiRowSpacingMm)
+                    return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesPresetMismatch);
                 return terminal;
+            }
 
             return last with
             {
@@ -131,6 +136,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             height_mm = review.Plan.HeightMm,
             frame_mm = options is null ? null : new[] { options.FrameWidthMm, options.FrameHeightMm },
             wilcom_angle_only = options?.WilcomAngleOnly,
+            tatami_row_spacing_mm = options is null ? review.TatamiRowSpacingMm : null,
             regions = review.Plan.Regions.Select(region => new { region = region.Region, shapes = region.ShapeCount }),
             shapes = review.Plan.Shapes.Select(shape => new
             {
@@ -199,7 +205,9 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         DrawIssue issue = stage == DrawStage.Failed ? Issue(root.GetProperty("code").GetString()) : DrawIssue.None;
         string? color = root.TryGetProperty("color", out JsonElement colorValue) ? colorValue.GetString() : null;
         bool run = root.TryGetProperty("kind", out JsonElement kind) && kind.GetString() == "run";
-        return new DrawUpdate(stage, completed, region, partial, issue, color, run);
+        decimal? spacing = root.TryGetProperty("tatami_row_spacing_mm", out JsonElement rowSpacing)
+            ? rowSpacing.GetDecimal() : null;
+        return new DrawUpdate(stage, completed, region, partial, issue, color, run, spacing);
     }
 
     private static DrawIssue Issue(string? code) => code switch
@@ -219,6 +227,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         "position_blocked" => DrawIssue.PositionBlocked,
         "confirmation_timeout" => DrawIssue.ConfirmationTimeout,
         "pes_export_unavailable" => DrawIssue.PesUnavailable,
+        "pes_empty_tatami" => DrawIssue.PesEmptyTatami,
         _ => DrawIssue.AutomationFailed
     };
 }

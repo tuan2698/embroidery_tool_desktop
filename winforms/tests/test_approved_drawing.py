@@ -103,6 +103,73 @@ class ReviewedDrawingTests(unittest.TestCase):
             self.assertGreater(summary["stitches"], 0)
             self.assertLess(summary["width_mm"], review["width_mm"])
 
+    def test_preset_spacing_is_present_in_reopened_pes_stitch_rows(self):
+        from pes_export import inspect_pes
+
+        worker = Path(__file__).resolve().parents[2] / "approved_drawing.py"
+        review = deepcopy(PLAN)
+        review["regions"][0]["shapes"] = 1
+        review["shapes"] = [dict(review["shapes"][0], angle=0, holes=[],
+                                 outline=[[-10, -9], [10, -9], [10, 9], [-10, 9]])]
+
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "approved.pes"
+            for target in ("wilcom", "pe-design"):
+                command = [sys.executable, "-B", str(worker), "--app", target, "--export-pes", str(output)]
+                review["target"] = target
+                for spacing, row_count in ((0.40, 45), (0.45, 39), (0.50, 35)):
+                    with self.subTest(target=target, spacing=spacing):
+                        review["tatami_row_spacing_mm"] = spacing
+                        result = subprocess.run(command, input=json.dumps(review) + "\n", text=True,
+                                                capture_output=True, check=True, timeout=30)
+                        self.assertEqual(spacing, json.loads(result.stdout)["tatami_row_spacing_mm"])
+                        rows = sorted({start[1] for _, start, end in inspect_pes(output)["segments"]
+                                       if start[1] == end[1] and abs(start[0] - end[0]) >= 1})
+                        self.assertEqual(row_count, len(rows))
+                        # PES stores coordinates on a 0.1 mm grid. Measure across all rows.
+                        self.assertAlmostEqual(spacing, (rows[-1] - rows[0]) / (len(rows) - 1), places=2)
+
+            output.unlink()
+            review["tatami_row_spacing_mm"] = 0
+            result = subprocess.run(command, input=json.dumps(review) + "\n", text=True,
+                                    capture_output=True, timeout=30)
+            self.assertEqual(1, result.returncode)
+            self.assertEqual("invalid_plan", json.loads(result.stdout)["code"])
+            self.assertFalse(output.exists())
+
+    def test_preset_preserves_narrow_tatami_or_refuses_incomplete_export(self):
+        from pes_export import inspect_pes
+
+        worker = Path(__file__).resolve().parents[2] / "approved_drawing.py"
+        review = deepcopy(PLAN)
+        review["tatami_row_spacing_mm"] = 0.45
+        review["regions"] = [{"region": 7, "shapes": 1}, {"region": 8, "shapes": 1}]
+        narrow, wide = review["shapes"]
+        narrow.update(angle=0, outline=[[0, -0.04], [1, -0.04], [0.5, 0.51]], holes=[])
+        wide.update(region=8, color="#654321")
+
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "approved.pes"
+            command = [sys.executable, "-B", str(worker), "--app", "wilcom", "--export-pes", str(output)]
+            result = subprocess.run(command, input=json.dumps(review) + "\n", text=True,
+                                    capture_output=True, check=True, timeout=30)
+            self.assertEqual(2, json.loads(result.stdout)["completed"])
+            self.assertEqual(["#123456", "#654321"], inspect_pes(output)["color_blocks"])
+
+            output.unlink()
+            for angle, outline in (
+                (0, [[0, 0], [0.05, 0], [0.05, 0.60], [0, 0.60]]),
+                (45, [[-0.004, -0.088], [0.088, 0.004], [0.004, 0.088], [-0.088, -0.004]]),
+            ):
+                with self.subTest(angle=angle):
+                    narrow.update(angle=angle, outline=outline)
+                    result = subprocess.run(command, input=json.dumps(review) + "\n", text=True,
+                                            capture_output=True, timeout=30)
+                    self.assertEqual(1, result.returncode)
+                    self.assertEqual({"stage": "failed", "completed": 0, "partial": False,
+                                      "code": "pes_empty_tatami", "region": 7}, json.loads(result.stdout))
+                    self.assertFalse(output.exists())
+
     def test_wilcom_and_pe_draw_exact_shape_order_after_canvas_confirmation(self):
         for target in ("wilcom", "pe-design"):
             with self.subTest(target=target):

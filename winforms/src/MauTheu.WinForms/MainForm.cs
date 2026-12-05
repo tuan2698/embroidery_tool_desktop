@@ -369,7 +369,7 @@ internal sealed class MainForm : Form
     }
 
     private PreviewRequest CurrentRequest() => new(artworkPath!, setup.Target, setup.DesignWidth,
-        setup.StitchOverride, setup.FixedAngle);
+        setup.StitchOverride, setup.FixedAngle, setup.Fabric);
 
     private void ShowPlan(PreviewRequest request, EmbroideryPlan plan)
     {
@@ -516,11 +516,13 @@ internal sealed class MainForm : Form
         setup.SetArtworkError(fieldMessage);
         setup.SetWidthError(widthFailure ? Ui.Failure(failure!) : null);
         bool operationFailure = failure is not null && !imageFailure && !widthFailure && analysis is null;
+        string statusText = statusKey == "DrawImported" && reviewedDrawing?.TatamiRowSpacingMm is { } spacing
+            ? Ui.Format("DrawImportedTatami", spacing) : Ui.Text(statusKey);
         string status = transferIssue != DrawIssue.None
             ? Ui.Format(transferIssue == DrawIssue.TargetWindow ? "DrawTargetUnavailable" : "DrawIssue" + transferIssue,
                 Ui.Target(setup.Target))
             : operationFailure ? Ui.Failure(failure!)
-            : analysis is null && (imageFailure || widthFailure) ? "" : Ui.Text(statusKey);
+            : analysis is null && (imageFailure || widthFailure) ? "" : statusText;
         setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None
             || statusKey is "AnalysisTimeout" or "DrawTransferTimeout");
         preview.SetSourceMessage(selectedArtworkMessage ?? "EmptyCanvas");

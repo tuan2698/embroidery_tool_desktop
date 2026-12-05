@@ -268,12 +268,21 @@ def main():
 
         if args.export_pes is not None:
             try:
-                from pes_export import export_pes
+                from pes_export import DEFAULT_ROW_STEP_MM, EmptyTatamiRegion, export_pes
             except ModuleNotFoundError as error:
                 raise DrawError("pes_export_unavailable") from error
-            export_pes(prepared[0], args.export_pes, require_stitches=True)
-            completed = len(prepared[0])
-            emit("completed")
+            shapes = prepared[0]
+            spacing = review.get("tatami_row_spacing_mm")
+            if spacing is not None:
+                number(spacing, 0.40, 0.50)
+            try:
+                export_pes(shapes, args.export_pes, require_stitches=True,
+                           tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM if spacing is None else spacing)
+            except EmptyTatamiRegion as error:
+                raise DrawError("pes_empty_tatami", str(error), region=error.region) from error
+            completed = len(shapes)
+            receipt = {"tatami_row_spacing_mm": spacing} if spacing is not None else {}
+            emit("completed", **receipt)
             return 0
 
         cancelled = threading.Event()

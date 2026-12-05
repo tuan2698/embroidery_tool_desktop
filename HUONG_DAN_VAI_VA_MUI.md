@@ -1,6 +1,6 @@
 # Chọn mũi và thông số thêu theo vải
 
-Dùng bảng này để chuẩn bị mẫu thử với chỉ polyester 40 wt và artwork logo phẳng. Giá trị **Tatami thử** là khoảng cách giữa hàng phủ để thử lần đầu. Các số trong bảng là đề xuất thử của dự án. Chúng cần được hiệu chỉnh trên bộ vải, backing, chỉ, kim, máy và khổ thêu thực tế. Madeira nêu mốc 0,40 mm cho **Satin** với Polyneon 40 và lưu ý vải có thể làm thay đổi thông số phù hợp. Wilcom mô tả cách điều chỉnh theo từng nhóm vải. [Bảng mật độ Madeira](https://www.madeirausa.com/resources/stitch-density-guide/) · [Auto Fabrics của Wilcom](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Digitizing/properties/properties-9.htm)
+Dùng bảng này để chuẩn bị mẫu thử với chỉ polyester 40 wt và artwork logo phẳng. WinForms dùng **Tatami thử** làm khoảng cách hàng phủ khi tạo mũi PES từ nút **Vẽ**. Lớp lót, lớp ổn định và bù co theo vải là gợi ý để thử trên vải, chỉ, kim, máy và khổ thực tế. Madeira nêu mốc 0,40 mm cho **Satin** với Polyneon 40 và lưu ý vải có thể làm thay đổi thông số phù hợp. Wilcom mô tả cách điều chỉnh theo từng nhóm vải. [Bảng mật độ Madeira](https://www.madeirausa.com/resources/stitch-density-guide/) · [Auto Fabrics của Wilcom](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Digitizing/properties/properties-9.htm)
 
 ## Hiểu các thông số
 
@@ -29,6 +29,33 @@ Hướng dẫn về lót, mật độ tương đối và đệm vải dựa trê
 1. Dùng một mẫu thử gồm mảng phủ, chữ có lỗ, cột satin và đường run. Giữ cùng khổ, cùng cách căng khung, cùng chỉ và kim giữa các lượt.
 2. Thử khoảng cách trong bảng và thử thêm một bước thoáng hơn. Nếu cần kiểm tra hướng, đổi hướng ở lượt riêng để biết thay đổi nào tạo khác biệt. Khi có hở mép, kiểm tra lớp lót và bù co trước khi tăng mật độ toàn hình.
 3. Soi mặt trước sau khi tháo khung. Kiểm tra độ phủ, độ rõ của chữ, lỗ còn mở, lệch biên, độ nhăn và số lần đứt chỉ. Với hàng áo, kiểm tra thêm khi vải trở lại độ giãn bình thường.
-4. Ghi cách máy và phần mềm thật biểu thị mật độ. Wilcom Tatami dùng khoảng cách hàng theo mm. PE-DESIGN hiển thị thông số trong **Sewing Attributes**. Đọc tên và đơn vị trên đúng phiên bản tại máy trước khi gán số trong app. Một giá trị hiển thị ở PE-DESIGN cần được kiểm tra bằng đối tượng chuẩn trước khi quy đổi. [Cài mật độ Wilcom](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/Digitizing/stitches/stitches-14.htm) · [Bài thực hành Sewing Attributes của Brother](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_1823453.html)
+4. Với thiết kế số hóa theo đối tượng, ghi cách bản cài biểu thị mật độ. Wilcom Tatami dùng khoảng cách hàng theo mm. PE-DESIGN hiển thị thông số trong **Sewing Attributes**. Dùng đối tượng chuẩn để kiểm tra đơn vị trước khi quy đổi. Với luồng WinForms nhập mũi PES, đo khoảng cách trên các hàng mũi phủ. [Cài mật độ Wilcom](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/Digitizing/stitches/stitches-14.htm) · [Bài thực hành Sewing Attributes của Brother](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_1823453.html)
 
 Mỗi preset đã duyệt nên có tên vải, mã chỉ, kim, backing/topping, khổ, loại mũi, hướng, khoảng cách hàng hoặc chiều dài Run, lớp lót, bù co, ứng dụng/phiên bản và ảnh thêu thử. Dữ liệu này giúp phân biệt lỗi dự đoán mũi với lỗi do vải hoặc thiết lập máy.
+
+### Nghiệm thu Phase 4 trên Wilcom e2 và PE-DESIGN 11
+
+Chạy mỗi lượt từ một thiết kế thử riêng theo [hướng dẫn vẽ](HUONG_DAN_WINDOWS.md). Dùng `vi_du.svg` trong gói WinForms hoặc `winforms/tests/MauTheu.Tests/fixtures/vi_du.svg` trong mã nguồn. Ở chiều rộng 80 mm và chế độ mũi tự động, bản xem trước có mũi Run, một cột Satin và vùng phủ có lỗ.
+
+1. Chọn đúng đích và vải trong WinForms. Đối chiếu khoảng cách hàng và gợi ý vải ở ô **Loại vải**. Sau khi phân tích, đổi vải rồi bấm **Vẽ** để kiểm tra rằng ứng dụng tự phân tích lại và thông báo thành công dùng đúng thông số của vải mới. Thử cả giao diện EN và VI.
+2. Thử hướng phủ 45° cho mảng Tatami. Sau khi bấm **Vẽ**, kiểm tra khu vực đã thêm trong trình xem mũi của phần mềm đích. So hướng với bản xem trước, đo vuông góc qua nhiều hàng thẳng rồi chia theo số khoảng cách để giảm ảnh hưởng của lưới PES 0,1 mm. Đối chiếu kích thước, thứ tự màu và lỗ trong bản lưu mở lại. Kết quả WinForms được nhập dưới dạng điểm kim. Các thuộc tính số hóa đối tượng có thể được kiểm tra riêng bằng luồng CLI gốc.
+3. Thêu đối chứng theo bảng dưới. Giữ khổ, loại chỉ, kim và cách căng khung giữa các lượt cùng vải. Ghi lớp ổn định và phương án lót, bù co nếu đã chỉnh. Mỗi lượt bổ sung chỉ đổi một thông số. Ghi độ phủ, độ phẳng sau tháo khung, độ khớp viền và lỗ còn mở. Với polo và jersey, kiểm tra thêm khi vải thả về độ giãn tự nhiên.
+
+| Swatch | Vải | Khoảng cách Tatami khi tạo PES | Wilcom e2 | PE-DESIGN 11 |
+|---|---|---:|---|---|
+| P4-01 | Cotton dệt thoi | 0,40 mm | PENDING | PENDING |
+| P4-02 | Polo piqué | 0,45 mm | PENDING | PENDING |
+| P4-03 | Jersey | 0,45 mm | PENDING | PENDING |
+
+Ghi một bản kết quả cho từng tổ hợp đích và vải. Chỉ đánh dấu `PASS` sau khi đã đối chiếu mũi trên bản lưu mở lại và người duyệt xác nhận mẫu thêu.
+
+```text
+Ca thử / kết quả / người duyệt:
+Build WinForms / Windows / edition và build phần mềm thêu:
+Vải, chỉ, kim, backing, topping, máy / khổ và hướng căng:
+ID vùng / loại mũi / góc và khoảng cách hàng khi tạo PES:
+Góc và khoảng cách hàng đo trên mẫu đã nhập sau khi mở lại:
+Lớp lót, bù co hoặc thông số chỉnh thêm trước khi thêu:
+Độ phủ / độ phẳng / độ khớp viền / lỗ / đứt chỉ:
+File lưu và ảnh mặt trước, mặt sau / thông số cần thử lại:
+```

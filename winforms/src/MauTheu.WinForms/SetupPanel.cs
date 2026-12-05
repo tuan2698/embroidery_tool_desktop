@@ -57,6 +57,7 @@ internal sealed class SetupPanel : UserControl
     internal bool TargetChosen { get; private set; }
     internal void ChooseTarget(TargetSoftware software) => target.SelectedIndex = (int)software;
     internal decimal DesignWidth => width.Value;
+    internal FabricPreset? Fabric => fabric.SelectedIndex >= 0 ? FabricCatalog.TrialPresets[fabric.SelectedIndex] : null;
     internal StitchKind? StitchOverride => stitch.SelectedIndex switch
     {
         1 => StitchKind.Tatami, 2 => StitchKind.Satin, 3 => StitchKind.Run, _ => null
@@ -277,11 +278,8 @@ internal sealed class SetupPanel : UserControl
 
     private void UpdateContext()
     {
-        if (fabric.SelectedIndex >= 0)
-        {
-            FabricPreset preset = FabricCatalog.TrialPresets[fabric.SelectedIndex];
-            fabricNote.Text = Ui.Format("FabricTrial", preset.TrialTatamiSpacingMm, Ui.Text("Note" + preset.Id));
-        }
+        if (Fabric is { } preset)
+            fabricNote.Text = Ui.FabricReference(preset);
         browse.Enabled = target.Enabled = width.Enabled = fabric.Enabled = stitch.Enabled = !busy;
         customAngle.Enabled = !busy && StitchOverride != StitchKind.Run;
         angle.Enabled = customAngle.Enabled && customAngle.Checked;

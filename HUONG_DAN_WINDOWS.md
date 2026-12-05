@@ -12,6 +12,8 @@ Mẫu thêu tự chọn phần mềm đích nếu chỉ phát hiện một trong
 
 Nút **Vẽ vào bản thiết kế đang mở** tự phân tích ảnh khi cần, tạo mũi và màu từ kế hoạch rồi thêm mẫu vào thiết kế hiện tại. Bạn có thể bấm **Phân tích ảnh** trước để xem hình, màu và các vùng. Kết quả nhập là dữ liệu mũi thêu PES, được chỉnh sửa theo mũi. Mẫu thêu xử lý kích thước từ kế hoạch theo mm. Các bước hiệu chuẩn, gán màu, đo khung và phím F8/F9 chỉ dùng cho CLI bên dưới.
 
+Khi kế hoạch có mũi Tatami, **Loại vải** quyết định khoảng cách hàng lúc tạo PES. Hộp trạng thái hiện giá trị đã dùng sau khi thêm mẫu thành công. Kiểm tra hướng và khoảng cách trên mũi đã nhập, rồi thêu thử với hướng dẫn lớp lót, lớp ổn định và bù co theo vải. [Nghiệm thu Phase 4](HUONG_DAN_VAI_VA_MUI.md#nghiệm-thu-phase-4-trên-wilcom-e2-và-pe-design-11)
+
 **Đã kiểm tra trên PE-DESIGN 11** với mẫu 6 màu khoảng 80 × 96 mm và lượt thêm một mẫu vào thiết kế đã có nội dung. **Wilcom e2** đang chờ kiểm tra trên bản cài thực tế.
 
 ### Khi nút Vẽ báo lỗi
@@ -21,6 +23,7 @@ Nút **Vẽ vào bản thiết kế đang mở** tự phân tích ảnh khi cầ
 | Yêu cầu mở thiết kế | Kiểm tra **Phần mềm đích**, mở thiết kế cần nhận mẫu và đóng hộp thoại hoặc trình hướng dẫn khởi động của phần mềm thêu. |
 | Mất tiêu điểm hoặc thao tác phím bị chặn | Để Mẫu thêu chuyển cửa sổ trong lúc thêm mẫu. Chạy Mẫu thêu và phần mềm đích ở cùng mức quyền Windows. |
 | Bộ chạy thiếu hỗ trợ PES | Dùng bản WinForms đầy đủ có kèm `pyembroidery`. [Kiểm tra bộ chạy](HUONG_DAN_RUN_BUILD_DEBUG.md#kiểm-tra-khi-gặp-lỗi) |
+| Có hình Tatami quá nhỏ để tạo mũi | Thử tăng chiều rộng mẫu hoặc đổi loại mũi. Bấm Vẽ lại sau khi kiểm tra bản xem trước. |
 | Chưa xác nhận được kết quả nhập | Kiểm tra thiết kế đích để biết mẫu đã được thêm hay chưa trước khi bấm **Vẽ** lại. |
 
 Trong lúc chuẩn bị mẫu, bấm **Dừng vẽ** để hủy. Nếu phần mềm đích đã nhận lệnh nhập, kiểm tra thiết kế để biết kết quả.

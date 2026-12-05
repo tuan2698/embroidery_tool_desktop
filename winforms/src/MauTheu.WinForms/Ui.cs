@@ -21,6 +21,9 @@ internal static class Ui
 
     public static string Target(TargetSoftware software) => Text(software == TargetSoftware.Wilcom ? "Wilcom" : "PeDesign");
 
+    public static string FabricReference(FabricPreset preset) =>
+        Format("FabricTrial", preset.TrialTatamiSpacingMm, Text("Note" + preset.Id));
+
     public static string Stitch(StitchKind? stitch, TargetSoftware software) => Text(stitch switch
     {
         StitchKind.Tatami when software == TargetSoftware.PeDesign => "Fill",

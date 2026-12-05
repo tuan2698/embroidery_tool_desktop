@@ -76,6 +76,35 @@ public sealed class DrawingTests
         Assert.Equal(DrawIssue.PlanLimit, DrawingService.CheckPlan(large, large.Request));
     }
 
+    [Theory]
+    [InlineData(TargetSoftware.Wilcom)]
+    [InlineData(TargetSoftware.PeDesign)]
+    public void FabricSelectionBelongsToTheReviewedPlanAndOnlyConfiguresPesTatami(TargetSoftware target)
+    {
+        ReviewedDrawing original = Review(target);
+        FabricPreset cotton = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Cotton");
+        FabricPreset pique = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Pique");
+        FabricPreset jersey = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Jersey");
+        Assert.Equal(0.40m, cotton.TrialTatamiSpacingMm);
+        Assert.Equal(0.45m, pique.TrialTatamiSpacingMm);
+        Assert.Equal(pique.TrialTatamiSpacingMm, jersey.TrialTatamiSpacingMm);
+        PreviewRequest Request(FabricPreset fabric) => new("approved.svg", target, 80.5m, null, null, fabric);
+        ReviewedDrawing review = original with { Request = Request(pique) };
+
+        Assert.Equal(DrawIssue.None, DrawingService.CheckPlan(review, Request(pique with { })));
+        Assert.Equal(DrawIssue.Stale, DrawingService.CheckPlan(review, Request(jersey), forTransfer: true));
+        Assert.Equal(PythonDrawingEngine.Encode(original, Options), PythonDrawingEngine.Encode(review, Options));
+        using JsonDocument payload = JsonDocument.Parse(PythonDrawingEngine.Encode(review, options: null));
+        Assert.Equal(0.45m, payload.RootElement.GetProperty("tatami_row_spacing_mm").GetDecimal());
+
+        ReviewedDrawing noFill = review with
+        {
+            Plan = review.Plan with { Shapes = [Assert.Single(review.Plan.Shapes) with { Stitch = StitchKind.Satin }] }
+        };
+        using JsonDocument satinOnly = JsonDocument.Parse(PythonDrawingEngine.Encode(noFill, options: null));
+        Assert.Equal(JsonValueKind.Null, satinOnly.RootElement.GetProperty("tatami_row_spacing_mm").ValueKind);
+    }
+
     [Fact]
     public void ReviewedSatinNeedlePathIsSentAndIncludedInThePointLimit()
     {
@@ -117,6 +146,39 @@ public sealed class DrawingTests
             new DrawUpdate(DrawStage.Checking), 3);
         Assert.Equal(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.ColorMissing, Color: "#123456", IsRunColor: true),
             missingColor);
+    }
+
+    [DrawingPythonTheory]
+    [InlineData("0.45", DrawIssue.None)]
+    [InlineData("0.40", DrawIssue.PesPresetMismatch)]
+    [InlineData(null, DrawIssue.PesPresetMismatch)]
+    public async Task PesTransferRequiresConfirmationOfTheSelectedTatamiSpacing(string? receipt, DrawIssue issue)
+    {
+        string executable = Path.GetFullPath(Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_PYTHON")!);
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("mau-theu-preset-");
+        try
+        {
+            string spacing = receipt is null ? "" : ",\"tatami_row_spacing_mm\":" + receipt;
+            await File.WriteAllTextAsync(Path.Combine(temp.FullName, "approved_drawing.py"), $$"""
+                import json
+                import sys
+
+                assert sys.argv[1:4] == ["--app", "pe-design", "--export-pes"]
+                assert json.loads(sys.stdin.readline())["tatami_row_spacing_mm"] == 0.45
+                print('{"stage":"completed","completed":1,"partial":false{{spacing}}}')
+                """);
+            ReviewedDrawing review = Review(TargetSoftware.PeDesign) with
+            {
+                Request = new("approved.svg", TargetSoftware.PeDesign, 80.5m, null, null,
+                    FabricCatalog.TrialPresets.Single(preset => preset.Id == "Jersey"))
+            };
+            using CancellationTokenSource cancel = new(TimeSpan.FromSeconds(20));
+            DrawUpdate result = await new PythonDrawingEngine(temp.FullName, executable)
+                .ExportAsync(review, Path.Combine(temp.FullName, "approved.pes"), cancel.Token);
+            Assert.Equal(issue == DrawIssue.None ? DrawStage.Completed : DrawStage.Failed, result.Stage);
+            Assert.Equal(issue, result.Issue);
+        }
+        finally { temp.Delete(recursive: true); }
     }
 
     [DrawingPythonTheory]
