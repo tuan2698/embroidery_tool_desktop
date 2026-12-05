@@ -3,6 +3,7 @@
 import gzip
 from hashlib import sha256
 import json
+from math import isclose
 import re
 
 
@@ -12,6 +13,7 @@ REPORT = "bao-cao-train.txt"
 RUN = "run.json"
 LEGACY = "legacy-pair.json"
 PACKAGE = "model-package.json"
+STITCH_TYPES = ("RUN", "SATIN", "TATAMI")
 
 
 def digest(data):
@@ -97,13 +99,48 @@ def run_bundle(directory):
         source = payload.get("source")
         classes = payload.get("classes")
         if (payload.get("version") != 1 or not isinstance(classes, list) or len(classes) != 3
-                or not all(name in classes for name in ("RUN", "SATIN", "TATAMI"))
+                or not all(name in classes for name in STITCH_TYPES)
                 or not payload.get("trees") or not isinstance(source, dict)
                 or source.get("run_id") != run_id or source.get("role") != role):
             raise ValueError(f"Model identity mismatch for {name}.")
     if not files[REPORT].startswith(f"Run: {run_id}\n".encode("ascii")):
         raise ValueError("Report identity does not match this run.")
     return record, {**files, RUN: data}
+
+
+def scores_match(record, expected):
+    return isinstance(record, dict) and all(
+        type(record.get(key)) in (int, float) and isclose(record[key], value, rel_tol=0, abs_tol=1e-12)
+        for key, value in expected.items())
+
+
+def check_model_scores(metrics, classes, role):
+    size = len(STITCH_TYPES)
+    matrix = metrics.get("confusion") if isinstance(metrics, dict) else None
+    if (not isinstance(matrix, list) or len(matrix) != size
+            or any(not isinstance(row, list) or len(row) != size
+                   or any(type(count) is not int or count < 0 for count in row) for row in matrix)
+            or any(sum(row) != classes[name] for name, row in zip(STITCH_TYPES, matrix))):
+        raise ValueError(f"Invalid {role} confusion matrix for the accepted regions.")
+    per_class = metrics.get("per_class")
+    if not isinstance(per_class, dict) or set(per_class) != set(classes):
+        raise ValueError(f"Missing {role} model scores for the accepted regions.")
+
+    f1_scores = []
+    for index, name in enumerate(STITCH_TYPES):
+        support = classes[name]
+        hits = matrix[index][index]
+        predictions = sum(row[index] for row in matrix)
+        score = {"support": support, "precision": hits / predictions if predictions else 0,
+                 "recall": hits / support, "f1-score": 2 * hits / (support + predictions)}
+        if not scores_match(per_class[name], score):
+            raise ValueError(f"Invalid {role} model scores for {name}.")
+        f1_scores.append(score["f1-score"])
+
+    accuracy = sum(matrix[index][index] for index in range(size)) / sum(classes.values())
+    if not scores_match(metrics, {"accuracy": accuracy, "macro_f1": sum(f1_scores) / size,
+                                 "label_disagreement": 1 - accuracy}):
+        raise ValueError(f"Invalid aggregate {role} model scores.")
 
 
 def commercial_approval(record, files, acceptance_path, approval_path):
@@ -121,17 +158,13 @@ def commercial_approval(record, files, acceptance_path, approval_path):
             or type(labels["human"]) is not int or labels["human"] <= 0):
         raise ValueError("Commercial acceptance must use digitizer-confirmed labels.")
     classes = data.get("classes")
-    if (not isinstance(classes, dict) or set(classes) != {"RUN", "SATIN", "TATAMI"}
+    if (not isinstance(classes, dict) or set(classes) != set(STITCH_TYPES)
             or any(type(count) is not int or count <= 0 for count in classes.values())
-            or sum(classes.values()) != labels["human"]):
+            or sum(classes.values()) != labels["human"] or data.get("regions") != labels["human"]
+            or comparison.get("class_order") != list(STITCH_TYPES)):
         raise ValueError("Commercial acceptance requires support counts for all stitch types.")
     for role in ("baseline", "candidate"):
-        metrics = comparison.get(role)
-        per_class = metrics.get("per_class") if isinstance(metrics, dict) else None
-        if (not isinstance(per_class, dict) or set(per_class) != set(classes)
-                or any(not isinstance(item, dict) or item.get("support") != classes[name]
-                       for name, item in per_class.items())):
-            raise ValueError("Commercial acceptance requires both models' metrics on the same labelled regions.")
+        check_model_scores(comparison.get(role), classes, role)
     approval, approval_bytes = read_record(approval_path)
     if (approval.get("decision") != "approved" or not has_text(approval.get("approved_by"))
             or approval.get("run_sha256") != run_sha

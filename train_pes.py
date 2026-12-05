@@ -169,7 +169,7 @@ def artwork_stem(path):
 _CATALOG_PREFIXES = {"cute", "logo", "mau", "be", "dv", "tc", "mo", "s", "p", "k", "b", "c", "m"}
 
 
-def group_designs(designs, source_dirs=None):
+def group_designs(designs, source_dirs=None, *, use_filename_hints=True):
     parents = list(range(len(designs)))
 
     def root(index):
@@ -189,7 +189,8 @@ def group_designs(designs, source_dirs=None):
     for index, (paths, rows, silhouette) in enumerate(designs):
         signatures.append(np.sort(np.asarray([vec for vec, _ in rows], dtype=np.float64), axis=0)
                           if len(rows) >= 3 else None)
-        for path in paths:
+        name_candidates = paths if use_filename_hints else ()
+        for path in name_candidates:
             # Strip digitizer suffixes (-hatch/-inkstitch), -simple variants, and trailing cm/mm sizes.
             key = re.sub(r"-simple\b", "", artwork_stem(path))
             key = re.sub(r"\s*\d+(?:[.,]\d+)?\s*(?:cm|mm)$", "", key).strip() or stem_key(path)

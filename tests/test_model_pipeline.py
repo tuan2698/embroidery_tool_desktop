@@ -11,7 +11,7 @@ from pyembroidery import EmbPattern, EmbThread, STITCH, write_pes
 
 from model_bundle import (BASELINE, LEGACY, MODEL, PACKAGE, REPORT, RUN, commercial_approval, digest, json_bytes,
                           package_model_files, run_bundle)
-from train_model import evaluate, load_manifest, load_rows, train
+from train_model import evaluate, load_manifest, load_rows, performance, train
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,12 +25,16 @@ def synthetic_asset(root, path, purpose):
             "permissions": [purpose]}
 
 
-def write_line(path, color):
+def write_stitch_path(path, color, coordinates):
     pattern = EmbPattern()
     pattern.add_thread(EmbThread(color))
-    for point in range(12):
-        pattern.add_stitch_absolute(STITCH, 20 * point, 0)
+    for x, y in coordinates:
+        pattern.add_stitch_absolute(STITCH, x, y)
     write_pes(pattern, str(path), {"version": 6})
+
+
+def write_line(path, color):
+    write_stitch_path(path, color, [(20 * point, 0) for point in range(12)])
 
 
 def make_corpus(root):
@@ -144,6 +148,23 @@ class ModelPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Similar PES designs cross splits"):
             load_rows(self.root.resolve(), manifest["samples"], {"train", "dev"})
 
+    def test_unrelated_pes_drawings_can_have_the_same_basename(self):
+        source = self.corpus["samples"][-1]
+        first, second = self.root / "company-a/logo.pes", self.root / "company-b/logo.pes"
+        first.parent.mkdir()
+        second.parent.mkdir()
+        (self.root / source["assets"]["pes"]["path"]).rename(first)
+        source["assets"]["pes"]["path"] = "company-a/logo.pes"
+        write_stitch_path(second, 0x123456,
+                          [(20 * point, 0) for point in range(7)] + [(120, 20 * point) for point in range(1, 7)])
+        asset = synthetic_asset(self.root, "company-b/logo.pes", "internal:evaluate")
+        self.corpus["samples"].append({**source, "id": "elbow", "split": "dev", "family": "elbow",
+                                        "assets": {"pes": asset}})
+        self.write_manifest(self.corpus)
+        manifest, _ = load_manifest(self.manifest)
+        rows = load_rows(self.root.resolve(), manifest["samples"], {"train", "dev"})
+        self.assertEqual(["RUN"], [label for sample, _, label in rows["dev"] if sample["id"] == "elbow"])
+
     def test_pair_checks_detect_tampering_and_manifest_changes(self):
         run = self.train("proof")
         packaged = package_model_files(run)
@@ -172,10 +193,11 @@ class ModelPipelineTests(unittest.TestCase):
         record = {"training": {"purpose": "commercial", "manifest_sha256": manifest_sha}}
         files = {RUN: json_bytes(record)}
         run_sha = digest(files[RUN])
-        metrics = {"per_class": {stitch: {"support": 1} for stitch in CLASSES}}
+        metrics = performance(CLASSES, ("RUN", "RUN", "TATAMI"))
         acceptance = {"schema_version": 1, "split": "acceptance", "run_sha256": run_sha,
                       "manifest_sha256": manifest_sha, "comparison": {
-                          "data": {"labels": {"human": 3}, "classes": dict.fromkeys(CLASSES, 1)},
+                          "class_order": list(CLASSES),
+                          "data": {"labels": {"human": 3}, "regions": 3, "classes": dict.fromkeys(CLASSES, 1)},
                           "baseline": metrics, "candidate": metrics}}
         acceptance_path = self.root / "acceptance-example.json"
         approval_path = self.root / "approval-example.json"
@@ -194,6 +216,24 @@ class ModelPipelineTests(unittest.TestCase):
         acceptance_path.write_bytes(json_bytes(acceptance))
         with self.assertRaisesRegex(ValueError, "does not belong"):
             commercial_approval(record, files, acceptance_path, approval_path)
+
+        acceptance["run_sha256"] = run_sha
+        for case in ("support only", "incorrect F1", "confusion mismatch"):
+            with self.subTest(case=case):
+                incomplete = deepcopy(acceptance)
+                candidate = incomplete["comparison"]["candidate"]
+                if case == "support only":
+                    incomplete["comparison"]["candidate"] = {
+                        "per_class": {stitch: {"support": 1} for stitch in CLASSES}}
+                elif case == "incorrect F1":
+                    candidate["per_class"]["RUN"]["f1-score"] = 0.5
+                else:
+                    candidate["confusion"][0][0] = 2
+                acceptance_path.write_bytes(json_bytes(incomplete))
+                decision["acceptance_sha256"] = digest(acceptance_path.read_bytes())
+                approval_path.write_bytes(json_bytes(decision))
+                with self.assertRaisesRegex(ValueError, "model scores|confusion matrix"):
+                    commercial_approval(record, files, acceptance_path, approval_path)
 
 
 if __name__ == "__main__":

@@ -53,7 +53,7 @@ Lưu `manifest.json` cạnh thư mục dữ liệu đã được phép sử dụ
 
 Mỗi asset phải có `path` tương đối với manifest, `sha256`, `source`, `license`, `rights_reviewed_by`, `rights_reference` và `permissions`. Dùng `internal:train` hoặc `internal:evaluate` đúng với tập của lần chạy nội bộ. Lần chạy thương mại cần `commercial:train` và `commercial:release-model` cho asset train, `commercial:evaluate` cho asset dev và nghiệm thu. Khai báo `acceptance_criteria` bằng mã hồ sơ tiêu chí đã chốt trước khi xem kết quả nghiệm thu. Chỉ dùng nhãn người số hóa ở tập nghiệm thu thương mại.
 
-Pipeline từ chối cùng họ thiết kế hoặc bản sao thiết kế cùng SHA ở nhiều tập. Với PES, nó cũng chạy bộ phát hiện mẫu tương tự hiện có. Người duyệt vẫn cần rà các biến thể gần trùng, nhất là giữa PES và artwork đã gán nhãn. Chỉ dùng tài sản có quyền cho đúng mục đích. SHA xác nhận byte và hồ sơ người duyệt phải xác nhận quyền cùng nguồn gốc nhãn.
+Pipeline từ chối cùng họ thiết kế hoặc bản sao thiết kế cùng SHA ở nhiều tập. Với PES, nó cũng đối chiếu hình học bằng bộ phát hiện mẫu tương tự hiện có. Người duyệt vẫn cần rà các biến thể gần trùng, nhất là giữa PES và artwork đã gán nhãn. Chỉ dùng tài sản có quyền cho đúng mục đích. SHA xác nhận byte và hồ sơ người duyệt phải xác nhận quyền cùng nguồn gốc nhãn.
 
 ```sh
 TRAIN_RUN=$(mktemp -d)
@@ -156,7 +156,7 @@ Khi chủ sản phẩm đã duyệt ứng viên, dùng `--commercial --model-run
 }
 ```
 
-Điền SHA thực bằng `shasum -a 256` hoặc `Get-FileHash -Algorithm SHA256`. Script yêu cầu các tham chiếu bằng chứng và xác minh file đúng lần train đã duyệt. Người duyệt chịu trách nhiệm xác thực nội dung bằng chứng và quyết định model theo tiêu chí đã chốt. Gói thương mại mang trạng thái `commercial-approved` cùng các SHA hồ sơ và bỏ bộ artwork thử nghiệm.
+Điền SHA thực bằng `shasum -a 256` hoặc `Get-FileHash -Algorithm SHA256`. Script xác minh file đúng lần train đã duyệt, các chỉ số khớp với ma trận nhầm lẫn của từng model và có đủ tham chiếu bằng chứng. Người duyệt xác thực nội dung bằng chứng và quyết định model theo tiêu chí đã chốt. Gói thương mại mang trạng thái `commercial-approved` cùng các SHA hồ sơ và bỏ bộ artwork thử nghiệm.
 
 ## Kế hoạch lần train tiếp theo
 

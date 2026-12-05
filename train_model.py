@@ -151,7 +151,7 @@ def load_rows(root, samples, splits):
             rows[sample["split"]].extend((sample, vector, label) for vector, label in regions)
 
     automatic = {}
-    for group, split in zip(group_designs(pes_designs), pes_splits, strict=True):
+    for group, split in zip(group_designs(pes_designs, use_filename_hints=False), pes_splits, strict=True):
         if automatic.setdefault(group, split) != split:
             raise ValueError("Similar PES designs cross splits. Review and correct their design families.")
     return rows
