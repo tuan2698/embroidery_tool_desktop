@@ -13,6 +13,7 @@
 /models/*
 !/models/loai-mui.json.gz
 !/models/bao-cao-train.txt
+!/models/legacy-pair.json
 
 # Local environments, build outputs, and caches
 /.venv/

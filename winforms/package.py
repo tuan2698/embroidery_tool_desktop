@@ -5,14 +5,18 @@ from hashlib import sha256
 from pathlib import Path
 import shutil
 import struct
+import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from model_bundle import package_model_files
+
+
 RUNNER_FILES = (
     "ve_theu.py", "approved_drawing.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py",
     "windows_apps.py", "pes_export.py",
-    "models/loai-mui.json.gz", "models/bao-cao-train.txt",
 )
 DOCS = (
     "vi_du.png", "KE_HOACH_WINFORMS.md", "HUONG_DAN_VAI_VA_MUI.md",
@@ -45,7 +49,22 @@ def main():
                         help=f"Wheel PyPI pyembroidery {PYEMBROIDERY_VERSION} để đóng gói offline.")
     parser.add_argument("--output", type=Path, default=ROOT / "dist" / "Mau-Theu-WinForms-x64.zip")
     parser.add_argument("--dotnet-root", type=Path, help="Thư mục SDK .NET với LICENSE.txt và ThirdPartyNotices.txt")
+    parser.add_argument("--model-run", type=Path, help="Thư mục lần train có run.json để đóng gói model ứng viên.")
+    parser.add_argument("--commercial", action="store_true", help="Kiểm tra hồ sơ chấp thuận model thương mại.")
+    parser.add_argument("--acceptance", type=Path, help="Kết quả nghiệm thu đã khóa cho --commercial.")
+    parser.add_argument("--release-approval", type=Path, help="Hồ sơ duyệt model cho --commercial.")
     args = parser.parse_args()
+
+    if args.commercial and not all((args.model_run, args.acceptance, args.release_approval)):
+        parser.error("--commercial cần --model-run, --acceptance và --release-approval.")
+    if not args.commercial and (args.acceptance or args.release_approval):
+        parser.error("--acceptance và --release-approval dùng cùng --commercial.")
+    try:
+        model_files = package_model_files(args.model_run or ROOT / "models",
+                                          experimental_default=args.model_run is None,
+                                          acceptance=args.acceptance, approval=args.release_approval)
+    except (OSError, ValueError, KeyError, EOFError) as error:
+        parser.error(f"Kiểm tra model thất bại: {error}")
 
     executable = args.publish_dir / "MauTheu.exe"
     if not executable.is_file() or not windows_x64(executable) or not (args.publish_dir / "coreclr.dll").is_file():
@@ -85,10 +104,14 @@ def main():
                     package.writestr(f"runner/{SITE_PACKAGES}{name}", wheel.read(name))
             for name in RUNNER_FILES:
                 package.write(ROOT / name, f"runner/{name}")
+            for name, data in model_files.items():
+                package.writestr(f"runner/models/{name}", data)
             for name in DOCS:
-                package.write(ROOT / name, name)
-            for name in TEST_ARTWORK:
-                package.write(ROOT / "winforms/tests/MauTheu.Tests/fixtures" / name, name)
+                if not args.commercial or name != "vi_du.png":
+                    package.write(ROOT / name, name)
+            if not args.commercial:
+                for name in TEST_ARTWORK:
+                    package.write(ROOT / "winforms/tests/MauTheu.Tests/fixtures" / name, name)
             for name in notices:
                 package.write(sdk / name, f"licenses/dotnet/{name}")
         temporary.replace(args.output)

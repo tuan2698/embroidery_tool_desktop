@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "kind": "legacy-experimental",
+  "source_commit": "a8361165d6d7f4ff6645a6dde2fdd8a3d908c09d",
+  "artifacts": {
+    "loai-mui.json.gz": "a50a12c98e565653feb3c720d80e481227a9bd3041dfa05d8599328709660c3f",
+    "bao-cao-train.txt": "5980ba0eb236e5bbbee04151dfb68fba071bc3a409a59a7e1e6272bfd33a0346"
+  }
+}

@@ -25,6 +25,8 @@ PIXELS_PER_MM = 8
 PREVIEW_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 DEFAULT_DATA = (Path("mau_theu"), Path("mau_theu_2"), Path("mau_theu_3"))
 GENEVA_DATA = Path("mau_theu_geneva")
+FOREST_OPTIONS = dict(n_estimators=150, max_depth=10, min_samples_leaf=3,
+                      class_weight="balanced_subsample", random_state=42, n_jobs=2)
 
 
 def stitch_segments(path):
@@ -167,7 +169,7 @@ def artwork_stem(path):
 _CATALOG_PREFIXES = {"cute", "logo", "mau", "be", "dv", "tc", "mo", "s", "p", "k", "b", "c", "m"}
 
 
-def group_designs(designs, source_dirs=None):
+def group_designs(designs, source_dirs=None, *, use_filename_hints=True):
     parents = list(range(len(designs)))
 
     def root(index):
@@ -187,7 +189,8 @@ def group_designs(designs, source_dirs=None):
     for index, (paths, rows, silhouette) in enumerate(designs):
         signatures.append(np.sort(np.asarray([vec for vec, _ in rows], dtype=np.float64), axis=0)
                           if len(rows) >= 3 else None)
-        for path in paths:
+        name_candidates = paths if use_filename_hints else ()
+        for path in name_candidates:
             # Strip digitizer suffixes (-hatch/-inkstitch), -simple variants, and trailing cm/mm sizes.
             key = re.sub(r"-simple\b", "", artwork_stem(path))
             key = re.sub(r"\s*\d+(?:[.,]\d+)?\s*(?:cm|mm)$", "", key).strip() or stem_key(path)
@@ -370,8 +373,7 @@ def main():
     else:
         parser.error("Không chia được tập kiểm tra có đủ ba loại mũi.")
 
-    options = dict(n_estimators=150, max_depth=10, min_samples_leaf=3,
-                   class_weight="balanced_subsample", random_state=42, n_jobs=2)
+    options = FOREST_OPTIONS
     evaluation = RandomForestClassifier(**options).fit(x[train], y[train], sample_weight=weights[train])
     predicted = evaluation.predict(x[test])
     baseline = Counter(y[train]).most_common(1)[0][0]

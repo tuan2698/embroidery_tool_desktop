@@ -17,7 +17,7 @@ Dùng checklist này khi review diff, PR hoặc release candidate. Chọn mục 
 | **Giao diện và localization** | Ảnh Windows thực tế theo ngôn ngữ và DPI ảnh hưởng. Ca tab/focus, đổi ngôn ngữ giữ dữ liệu, cảnh báo rõ, phòng hồi quy PNG/SVG có lỗ và ảnh nhiều vùng. |
 | **Preview và hợp đồng JSON** | Test dữ liệu hợp lệ/lỗi và hủy. Chạy PNG/SVG với cả hai đích. Thử góc, Unicode và định dạng số theo locale. Có mẫu nhiều vùng và đối chiếu dữ liệu đã giản lược. |
 | **Điều khiển Wilcom / PE-DESIGN** | Ghi edition/build và kết quả chọn ảnh rồi bấm Vẽ. Kiểm tra khổ, màu, lỗ, thứ tự thêu, chọn cửa sổ, thêm mẫu khi thiết kế đã có nội dung, hủy, tiêu điểm và lưu mở lại. Khi thay đổi CLI số hóa gốc, thử thêm hiệu chuẩn và F10 trên thiết kế trống. |
-| **Model và dữ liệu** | SHA-256, nguồn, quyền sử dụng, cấu hình train, report cùng lần xuất, các nhóm giữ lại và so sánh baseline trên cùng tập. Có số theo lớp và kết quả thêu thật khi đổi model sản xuất. |
+| **Model và dữ liệu** | Rà SHA-256, nguồn, quyền theo mục đích và nguồn gốc nhãn. Kiểm tra họ thiết kế giữa train/dev/nghiệm thu, so baseline và ứng viên trên cùng vùng, và xác minh `run.json` ghép đúng model–report. Hồ sơ đóng gói thương mại cần gắn checksum nghiệm thu và bằng chứng về quyền, công sửa, Windows và mẫu thêu. |
 | **Runtime và bộ cài** | Kích thước trước/sau, startup, nghiệm thu trên Windows sạch, cập nhật/gỡ, test offline, kiểm tra phụ thuộc native, danh mục thành phần phần mềm và notices. Với MSIX có kết quả WACK và kiểm thử từ kênh test thích hợp. |
 | **Store và cấp quyền** | Notes for certification, privacy, thị trường/giá xác nhận, quyền mua hoặc dùng thử theo phương án đã chọn, test kết nối và gián đoạn. Kiểm tra listing khớp bản cài được hỗ trợ và file test chia sẻ được. |
 
