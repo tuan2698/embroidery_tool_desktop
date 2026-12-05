@@ -102,6 +102,9 @@
   <data name="DrawIssuePesPresetMismatch" xml:space="preserve">
     <value>Bộ chạy chưa xác nhận khoảng cách hàng Tatami. Hãy dùng bộ chạy đi kèm bản WinForms này.</value>
   </data>
+  <data name="DrawIssuePesEmptyTatami" xml:space="preserve">
+    <value>Có hình Tatami quá nhỏ để tạo mũi. Hãy thử tăng chiều rộng mẫu hoặc đổi loại mũi.</value>
+  </data>
   <data name="NoteCotton" xml:space="preserve">
     <value>Bắt đầu với lớp lót nhẹ theo bề rộng vùng.</value>
   </data>

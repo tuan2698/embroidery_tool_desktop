@@ -23,6 +23,7 @@ Khi kế hoạch có mũi Tatami, **Loại vải** quyết định khoảng các
 | Yêu cầu mở thiết kế | Kiểm tra **Phần mềm đích**, mở thiết kế cần nhận mẫu và đóng hộp thoại hoặc trình hướng dẫn khởi động của phần mềm thêu. |
 | Mất tiêu điểm hoặc thao tác phím bị chặn | Để Mẫu thêu chuyển cửa sổ trong lúc thêm mẫu. Chạy Mẫu thêu và phần mềm đích ở cùng mức quyền Windows. |
 | Bộ chạy thiếu hỗ trợ PES | Dùng bản WinForms đầy đủ có kèm `pyembroidery`. [Kiểm tra bộ chạy](HUONG_DAN_RUN_BUILD_DEBUG.md#kiểm-tra-khi-gặp-lỗi) |
+| Có hình Tatami quá nhỏ để tạo mũi | Thử tăng chiều rộng mẫu hoặc đổi loại mũi. Bấm Vẽ lại sau khi kiểm tra bản xem trước. |
 | Chưa xác nhận được kết quả nhập | Kiểm tra thiết kế đích để biết mẫu đã được thêm hay chưa trước khi bấm **Vẽ** lại. |
 
 Trong lúc chuẩn bị mẫu, bấm **Dừng vẽ** để hủy. Nếu phần mềm đích đã nhận lệnh nhập, kiểm tra thiết kế để biết kết quả.

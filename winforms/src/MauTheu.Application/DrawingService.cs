@@ -23,7 +23,8 @@ public enum DrawIssue
     None, Stale, BlankRequired, PlanLimit, InvalidPlan, FrameInvalid, PeAngle,
     RunnerUnavailable, WindowsRequired, CalibrationMissing, CalibrationMismatch, ColorMissing,
     TargetWindow, FocusLost, WindowMoved, HotkeysBusy, InputBlocked, PositionBlocked,
-    ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed, PesPresetMismatch
+    ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed,
+    PesPresetMismatch, PesEmptyTatami
 }
 
 public sealed record DrawUpdate(DrawStage Stage, int Completed = 0, int Region = 0, bool Partial = false,

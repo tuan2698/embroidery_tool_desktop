@@ -227,6 +227,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         "position_blocked" => DrawIssue.PositionBlocked,
         "confirmation_timeout" => DrawIssue.ConfirmationTimeout,
         "pes_export_unavailable" => DrawIssue.PesUnavailable,
+        "pes_empty_tatami" => DrawIssue.PesEmptyTatami,
         _ => DrawIssue.AutomationFailed
     };
 }

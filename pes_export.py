@@ -195,6 +195,12 @@ def _tatami_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_ROW_STEP_MM
         intervals = _scanline_intervals(loops, float(y))
         if intervals:
             rows.append((row_idx, float(y), intervals))
+    if not rows:
+        # A narrow shape may intersect the preset grid only near a tip.
+        y = (y_min + y_max) / 2.0
+        intervals = _scanline_intervals(loops, y)
+        if intervals:
+            rows.append((0, y, intervals))
     blocks = _group_monotone_blocks(rows)
     raw_paths = []
     for block in blocks:
@@ -354,7 +360,13 @@ def _chain_run_paths(paths):
     return chained
 
 
-def build_pes_pattern(shapes, *, tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM):
+class EmptyTatamiRegion(ValueError):
+    def __init__(self, region):
+        super().__init__(f"Vùng Tatami {region} không có mũi hợp lệ trong lưới PES.")
+        self.region = region
+
+
+def build_pes_pattern(shapes, *, tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM, require_tatami_stitches=False):
     """Build a Brother PES v6 EmbPattern directly from planned Shapes."""
     pattern = EmbPattern()
     current_color = None
@@ -372,14 +384,29 @@ def build_pes_pattern(shapes, *, tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM):
             while i < len(shapes) and not shapes[i].needle_path and shapes[i].stitch == "RUN" and shapes[i].color == color:
                 run_paths.extend(_shape_stitch_paths(shapes[i], tatami_row_spacing_mm))
                 i += 1
-            grouped_entries.append((color, _chain_run_paths(run_paths)))
+            grouped_entries.append((color, _chain_run_paths(run_paths), None))
         else:
-            grouped_entries.append((shape.color, _shape_stitch_paths(shape, tatami_row_spacing_mm)))
+            tatami_region = shape.region if shape.stitch == "TATAMI" else None
+            grouped_entries.append((shape.color, _shape_stitch_paths(shape, tatami_row_spacing_mm), tatami_region))
             i += 1
 
     max_units = MAX_STITCH_MM * UNITS_PER_MM
-    for color, paths in grouped_entries:
-        if not paths:
+    for color, paths, tatami_region in grouped_entries:
+        stitch_paths = []
+        for path in paths:
+            raw_pts = np.rint(np.asarray(path, dtype=np.float64) * UNITS_PER_MM).astype(int)
+            # Collapse consecutive duplicate integer PES coordinates before emission.
+            pts = []
+            for x, y in raw_pts:
+                pt = (int(x), int(y))
+                if not pts or pt != pts[-1]:
+                    pts.append(pt)
+            if len(pts) >= 2:
+                stitch_paths.append(pts)
+
+        if not stitch_paths:
+            if require_tatami_stitches and tatami_region is not None:
+                raise EmptyTatamiRegion(tatami_region)
             continue
         if current_color is None:
             pattern.add_thread(EmbThread(_hex_to_rgb_int(color)))
@@ -393,17 +420,7 @@ def build_pes_pattern(shapes, *, tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM):
             last_xy = None
             last_emitted = None
 
-        for path in paths:
-            raw_pts = np.rint(np.asarray(path, dtype=np.float64) * UNITS_PER_MM).astype(int)
-            # Collapse consecutive duplicate integer PES coordinates before emission.
-            pts = []
-            for x, y in raw_pts:
-                pt = (int(x), int(y))
-                if not pts or pt != pts[-1]:
-                    pts.append(pt)
-            if len(pts) < 2:
-                continue
-
+        for pts in stitch_paths:
             start_xy = pts[0]
             if last_xy is not None:
                 jump_mm = math.hypot(start_xy[0] - last_xy[0], start_xy[1] - last_xy[1]) / UNITS_PER_MM
@@ -445,7 +462,8 @@ def export_pes(shapes, output_path, *, require_stitches=False, tatami_row_spacin
     """Write planned shapes to a Brother PES v6 file (preserving exact 24-bit RGB threads)."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    pattern = build_pes_pattern(shapes, tatami_row_spacing_mm=tatami_row_spacing_mm)
+    pattern = build_pes_pattern(shapes, tatami_row_spacing_mm=tatami_row_spacing_mm,
+                                require_tatami_stitches=require_stitches)
     if require_stitches and not any(command & COMMAND_MASK == STITCH for _, _, command in pattern.stitches):
         raise ValueError("Mẫu không có mũi thêu để xuất.")
     write_pes(pattern, str(output_path), {"version": 6})

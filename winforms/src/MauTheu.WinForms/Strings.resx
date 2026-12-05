@@ -102,6 +102,9 @@
   <data name="DrawIssuePesPresetMismatch" xml:space="preserve">
     <value>The runner could not confirm Tatami row spacing. Use the runner bundled with this WinForms build.</value>
   </data>
+  <data name="DrawIssuePesEmptyTatami" xml:space="preserve">
+    <value>A Tatami shape is too small to generate stitches. Try increasing the design width or changing the stitch type.</value>
+  </data>
   <data name="NoteCotton" xml:space="preserve">
     <value>Start with light underlay suited to the region width.</value>
   </data>
