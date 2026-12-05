@@ -25,6 +25,8 @@ PIXELS_PER_MM = 8
 PREVIEW_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 DEFAULT_DATA = (Path("mau_theu"), Path("mau_theu_2"), Path("mau_theu_3"))
 GENEVA_DATA = Path("mau_theu_geneva")
+FOREST_OPTIONS = dict(n_estimators=150, max_depth=10, min_samples_leaf=3,
+                      class_weight="balanced_subsample", random_state=42, n_jobs=2)
 
 
 def stitch_segments(path):
@@ -370,8 +372,7 @@ def main():
     else:
         parser.error("Không chia được tập kiểm tra có đủ ba loại mũi.")
 
-    options = dict(n_estimators=150, max_depth=10, min_samples_leaf=3,
-                   class_weight="balanced_subsample", random_state=42, n_jobs=2)
+    options = FOREST_OPTIONS
     evaluation = RandomForestClassifier(**options).fit(x[train], y[train], sample_weight=weights[train])
     predicted = evaluation.predict(x[test])
     baseline = Counter(y[train]).most_common(1)[0][0]
