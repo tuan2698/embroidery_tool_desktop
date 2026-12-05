@@ -130,6 +130,13 @@ public sealed class DrawingTests
         };
         ReviewedDrawing overBudget = review with { Plan = review.Plan with { Shapes = [tooLong] } };
         Assert.Equal(DrawIssue.PlanLimit, DrawingService.CheckPlan(overBudget, overBudget.Request));
+        Assert.Equal(DrawIssue.None, DrawingService.CheckPlan(overBudget, overBudget.Request, forTransfer: true));
+        EmbroideryShape tooLargeForPes = tooLong with
+        {
+            NeedlePath = Enumerable.Repeat(shape.NeedlePath[0], DrawingService.MaxPesPoints).ToArray()
+        };
+        ReviewedDrawing overPesBudget = review with { Plan = review.Plan with { Shapes = [tooLargeForPes] } };
+        Assert.Equal(DrawIssue.PlanLimit, DrawingService.CheckPlan(overPesBudget, overPesBudget.Request, forTransfer: true));
     }
 
     [Fact]

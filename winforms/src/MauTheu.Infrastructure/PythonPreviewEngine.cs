@@ -159,7 +159,7 @@ public sealed class PythonPreviewEngine(string runnerDirectory) : IPreviewEngine
         string software = request.Software == TargetSoftware.Wilcom ? "wilcom" : "pe-design";
         string stitch = request.StitchOverride?.ToString().ToUpperInvariant() ?? "auto";
         foreach (string argument in new[] { "--app", software, "--width-mm",
-                     request.WidthMm.ToString(CultureInfo.InvariantCulture), "--stitch", stitch, "--plan" })
+                     request.WidthMm.ToString(CultureInfo.InvariantCulture), "--stitch", stitch, "--plan", "--plan-for-pes" })
             start.ArgumentList.Add(argument);
 
         if (request.AngleOverride is { } angle)

@@ -40,6 +40,8 @@ public sealed class DrawingService(IDrawingEngine engine)
 {
     public const int MaxObjects = 350;
     public const int MaxPoints = 10_000;
+    public const int MaxPesObjects = 1_000;
+    public const int MaxPesPoints = 50_000;
     private int running;
 
     public static DrawIssue CheckPlan(ReviewedDrawing review, PreviewRequest current, bool forTransfer = false)
@@ -52,8 +54,10 @@ public sealed class DrawingService(IDrawingEngine engine)
             || (!forTransfer && current.Software == TargetSoftware.PeDesign
                 && plan.Shapes.Any(shape => shape.Holes.Count > 0 && shape.NeedlePath.Count == 0)))
             return DrawIssue.InvalidPlan;
-        if (plan.Shapes.Count > MaxObjects || plan.Shapes.Sum(shape =>
-                (long)shape.Outline.Count + shape.NeedlePath.Count + shape.Holes.Sum(hole => (long)hole.Count)) > MaxPoints)
+        int maxObjects = forTransfer ? MaxPesObjects : MaxObjects;
+        int maxPoints = forTransfer ? MaxPesPoints : MaxPoints;
+        if (plan.Shapes.Count > maxObjects || plan.Shapes.Sum(shape =>
+                (long)shape.Outline.Count + shape.NeedlePath.Count + shape.Holes.Sum(hole => (long)hole.Count)) > maxPoints)
             return DrawIssue.PlanLimit;
         if (!forTransfer && current.Software == TargetSoftware.PeDesign && current.AngleOverride.HasValue)
             return DrawIssue.PeAngle;
