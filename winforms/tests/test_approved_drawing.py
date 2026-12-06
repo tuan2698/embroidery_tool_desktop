@@ -82,6 +82,42 @@ class Surface:
 
 
 class ReviewedDrawingTests(unittest.TestCase):
+    def test_export_keeps_short_jump_but_trims_long_gap(self):
+        from native_shapes import Shape
+        from pes_export import export_pes, inspect_pes
+
+        lines = [Shape(i, "RUN", "#123456", ((start, 0), (end, 0)))
+                 for i, (start, end) in enumerate(((0, 4), (5, 9), (14, 18)), 1)]
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "short-jumps.pes"
+            export_pes(lines, output)
+            reopened = inspect_pes(output)
+            self.assertGreaterEqual(reopened["jumps"], 2)
+            self.assertEqual(1, reopened["trims"])
+
+    def test_fill_progresses_on_the_selected_axis_without_breaking_at_rectangle_edges(self):
+        from native_shapes import Shape
+        from pes_export import StitchSettings, export_pes, inspect_pes
+
+        fill = Shape(7, "TATAMI", "#123456", ((-24, -16), (24, -16), (24, 16), (-24, 16)))
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "progressive-fill.pes"
+            for progression, axis in (("left_to_right", 0), ("top_to_bottom", 1)):
+                with self.subTest(progression=progression):
+                    export_pes([fill], output, region_settings={
+                        7: StitchSettings(underlay=False, progression=progression),
+                    })
+                    result = inspect_pes(output)
+                    self.assertEqual(0, result["trims"])
+                    rows = list(dict.fromkeys(start[axis] for _, start, end in result["segments"]
+                                              if start[axis] == end[axis]))
+                    self.assertGreater(len(rows), 50)
+                    self.assertEqual(sorted(rows), rows)
+                    export_pes([fill], output, region_settings={
+                        7: StitchSettings(underlay=True, progression=progression),
+                    })
+                    self.assertEqual(0, inspect_pes(output)["trims"])
+
     def test_reviewed_pes_exports_without_a_window_or_frame(self):
         from pes_export import inspect_pes
 
@@ -172,6 +208,69 @@ class ReviewedDrawingTests(unittest.TestCase):
                     self.assertEqual({"stage": "failed", "completed": 0, "partial": False,
                                       "code": "pes_empty_tatami", "region": 7}, json.loads(result.stdout))
                     self.assertFalse(output.exists())
+
+    def test_region_edits_change_reopened_pes_for_both_targets(self):
+        from pes_export import inspect_pes
+
+        worker = Path(__file__).resolve().parents[2] / "approved_drawing.py"
+        review = deepcopy(PLAN)
+        review["tatami_row_spacing_mm"] = 0.45
+        review["regions"] = [{"region": 7, "shapes": 1}, {"region": 8, "shapes": 1}]
+        first, second = review["shapes"]
+        first.update(angle=0, outline=[[-10, -9], [10, -9], [10, 9], [-10, 9]], holes=[])
+        second.update(region=8, color="#654321", angle=0, holes=[],
+                      outline=[[12, -9], [32, -9], [32, 9], [12, 9]])
+        edit = {"spacing_mm": 0.80, "angle_degrees": 90, "pull_compensation_mm": 0.50, "underlay": False}
+
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "approved.pes"
+            for target in ("wilcom", "pe-design"):
+                with self.subTest(target=target):
+                    review["target"] = target
+                    command = [sys.executable, "-B", str(worker), "--app", target, "--export-pes", str(output)]
+
+                    def export(settings):
+                        review["regions"][0]["settings"] = settings
+                        result = subprocess.run(command, input=json.dumps(review) + "\n", text=True,
+                                                capture_output=True, check=True, timeout=30)
+                        return json.loads(result.stdout), inspect_pes(output)
+
+                    _, baseline = export(None)
+                    receipt, edited = export(edit)
+                    self.assertEqual(1, receipt["edited_region_count"])
+                    self.assertEqual(["#123456", "#654321"], edited["threads"])
+                    self.assertEqual([s for s in baseline["segments"] if s[0] == "#654321"],
+                                     [s for s in edited["segments"] if s[0] == "#654321"])
+                    first_segments = [(start, end) for color, start, end in edited["segments"] if color == "#123456"]
+                    self.assertEqual(-9.5, min(point[1] for segment in first_segments for point in segment))
+                    self.assertEqual(9.5, max(point[1] for segment in first_segments for point in segment))
+                    rows = sorted({a[0] for a, b in first_segments if a[0] == b[0] and abs(a[1] - b[1]) > 1})
+                    self.assertEqual(25, len(rows))
+                    self.assertAlmostEqual(0.8, (rows[-1] - rows[0]) / (len(rows) - 1))
+                    self.assertFalse(any(a[1] == b[1] and abs(a[0] - b[0]) > 1 for a, b in first_segments))
+
+                    _, with_underlay = export(dict(edit, underlay=True))
+                    self.assertTrue(any(color == "#123456" and a[1] == b[1] and abs(a[0] - b[0]) > 1
+                                        for color, a, b in with_underlay["segments"]))
+
+    def test_edited_satin_with_a_precomputed_path_uses_the_new_angle(self):
+        from native_shapes import Shape
+        from pes_export import StitchSettings, export_pes, inspect_pes
+
+        shape = Shape(7, "SATIN", "#123456", ((-4, -2), (4, -2), (4, 2), (-4, 2)),
+                      needle_path=((-4, 0), (4, 0)))
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "satin.pes"
+            export_pes([shape], output)
+            self.assertEqual(0, inspect_pes(output)["height_mm"])
+
+            export_pes([shape], output, region_settings={
+                7: StitchSettings(spacing_mm=0.80, angle_degrees=90, underlay=False),
+            })
+            reopened = inspect_pes(output)
+            self.assertEqual(4, reopened["height_mm"])
+            rows = {a[0] for _, a, b in reopened["segments"] if a[0] == b[0] and abs(a[1] - b[1]) > 2}
+            self.assertEqual(9, len(rows))
 
     def test_wilcom_and_pe_draw_exact_shape_order_after_canvas_confirmation(self):
         for target in ("wilcom", "pe-design"):

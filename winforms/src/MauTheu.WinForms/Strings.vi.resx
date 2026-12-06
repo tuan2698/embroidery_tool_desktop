@@ -142,7 +142,7 @@
     <value>Tatami</value>
   </data>
   <data name="Fill" xml:space="preserve">
-    <value>Mũi phủ</value>
+    <value>Fill Stitch</value>
   </data>
   <data name="Satin" xml:space="preserve">
     <value>Satin</value>
@@ -569,5 +569,107 @@
   </data>
   <data name="DrawIssuePesSaveFailed" xml:space="preserve">
     <value>Không lưu được file PES. Hãy chọn thư mục có quyền ghi và đóng file nếu đang mở trong ứng dụng khác.</value>
+  </data>
+  <data name="RegionEdit" xml:space="preserve">
+    <value>Chỉnh thông số mũi…</value>
+  </data>
+  <data name="RegionSettingsTitle" xml:space="preserve">
+    <value>Thông số mũi · {0} · {1}</value>
+  </data>
+  <data name="RegionSpacing" xml:space="preserve">
+    <value>Đặt mật độ (khoảng hàng, mm)</value>
+  </data>
+  <data name="RegionRunLength" xml:space="preserve">
+    <value>Đặt chiều dài mũi tối đa (mm)</value>
+  </data>
+  <data name="RegionPull" xml:space="preserve">
+    <value>Bù co chỉ (mm mỗi bên)</value>
+  </data>
+  <data name="RegionUnderlay" xml:space="preserve">
+    <value>Mũi lót</value>
+  </data>
+  <data name="RegionUnderlayOn" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="RegionUnderlayOff" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="RegionDirection" xml:space="preserve">
+    <value>Hướng mũi</value>
+  </data>
+  <data name="RegionAutomatic" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="RegionCustomAngle" xml:space="preserve">
+    <value>Đặt hướng mũi (°)</value>
+  </data>
+  <data name="RegionApply" xml:space="preserve">
+    <value>Áp dụng</value>
+  </data>
+  <data name="RegionReset" xml:space="preserve">
+    <value>Về mặc định</value>
+  </data>
+  <data name="RegionFollowsCurve" xml:space="preserve">
+    <value>Theo đường cong</value>
+  </data>
+  <data name="RegionMultipleAngles" xml:space="preserve">
+    <value>Theo từng hình</value>
+  </data>
+  <data name="RegionDegrees" xml:space="preserve">
+    <value>{0:0.#}°</value>
+  </data>
+  <data name="RegionFillSummary" xml:space="preserve">
+    <value>Mật độ {0:0.00} mm  ·  Bù co {1:0.00} mm/bên&#10;Lót {2}  ·  Hướng {3}</value>
+  </data>
+  <data name="RegionRunSummary" xml:space="preserve">
+    <value>Chiều dài mũi ≤ {0:0.00} mm  ·  Hướng theo đường nét</value>
+  </data>
+  <data name="RegionPesNote" xml:space="preserve">
+    <value>Thông số được dùng khi xuất PES hoặc gửi mẫu sang PE-DESIGN hay Wilcom.</value>
+  </data>
+  <data name="RegionCurvedNote" xml:space="preserve">
+    <value>Khi chỉnh thông số, satin cong chuyển sang các hàng song song. Chọn Về mặc định để khôi phục đường mũi cong.</value>
+  </data>
+  <data name="RegionSettingsApplied" xml:space="preserve">
+    <value>Đã cập nhật thông số vùng cho lần xuất file hoặc gửi mẫu tiếp theo.</value>
+  </data>
+  <data name="DrawIssuePesRegionSettingsMismatch" xml:space="preserve">
+    <value>Bộ chạy chưa xác nhận thông số vùng. Hãy dùng bộ chạy đi kèm bản WinForms này.</value>
+  </data>
+  <data name="DrawIssuePesEmptyEditedRegion" xml:space="preserve">
+    <value>Một vùng đã chỉnh không tạo được mũi. Hãy điều chỉnh thông số hoặc đưa vùng về mặc định.</value>
+  </data>
+  <data name="RegionStitchType" xml:space="preserve">
+    <value>Loại mũi</value>
+  </data>
+  <data name="RegionProgression" xml:space="preserve">
+    <value>Hướng tiến vùng phủ</value>
+  </data>
+  <data name="FillAutomatic" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="FillLeftToRight" xml:space="preserve">
+    <value>Trái sang phải</value>
+  </data>
+  <data name="FillTopToBottom" xml:space="preserve">
+    <value>Trên xuống dưới</value>
+  </data>
+  <data name="ExportPeFilter" xml:space="preserve">
+    <value>File thêu Brother (*.pes)|*.pes|Biên dạng chỉnh sửa trong PE-DESIGN (*.svg)|*.svg</value>
+  </data>
+  <data name="ExportPeAction" xml:space="preserve">
+    <value>Xuất PES / biên dạng PE…</value>
+  </data>
+  <data name="ExportPeSaved" xml:space="preserve">
+    <value>Đã lưu {0}. Trong PE-DESIGN, chọn Home → Import Patterns → from Vector Image.</value>
+  </data>
+  <data name="ExportPeExtension" xml:space="preserve">
+    <value>Hãy chọn tên file có đuôi .pes hoặc .svg.</value>
+  </data>
+  <data name="ExportPeHelp" xml:space="preserve">
+    <value>PE-DESIGN nhập SVG thành biên dạng chỉnh sửa được với thông số mặc định. Chọn PES để giữ đường mũi và thông số đã tính ở đây.</value>
+  </data>
+  <data name="ExportPeFailure" xml:space="preserve">
+    <value>Không lưu được biên dạng PE-DESIGN.</value>
   </data>
 </root>

@@ -168,9 +168,6 @@ internal sealed class SetupPanel : UserControl
         draw.Text = Ui.Text("DrawAction");
         draw.AccessibleName = Ui.Caption("DrawAction");
         tips.SetToolTip(draw, Ui.Text("DrawTip"));
-        export.Text = Ui.Text("ExportAction");
-        export.AccessibleName = Ui.Caption("ExportAction");
-        tips.SetToolTip(export, Ui.Text("ExportTip"));
         AccessibleName = heading.Text;
         artworkLabel.Text = Ui.Text("Artwork");
         targetLabel.Text = Ui.Text("Target");
@@ -285,6 +282,10 @@ internal sealed class SetupPanel : UserControl
 
     private void UpdateContext()
     {
+        string exportAction = Target == TargetSoftware.PeDesign ? "ExportPeAction" : "ExportAction";
+        export.Text = Ui.Text(exportAction);
+        export.AccessibleName = Ui.Caption(exportAction);
+        tips.SetToolTip(export, Ui.Text(Target == TargetSoftware.PeDesign ? "ExportPeHelp" : "ExportTip"));
         if (Fabric is { } preset)
             fabricNote.Text = Ui.FabricReference(preset);
         browse.Enabled = target.Enabled = width.Enabled = fabric.Enabled = stitch.Enabled = !busy;

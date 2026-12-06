@@ -9,7 +9,9 @@ internal static class PythonPlanContract
                                    WireRegion?[]? Regions, bool Simplified);
     private sealed record WireShape(int Region, string? Stitch, string? Color, float[][]? Outline,
                                     float[][][]? Holes, float Angle, float[][]? NeedlePath);
-    private sealed record WireRegion(int Region, string? Prediction, string? Applied, string? Color, int Shapes);
+    private sealed record WireRegion(int Region, string? Prediction, string? Applied, string? Color, int Shapes,
+                                     WireOutline?[]? FillGeometry);
+    private sealed record WireOutline(float[][]? Outline, float[][][]? Holes, float Angle);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -28,7 +30,16 @@ internal static class PythonPlanContract
         RegionAdvice[] advice = regions.Select(region => region is null
             ? throw new InvalidDataException("Kế hoạch thêu có vùng rỗng.")
             : new RegionAdvice(region.Region, Stitch(region.Prediction),
-                region.Applied is null ? null : Stitch(region.Applied), Color(region.Color), region.Shapes)).ToArray();
+                region.Applied is null ? null : Stitch(region.Applied), Color(region.Color), region.Shapes)
+            {
+                FillGeometry = region.FillGeometry?.Select(fill =>
+                {
+                    if (fill is null || !float.IsFinite(fill.Angle) || fill.Angle is < 0 or >= 180 || fill.Holes is null)
+                        throw new InvalidDataException("Biên dạng phủ của vùng không hợp lệ.");
+                    return new EmbroideryShape(region.Region, StitchKind.Tatami, Color(region.Color), Points(fill.Outline, 3),
+                        fill.Holes.Select(hole => Points(hole, 3)).ToArray(), fill.Angle);
+                }).ToArray() ?? []
+            }).ToArray();
         if (advice.Any(region => region.Region <= 0 || region.ShapeCount < 0)
             || advice.Select(region => region.Region).Distinct().Count() != advice.Length)
             throw new InvalidDataException("Kế hoạch thêu có số vùng không hợp lệ.");

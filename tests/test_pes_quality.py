@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 
 from native_shapes import Shape, overlap_pes_fills, smooth_fill_seams
-from pes_export import _shape_stitch_paths, _tatami_underlay_paths
+from pes_export import _shape_stitch_paths, _tatami_blocks_mm, _tatami_underlay_paths
 from stitch_engine import visible_pixels
 
 
@@ -60,9 +60,27 @@ class PesQualityTests(unittest.TestCase):
         underlay = _tatami_underlay_paths(broad)
         self.assertTrue(underlay)
         paths = _shape_stitch_paths(broad, 0.40)
-        for expected, first in zip(underlay, paths):
-            np.testing.assert_array_equal(expected, first)
-        self.assertGreater(sum(map(len, paths[len(underlay):])), sum(map(len, underlay)))
+        first_cover = _tatami_blocks_mm(outline, (cutout,), 0, 0.40, protect_turns=True)[0][0]
+        before_cover = []
+        for path in paths:
+            first_row = np.flatnonzero(np.all(np.asarray(path) == first_cover, axis=1))
+            if len(first_row):
+                before_cover.append(path[:first_row[0] + 1])
+                break
+            before_cover.append(path)
+        expected_points = np.concatenate(underlay)
+        stitch_points = np.concatenate(before_cover)
+
+        def follows(points):
+            actual = iter(stitch_points)
+            return all(any(np.array_equal(point, candidate) for candidate in actual) for point in points)
+
+        self.assertTrue(follows(expected_points) or follows(expected_points[::-1]))
+        self.assertGreater(sum(map(len, paths)) - len(stitch_points), len(expected_points))
+        for path in before_cover:
+            for a, b in zip(path[:-1], path[1:]):
+                x, y = np.linspace(a, b, 21).T
+                self.assertFalse(((x > 11) & (x < 17) & (y > 8) & (y < 18)).any())
         delta = np.concatenate([np.diff(path, axis=0) for path in underlay])
         self.assertGreater((np.abs(delta[:, 1]) > 1).sum(), (np.abs(delta[:, 0]) > 1).sum())
         for path in underlay:

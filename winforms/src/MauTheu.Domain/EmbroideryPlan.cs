@@ -2,6 +2,7 @@ namespace MauTheu.Domain;
 
 public enum TargetSoftware { Wilcom, PeDesign }
 public enum StitchKind { Run, Satin, Tatami }
+public enum FillProgression { Automatic, LeftToRight, TopToBottom }
 
 public readonly record struct DesignPoint(float X, float Y);
 public sealed record EmbroideryShape(int Region, StitchKind Stitch, string ThreadColor,
@@ -9,13 +10,91 @@ public sealed record EmbroideryShape(int Region, StitchKind Stitch, string Threa
 {
     public IReadOnlyList<DesignPoint> NeedlePath { get; init; } = [];
 }
-public sealed record RegionAdvice(int Region, StitchKind Prediction, StitchKind? Applied, string ThreadColor, int ShapeCount);
+public sealed record StitchSettings(decimal? SpacingMm = null, decimal PullCompensationMm = 0,
+    bool? Underlay = null, decimal? AngleDegrees = null, StitchKind? StitchOverride = null,
+    FillProgression Progression = FillProgression.Automatic)
+{
+    public static StitchSettings Default { get; } = new();
+
+    public static decimal DefaultSpacing(StitchKind stitch, FabricPreset? fabric, bool followsCurve) => stitch switch
+    {
+        StitchKind.Run => 1.90m,
+        StitchKind.Tatami => fabric?.TrialTatamiSpacingMm ?? 0.38m,
+        _ => followsCurve ? 0.40m : 0.38m
+    };
+
+    public static (decimal Min, decimal Max) SpacingRange(StitchKind stitch) =>
+        stitch == StitchKind.Run ? (0.40m, 6m) : (0.20m, 2m);
+
+    public bool IsValidFor(StitchKind stitch)
+    {
+        var (minimum, maximum) = SpacingRange(stitch);
+        return Enum.IsDefined(stitch) && (SpacingMm is not { } spacing || spacing >= minimum && spacing <= maximum)
+            && PullCompensationMm is >= 0 and <= 1 && AngleDegrees is null or (>= 0 and < 180)
+            && Enum.IsDefined(Progression) && (StitchOverride is null || StitchOverride == stitch)
+            && (Progression == FillProgression.Automatic || AngleDegrees is null)
+            && (stitch != StitchKind.Run || (PullCompensationMm == 0 && Underlay is null && AngleDegrees is null
+                && Progression == FillProgression.Automatic));
+    }
+}
+
+public sealed record RegionAdvice(int Region, StitchKind Prediction, StitchKind? Applied, string ThreadColor, int ShapeCount)
+{
+    public StitchSettings Settings { get; init; } = StitchSettings.Default;
+    public IReadOnlyList<EmbroideryShape> FillGeometry { get; init; } = [];
+    public StitchKind? OriginalStitch { get; init; }
+}
 
 public sealed record EmbroideryPlan(float WidthMm, float HeightMm,
     IReadOnlyList<EmbroideryShape> Shapes, IReadOnlyList<RegionAdvice> Regions)
 {
     public bool Simplified { get; init; }
     public int ColorCount => Shapes.Select(shape => shape.ThreadColor).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+    public EmbroideryPlan ApplyRegionSettings(IReadOnlyDictionary<int, StitchSettings> settings)
+    {
+        if (settings.Count == 0) return this;
+        var original = Shapes.ToLookup(shape => shape.Region);
+        var replacements = new Dictionary<int, EmbroideryShape[]>();
+        RegionAdvice[] regions = Regions.Select(region =>
+        {
+            if (!settings.TryGetValue(region.Region, out StitchSettings? edit) || region.Applied is not { } kind)
+                return region;
+            StitchKind stitch = edit.StitchOverride ?? kind;
+            if (!edit.IsValidFor(stitch) || (kind == StitchKind.Run && stitch != kind && region.FillGeometry.Count == 0))
+                return region;
+            if (stitch == kind) return region with { Settings = edit };
+            EmbroideryShape[] shapes;
+            if (stitch == StitchKind.Run)
+            {
+                shapes = original[region.Region].SelectMany(shape => shape.Holes.Prepend(shape.Outline))
+                    .Select(loop => new EmbroideryShape(region.Region, stitch, region.ThreadColor,
+                        loop.Append(loop[0]).ToArray(), [], 0)).ToArray();
+            }
+            else
+            {
+                IEnumerable<EmbroideryShape> fills = kind == StitchKind.Run ? region.FillGeometry : original[region.Region];
+                shapes = fills.Select(shape => shape with
+                {
+                    Stitch = stitch, NeedlePath = [],
+                    AngleDegrees = shape.Stitch == stitch ? shape.AngleDegrees : (shape.AngleDegrees + 90) % 180
+                }).ToArray();
+            }
+            replacements.Add(region.Region, shapes);
+            return region with { Applied = stitch, OriginalStitch = kind, ShapeCount = shapes.Length, Settings = edit };
+        }).ToArray();
+
+        List<EmbroideryShape> effective = [];
+        var emitted = new HashSet<int>();
+        foreach (EmbroideryShape shape in Shapes)
+        {
+            if (!replacements.TryGetValue(shape.Region, out EmbroideryShape[]? replacement))
+                effective.Add(shape);
+            else if (emitted.Add(shape.Region))
+                effective.AddRange(replacement);
+        }
+        return this with { Regions = regions, Shapes = effective };
+    }
 }
 
 public sealed class PreviewRequest

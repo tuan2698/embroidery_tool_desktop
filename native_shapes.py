@@ -459,9 +459,10 @@ def join_covered_fills(regions, size, scale, border, model, border_owner=None):
 def prepare_borders(regions, size, scale, model, *, small=False, pes=False):
     candidates = []
     occupied = np.zeros(size, np.uint8)
+    minimum_typical = 0.22 if small and pes else 0.35
     for region in regions:
         _, typical, wide, length, _, density = region["features"]
-        if length < 8 or wide > 3.5 or typical < 0.35 or density > 0.48:
+        if length < 8 or wide > 3.5 or typical < minimum_typical or density > 0.48:
             continue
         if pes and classify(model, region["features"])[0] == "TATAMI":
             continue
@@ -483,6 +484,8 @@ def prepare_borders(regions, size, scale, model, *, small=False, pes=False):
         length = region["features"][3]
         # Primary outlines lift narrow pinches toward 1.25 mm; smaller detail borders stay closer to 1.15 mm.
         min_width = 1.25 if length >= 25 else 1.15
+        if small and pes and region["features"][1] < 0.35:
+            min_width = 0.0
         route = satin_route(region["mask"], scale, occupied=occupied, offset=(x, y),
                             bounds=size, min_width_mm=min_width)
         if route:
@@ -657,9 +660,16 @@ def create_shapes(args, model):
         _, typical, wide, length, _, density = region["features"]
         if region.get("fine_line"):
             stitch = "RUN"
+        elif pes and override == "auto" and stitch == "RUN" and typical >= 3 and wide >= 6.5:
+            # A single line cannot cover a solid region with a broad interior.
+            stitch = "TATAMI"
         elif (small_auto and stitch == "RUN" and typical >= 0.28 and wide >= 0.60
               and density >= 0.24 and length <= 10.0 * wide):
             # A running line cannot cover a compact solid eye, horn, or accent with a sewable core.
+            stitch = "SATIN"
+        elif (pes and small_auto and stitch == "RUN" and "route" not in region
+              and typical >= 0.50 and wide >= 1.15):
+            # Sew the width of a broad ribbon even if a curved or split region has no satin route.
             stitch = "SATIN"
         x, y, _, _ = region["box"]
         mask = region["mask"]
@@ -681,6 +691,7 @@ def create_shapes(args, model):
                 inner = [trace_loop(hole, scale, hole=True) for hole in holes]
                 pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                     tuple(to_mm(h) for h in inner if h is not None),
+                                    angle=round(angle_of(mask, True), 3) % 180,
                                     needle_path=to_mm(region["route"])))
             else:
                 stitch = "RUN"
@@ -698,6 +709,7 @@ def create_shapes(args, model):
                         inner = [trace_loop(hole, scale, hole=True) for hole in holes]
                         pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                             tuple(to_mm(h) for h in inner if h is not None),
+                                            angle=round(angle_of(mask, True), 3) % 180,
                                             needle_path=to_mm(letter_route)))
                     else:
                         stitch = "SATIN"
@@ -746,8 +758,20 @@ def create_shapes(args, model):
             outline_shapes.extend(pieces)
         else:
             shapes.extend(pieces)
-        summary.append({"region": region_id, "prediction": predicted, "score": round(confidence, 3),
-                        "applied": stitch if pieces else None, "color": color, "shapes": len(pieces)})
+        row = {"region": region_id, "prediction": predicted, "score": round(confidence, 3),
+               "applied": stitch if pieces else None, "color": color, "shapes": len(pieces)}
+        if stitch == "RUN" and pieces and getattr(args, "plan_for_pes", False):
+            angle = round(angle_of(mask, False), 3) % 180
+            outlines = []
+            for contour, holes in contours_of(mask):
+                loop = trace_loop(contour, scale)
+                if loop is not None:
+                    inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+                    outlines.append({"outline": to_mm(loop), "angle": angle,
+                                     "holes": [to_mm(points) for points in inner if points is not None]})
+            if outlines:
+                row["fill_geometry"] = outlines
+        summary.append(row)
 
     # Always group shapes into contiguous thread color blocks (big fills first, outline colors last)
     # and chain disconnected shapes within each block by nearest neighbor to cut trims/jumps.
@@ -834,12 +858,17 @@ def create_shapes(args, model):
     if is_compact:
         merged = {}
         by_id = {row["region"]: row for row in summary}
+        merged_ids = set()
         for i, shape in enumerate(shapes):
             key = (shape.color, shape.stitch, bool(shape.needle_path))
             if key not in merged:
-                merged[key] = dict(by_id[shape.region], shapes=0)
+                merged[key] = {name: value for name, value in by_id[shape.region].items() if name != "fill_geometry"}
+                merged[key]["shapes"] = 0
             row = merged[key]
             row["shapes"] += 1
+            if shape.region not in merged_ids and "fill_geometry" in by_id[shape.region]:
+                row.setdefault("fill_geometry", []).extend(by_id[shape.region]["fill_geometry"])
+            merged_ids.add(shape.region)
             shapes[i] = replace(shape, region=row["region"])
         summary = list(merged.values())
     if not shapes:

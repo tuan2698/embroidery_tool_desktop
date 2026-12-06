@@ -85,6 +85,34 @@ class ResizeAnalysisTests(unittest.TestCase):
             self.assertTrue(any(s.stitch == "RUN" for s in dark_60))
             self.assertTrue(any(s.stitch != "RUN" for s in dark_60))
 
+    def test_small_pes_fills_a_ribbon_with_wide_sections(self):
+        pixels = np.zeros((430, 540, 4), dtype=np.uint8)
+        cv2.ellipse(pixels, (270, 214), (230, 175), 0, 0, 360, (170, 210, 235, 255), -1)
+        ribbon = (50, 90, 150, 255)
+        cv2.line(pixels, (95, 257), (445, 257), ribbon, 13)
+        for x in (167, 370):
+            cv2.circle(pixels, (x, 257), 21, ribbon, -1)
+        cv2.line(pixels, (330, 130), (390, 130), (19, 32, 49, 255), 3)
+
+        with TemporaryDirectory() as directory:
+            image = Path(directory) / "ribbon.png"
+            self.assertTrue(cv2.imwrite(str(image), pixels))
+            args = options(image, 25)
+            shapes, plan = create_shapes(args, TEST_MODEL)
+            self.assertTrue(all(s.stitch == "RUN" for s in shapes if s.color == "#312013"))
+            ribbon_shapes = [s for s in shapes if s.color == "#965A32"]
+            self.assertTrue(ribbon_shapes)
+            self.assertTrue(all(s.stitch == "SATIN" for s in ribbon_shapes))
+
+            request = plan_as_dict(shapes, plan) | {"target": "pe-design", "tatami_row_spacing_mm": 0.40}
+            destination = image.with_suffix(".pes")
+            subprocess.run([sys.executable, "-B", str(ROOT / "approved_drawing.py"), "--app", "pe-design",
+                            "--export-pes", str(destination)], input=json.dumps(request) + "\n",
+                           text=True, capture_output=True, check=True, timeout=30)
+            stitches = inspect_pes(destination)
+            ribbon_y = [point[1] for color, a, b in stitches["segments"] if color == "#965A32" for point in (a, b)]
+            self.assertGreater(max(ribbon_y) - min(ribbon_y), 1.5)
+
     def test_legacy_pe_plan_splits_holes_while_plan_for_pes_preserves_holes(self):
         pixels = np.zeros((320, 320, 4), dtype=np.uint8)
         cv2.circle(pixels, (160, 160), 130, (90, 160, 120, 255), -1)

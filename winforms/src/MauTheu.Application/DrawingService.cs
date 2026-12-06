@@ -6,6 +6,7 @@ public sealed record ReviewedDrawing(PreviewRequest Request, EmbroideryPlan Plan
 {
     public decimal? TatamiRowSpacingMm => Plan.Shapes.Any(shape => shape.Stitch == StitchKind.Tatami)
         ? Request.Fabric?.TrialTatamiSpacingMm : null;
+    public int EditedRegionCount => Plan.Regions.Count(region => region.Settings != StitchSettings.Default);
 
     public bool Matches(PreviewRequest current) =>
         string.Equals(Request.ArtworkPath, current.ArtworkPath, StringComparison.Ordinal)
@@ -24,11 +25,14 @@ public enum DrawIssue
     RunnerUnavailable, WindowsRequired, CalibrationMissing, CalibrationMismatch, ColorMissing,
     TargetWindow, FocusLost, WindowMoved, HotkeysBusy, InputBlocked, PositionBlocked,
     ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed,
-    PesPresetMismatch, PesEmptyTatami, PesSaveFailed
+    PesPresetMismatch, PesEmptyTatami, PesSaveFailed, PesRegionSettingsMismatch, PesEmptyEditedRegion
 }
 
 public sealed record DrawUpdate(DrawStage Stage, int Completed = 0, int Region = 0, bool Partial = false,
-    DrawIssue Issue = DrawIssue.None, string? Color = null, bool IsRunColor = false, decimal? TatamiRowSpacingMm = null);
+    DrawIssue Issue = DrawIssue.None, string? Color = null, bool IsRunColor = false, decimal? TatamiRowSpacingMm = null)
+{
+    public int EditedRegionCount { get; init; }
+}
 
 public interface IDrawingEngine
 {
@@ -51,6 +55,9 @@ public sealed class DrawingService(IDrawingEngine engine)
         EmbroideryPlan plan = review.Plan;
         if (!float.IsFinite(plan.WidthMm) || !float.IsFinite(plan.HeightMm)
             || plan.WidthMm != (float)current.WidthMm || plan.HeightMm is <= 0 or > 400 || plan.Shapes.Count == 0
+            || plan.Regions.Any(region => region.Settings != StitchSettings.Default
+                && (!forTransfer || region.ShapeCount == 0 || region.Applied is not { } stitch
+                    || !region.Settings.IsValidFor(stitch)))
             || (!forTransfer && current.Software == TargetSoftware.PeDesign
                 && plan.Shapes.Any(shape => shape.Holes.Count > 0 && shape.NeedlePath.Count == 0)))
             return DrawIssue.InvalidPlan;

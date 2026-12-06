@@ -61,8 +61,9 @@ internal sealed class PlanCanvas : Control
         {
             float aspect = plan.HeightMm / plan.WidthMm;
             planBounds = new RectangleF(-0.5f, -aspect / 2, 1, aspect);
+            var settings = plan.Regions.ToDictionary(region => region.Region, region => region.Settings);
             foreach (EmbroideryShape shape in plan.Shapes)
-                shapes.Add(new ShapeGeometry(shape, plan.WidthMm));
+                shapes.Add(new ShapeGeometry(shape, plan.WidthMm, settings.GetValueOrDefault(shape.Region, StitchSettings.Default)));
         }
         Invalidate();
     }
@@ -202,7 +203,7 @@ internal sealed class PlanCanvas : Control
         if (bounds.Width < 10 * pixel || bounds.Height < 10 * pixel) return;
 
         float distance = Math.Min(7 * pixel, Math.Min(bounds.Width, bounds.Height) / 3);
-        double radians = shape.Shape.AngleDegrees * Math.PI / 180;
+        double radians = shape.AngleDegrees * Math.PI / 180;
         float dx = distance * (float)Math.Cos(radians);
         float dy = distance * (float)Math.Sin(radians);
         foreach (float vertical in DirectionProbes)
@@ -327,17 +328,24 @@ internal sealed class PlanCanvas : Control
         public EmbroideryShape Shape { get; }
         public PointF[] Outline { get; }
         public PointF[] NeedlePath { get; }
+        public float AngleDegrees { get; }
         public Color Color { get; }
         public RectangleF Bounds { get; }
         private readonly PointF[][] holes;
 
-        public ShapeGeometry(EmbroideryShape shape, float width)
+        public ShapeGeometry(EmbroideryShape shape, float width, StitchSettings settings)
         {
             Shape = shape;
+            AngleDegrees = settings.AngleDegrees is { } angle ? (float)angle : settings.Progression switch
+            {
+                FillProgression.LeftToRight => 90,
+                FillProgression.TopToBottom => 0,
+                _ => shape.AngleDegrees
+            };
             PointF[] Convert(IReadOnlyList<DesignPoint> points) =>
                 points.Select(point => new PointF(point.X / width, point.Y / width)).ToArray();
             Outline = Convert(shape.Outline);
-            NeedlePath = Convert(shape.NeedlePath);
+            NeedlePath = settings == StitchSettings.Default ? Convert(shape.NeedlePath) : [];
             holes = shape.Holes.Select(Convert).ToArray();
             Color = ColorTranslator.FromHtml(shape.ThreadColor);
             Bounds = RectangleF.FromLTRB(Outline.Min(point => point.X), Outline.Min(point => point.Y),

@@ -76,6 +76,9 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
                 if (outputFile is not null && terminal.Stage == DrawStage.Completed
                     && terminal.TatamiRowSpacingMm != review.TatamiRowSpacingMm)
                     return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesPresetMismatch);
+                if (outputFile is not null && terminal.Stage == DrawStage.Completed
+                    && terminal.EditedRegionCount != review.EditedRegionCount)
+                    return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesRegionSettingsMismatch);
                 return terminal;
             }
 
@@ -137,7 +140,23 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             frame_mm = options is null ? null : new[] { options.FrameWidthMm, options.FrameHeightMm },
             wilcom_angle_only = options?.WilcomAngleOnly,
             tatami_row_spacing_mm = options is null ? review.TatamiRowSpacingMm : null,
-            regions = review.Plan.Regions.Select(region => new { region = region.Region, shapes = region.ShapeCount }),
+            regions = review.Plan.Regions.Select(region => new
+            {
+                region = region.Region, shapes = region.ShapeCount,
+                settings = region.Settings == StitchSettings.Default ? null : new
+                {
+                    spacing_mm = region.Settings.SpacingMm,
+                    pull_compensation_mm = region.Settings.PullCompensationMm,
+                    underlay = region.Settings.Underlay,
+                    angle_degrees = region.Settings.AngleDegrees,
+                    progression = region.Settings.Progression switch
+                    {
+                        FillProgression.LeftToRight => "left_to_right",
+                        FillProgression.TopToBottom => "top_to_bottom",
+                        _ => "auto"
+                    }
+                }
+            }),
             shapes = review.Plan.Shapes.Select(shape => new
             {
                 region = shape.Region, stitch = shape.Stitch.ToString().ToUpperInvariant(),
@@ -207,7 +226,10 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         bool run = root.TryGetProperty("kind", out JsonElement kind) && kind.GetString() == "run";
         decimal? spacing = root.TryGetProperty("tatami_row_spacing_mm", out JsonElement rowSpacing)
             ? rowSpacing.GetDecimal() : null;
-        return new DrawUpdate(stage, completed, region, partial, issue, color, run, spacing);
+        return new DrawUpdate(stage, completed, region, partial, issue, color, run, spacing)
+        {
+            EditedRegionCount = root.TryGetProperty("edited_region_count", out JsonElement edits) ? edits.GetInt32() : 0
+        };
     }
 
     private static DrawIssue Issue(string? code) => code switch
@@ -228,6 +250,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         "confirmation_timeout" => DrawIssue.ConfirmationTimeout,
         "pes_export_unavailable" => DrawIssue.PesUnavailable,
         "pes_empty_tatami" => DrawIssue.PesEmptyTatami,
+        "pes_empty_edited_region" => DrawIssue.PesEmptyEditedRegion,
         _ => DrawIssue.AutomationFailed
     };
 }

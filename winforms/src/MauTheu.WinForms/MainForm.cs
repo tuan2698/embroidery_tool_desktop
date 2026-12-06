@@ -30,6 +30,8 @@ internal sealed class MainForm : Form
     private CancellationTokenSource? analysis;
     private CancellationTokenSource? pesOperation;
     private ReviewedDrawing? reviewedDrawing;
+    private ReviewedDrawing? originalDrawing;
+    private readonly Dictionary<int, StitchSettings> regionSettings = [];
     private bool cancelling;
     private bool closing;
     private bool closeAfterPesOperation;
@@ -95,6 +97,7 @@ internal sealed class MainForm : Form
         setup.ExportRequested += ExportPes;
         preview.RegionPicked += id => SelectRegion(id, fromList: false);
         regions.RegionPicked += id => SelectRegion(id, fromList: true);
+        regions.SettingsChanged += UpdateRegionSettings;
         split.SplitterMoving += (_, e) =>
         {
             if (!splitter.AllowMove(e.SplitX, split.Width, split.SplitterWidth, split.DeviceDpi))
@@ -242,6 +245,8 @@ internal sealed class MainForm : Form
         sourceLoad?.Cancel();
         artworkPath = path;
         reviewedDrawing = null;
+        originalDrawing = null;
+        regionSettings.Clear();
         artworkFailure = analysisFailure = null;
         transferIssue = DrawIssue.None;
         inputErrorKey = null;
@@ -369,6 +374,7 @@ internal sealed class MainForm : Form
         string? stopKey = pesOperation is null ? null : exporting ? "ExportStop" : "DrawStop";
         setup.SetBusy(busy, cancelling, stopKey);
         setup.SetOutputAvailable(artworkPath is not null);
+        regions.AllowEdits(!busy && reviewedDrawing is not null);
         AcceptButton = busy ? null : setup.DrawButton;
     }
 
@@ -377,10 +383,52 @@ internal sealed class MainForm : Form
 
     private void ShowPlan(PreviewRequest request, EmbroideryPlan plan)
     {
-        preview.SetPlan(plan);
-        regions.SetPlan(plan, request.Software);
+        if (originalDrawing is { } previous && previous.Request.WidthMm == request.WidthMm
+            && previous.Request.StitchOverride == request.StitchOverride && previous.Request.AngleOverride == request.AngleOverride)
+        {
+            var oldShapes = previous.Plan.Shapes.ToLookup(shape => shape.Region);
+            var newShapes = plan.Shapes.ToLookup(shape => shape.Region);
+            var oldRegions = previous.Plan.Regions.ToDictionary(region => region.Region);
+            foreach (int id in regionSettings.Keys.ToArray())
+            {
+                RegionAdvice? current = plan.Regions.FirstOrDefault(region => region.Region == id);
+                RegionAdvice old = oldRegions[id];
+                if (current is null || current.Applied != old.Applied || current.ThreadColor != old.ThreadColor
+                    || current.ShapeCount != old.ShapeCount
+                    || !oldShapes[id].Zip(newShapes[id]).All(pair => SameShape(pair.First, pair.Second)))
+                    regionSettings.Remove(id);
+            }
+        }
+        else
+            regionSettings.Clear();
+        originalDrawing = new ReviewedDrawing(request, plan);
+        reviewedDrawing = originalDrawing with { Plan = plan.ApplyRegionSettings(regionSettings) };
+        preview.SetPlan(reviewedDrawing.Plan);
+        regions.SetPlan(reviewedDrawing.Plan, request.Software, request.Fabric);
         preview.SelectRegion(null);
-        reviewedDrawing = new ReviewedDrawing(request, plan);
+    }
+
+    private static bool SameShape(EmbroideryShape old, EmbroideryShape current) =>
+        old.AngleDegrees == current.AngleDegrees && old.Outline.SequenceEqual(current.Outline)
+        && old.NeedlePath.SequenceEqual(current.NeedlePath)
+        && old.Holes.Count == current.Holes.Count && old.Holes.Zip(current.Holes).All(pair => pair.First.SequenceEqual(pair.Second));
+
+    private void UpdateRegionSettings(int id, StitchSettings settings)
+    {
+        if (reviewedDrawing is not { } review || originalDrawing is not { } original
+            || analysis is not null || pesOperation is not null) return;
+        if (settings == StitchSettings.Default)
+            regionSettings.Remove(id);
+        else
+            regionSettings[id] = settings;
+        EmbroideryPlan plan = original.Plan.ApplyRegionSettings(regionSettings);
+        reviewedDrawing = review with { Plan = plan };
+        regions.SetPlan(plan, review.Request.Software, review.Request.Fabric, keepSelection: true);
+        preview.SetPlan(plan);
+        preview.SelectRegion(id, showPlan: true);
+        transferIssue = DrawIssue.None;
+        statusKey = "RegionSettingsApplied";
+        UpdateFeedback();
     }
 
     private void PreferOpenSoftware()
@@ -412,20 +460,87 @@ internal sealed class MainForm : Form
     {
         if (closing || analysis is not null || pesOperation is not null || artworkPath is null) return;
         PreviewRequest request = CurrentRequest();
+        bool peDesign = request.Software == TargetSoftware.PeDesign;
         using SaveFileDialog dialog = new()
         {
-            Title = Ui.Caption("ExportAction"), Filter = Ui.Text("ExportFilter"), DefaultExt = "pes",
-            AddExtension = true, OverwritePrompt = true, FileName = Path.GetFileNameWithoutExtension(artworkPath) + ".pes"
+            Title = Ui.Caption(peDesign ? "ExportPeAction" : "ExportAction"),
+            Filter = Ui.Text(peDesign ? "ExportPeFilter" : "ExportFilter"), DefaultExt = "pes",
+            AddExtension = true, OverwritePrompt = true, FileName = Path.GetFileNameWithoutExtension(artworkPath)
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        if (!Path.GetExtension(dialog.FileName).Equals(".pes", StringComparison.OrdinalIgnoreCase))
+        string extension = Path.GetExtension(dialog.FileName);
+        bool outlines = peDesign && extension.Equals(".svg", StringComparison.OrdinalIgnoreCase);
+        if (!outlines && !extension.Equals(".pes", StringComparison.OrdinalIgnoreCase))
         {
             transferIssue = DrawIssue.None;
-            statusKey = "ExportExtension";
+            statusKey = peDesign ? "ExportPeExtension" : "ExportExtension";
             UpdateFeedback();
             return;
         }
+        if (outlines)
+        {
+            await ExportPeOutlinesAsync(request, dialog.FileName, overwrite: File.Exists(dialog.FileName));
+            return;
+        }
         await CreatePesAsync(request, destination: null, outputPath: dialog.FileName, overwrite: File.Exists(dialog.FileName));
+    }
+
+    private async Task ExportPeOutlinesAsync(PreviewRequest request, string outputPath, bool overwrite)
+    {
+        using CancellationTokenSource operation = new(TimeSpan.FromMinutes(1));
+        pesOperation = operation;
+        exporting = true;
+        transferIssue = DrawIssue.None;
+        analysisFailure = null;
+        inputErrorKey = null;
+        statusKey = "Analyzing";
+        UpdateControls();
+        UpdateFeedback();
+        string pending = Path.Combine(Path.GetDirectoryName(outputPath)!, $".mautheu-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            if (reviewedDrawing is not { } review || !review.Matches(request))
+            {
+                EmbroideryPlan result = await previewService.AnalyzeAsync(request, operation.Token);
+                operation.Token.ThrowIfCancellationRequested();
+                ShowPlan(request, result);
+            }
+            operation.Token.ThrowIfCancellationRequested();
+            PeOutlineExport.Write(reviewedDrawing!.Plan, pending);
+            File.Move(pending, outputPath, overwrite);
+            exportedFileName = Path.GetFileName(outputPath);
+            statusKey = "ExportPeSaved";
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested)
+        {
+            statusKey = cancelling ? "Cancelled" : "AnalysisTimeout";
+        }
+        catch (PreviewFailure error)
+        {
+            analysisFailure = error;
+            statusKey = "Ready";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError(error.ToString());
+            statusKey = "ExportPeFailure";
+        }
+        finally
+        {
+            try { File.Delete(pending); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning("Cleaning the staged SVG failed: {0}", error.GetType().Name);
+            }
+            pesOperation = null;
+            exporting = cancelling = false;
+            if (closeAfterPesOperation) Close();
+            else if (!closing && !IsDisposed)
+            {
+                UpdateControls();
+                UpdateFeedback();
+            }
+        }
     }
 
     private async Task CreatePesAsync(PreviewRequest request, EmbroideryWindow? destination,
@@ -584,8 +699,9 @@ internal sealed class MainForm : Form
         bool operationFailure = failure is not null && !imageFailure && !widthFailure && analysis is null;
         string statusText = statusKey switch
         {
-            "DrawImported" when reviewedDrawing?.TatamiRowSpacingMm is { } spacing => Ui.Format("DrawImportedTatami", spacing),
-            "ExportSaved" => Ui.Format("ExportSaved", exportedFileName ?? ""),
+            "DrawImported" when reviewedDrawing is { EditedRegionCount: 0, TatamiRowSpacingMm: { } spacing } =>
+                Ui.Format("DrawImportedTatami", spacing),
+            "ExportSaved" or "ExportPeSaved" => Ui.Format(statusKey, exportedFileName ?? ""),
             _ => Ui.Text(statusKey)
         };
         string status = transferIssue != DrawIssue.None
@@ -594,7 +710,7 @@ internal sealed class MainForm : Form
             : operationFailure ? Ui.Failure(failure!)
             : analysis is null && (imageFailure || widthFailure) ? "" : statusText;
         setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None
-            || statusKey is "AnalysisTimeout" or "DrawTransferTimeout" or "ExportExtension");
+            || statusKey is "AnalysisTimeout" or "DrawTransferTimeout" or "ExportExtension" or "ExportPeExtension" or "ExportPeFailure");
         preview.SetSourceMessage(selectedArtworkMessage ?? "EmptyCanvas");
     }
 

@@ -6,6 +6,8 @@ internal sealed class RegionList : UserControl
 {
     private readonly Label heading = Ui.Label();
     private readonly Label empty = Ui.Label();
+    private readonly Label details = Ui.Label();
+    private readonly Button edit = new() { AutoSize = true, Anchor = AnchorStyles.Left, TabIndex = 1 };
     private readonly ListView list = new()
     {
         Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false,
@@ -18,8 +20,11 @@ internal sealed class RegionList : UserControl
     private TargetSoftware target;
     private int? selectedRegion;
     private bool updating;
+    private bool canEdit;
+    private FabricPreset? fabric;
 
     internal event Action<int?>? RegionPicked;
+    internal event Action<int, StitchSettings>? SettingsChanged;
 
     public RegionList()
     {
@@ -37,6 +42,12 @@ internal sealed class RegionList : UserControl
         empty.TextAlign = ContentAlignment.MiddleCenter;
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.Controls.Add(body, 0, 1);
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        details.Margin = new Padding(0, Style.Xs, 0, 0);
+        Ui.LimitWidth(details, this, 24);
+        layout.Controls.Add(details, 0, 2);
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.Controls.Add(edit, 0, 3);
         Controls.Add(layout);
 
         for (int index = 0; index < 4; index++)
@@ -48,6 +59,7 @@ internal sealed class RegionList : UserControl
             if (list.SelectedItems.Count > 0)
             {
                 selectedRegion = (int)list.SelectedItems[0].Tag!;
+                UpdateDetails();
                 RegionPicked?.Invoke(selectedRegion);
             }
             else if (selectedRegion is not null)
@@ -57,10 +69,13 @@ internal sealed class RegionList : UserControl
                 {
                     if (updating || IsDisposed || list.SelectedItems.Count != 0 || selectedRegion is null) return;
                     selectedRegion = null;
+                    UpdateDetails();
                     RegionPicked?.Invoke(null);
                 });
             }
         };
+        edit.Click += (_, _) => EditSelection();
+        list.DoubleClick += (_, _) => EditSelection();
         ApplyLanguage();
     }
 
@@ -75,6 +90,7 @@ internal sealed class RegionList : UserControl
         list.Columns[1].Text = Ui.Text("Region");
         list.Columns[2].Text = Ui.Text("AiSuggests");
         list.Columns[3].Text = Ui.Text("AppliedStitch");
+        edit.Text = Ui.Text("RegionEdit");
         Populate();
     }
 
@@ -82,18 +98,25 @@ internal sealed class RegionList : UserControl
     {
         BackColor = list.BackColor = Style.Surface;
         list.ForeColor = Style.Text;
-        empty.ForeColor = Style.Note;
+        empty.ForeColor = details.ForeColor = Style.Note;
         Populate();
     }
 
     internal void ShowHeading(bool visible) => heading.Visible = visible;
 
-    internal void SetPlan(EmbroideryPlan? value, TargetSoftware software)
+    internal void SetPlan(EmbroideryPlan? value, TargetSoftware software, FabricPreset? preset = null, bool keepSelection = false)
     {
-        if (plan != value) selectedRegion = null;
+        if (!keepSelection) selectedRegion = null;
         plan = value;
         target = software;
+        fabric = preset;
         Populate();
+    }
+
+    internal void AllowEdits(bool allowed)
+    {
+        canEdit = allowed;
+        UpdateDetails();
     }
 
     internal void SelectRegion(int? region)
@@ -111,6 +134,62 @@ internal sealed class RegionList : UserControl
             }
         }
         finally { updating = false; }
+        UpdateDetails();
+    }
+
+    private RegionAdvice? Selection => plan?.Regions.FirstOrDefault(region => region.Region == selectedRegion);
+
+    private (bool Curved, decimal? Angle) Direction(RegionAdvice region)
+    {
+        EmbroideryShape[] shapes = plan!.Shapes.Where(shape => shape.Region == region.Region).ToArray();
+        return (shapes.Any(shape => shape.NeedlePath.Count > 0),
+            shapes.Length > 0 && shapes.All(shape => shape.AngleDegrees == shapes[0].AngleDegrees)
+                ? (decimal)shapes[0].AngleDegrees : null);
+    }
+
+    private void UpdateDetails()
+    {
+        RegionAdvice? region = Selection;
+        details.Visible = region is not null;
+        edit.Visible = items.Count > 0;
+        edit.Enabled = canEdit && region?.Applied is not null && region.ShapeCount > 0;
+        if (region?.Applied is not { } stitch)
+        {
+            details.Text = "";
+            return;
+        }
+
+        var (curved, plannedAngle) = Direction(region);
+        StitchSettings settings = region.Settings;
+        decimal spacing = settings.SpacingMm ?? StitchSettings.DefaultSpacing(stitch, fabric, curved);
+        if (stitch == StitchKind.Run)
+        {
+            details.Text = Ui.Format("RegionRunSummary", spacing);
+            return;
+        }
+        decimal? effectiveAngle = settings.AngleDegrees ?? (settings.Progression switch
+        {
+            FillProgression.LeftToRight => 90m, FillProgression.TopToBottom => 0m, _ => plannedAngle
+        });
+        string direction = curved && settings == StitchSettings.Default ? Ui.Text("RegionFollowsCurve")
+            : effectiveAngle is { } angle ? Ui.Format("RegionDegrees", angle)
+            : Ui.Text("RegionMultipleAngles");
+        string underlay = Ui.Text(settings.Underlay switch
+        {
+            true => "RegionUnderlayOn", false => "RegionUnderlayOff", null => "RegionAutomatic"
+        });
+        details.Text = Ui.Format("RegionFillSummary", spacing, settings.PullCompensationMm, underlay, direction);
+        if (settings.Progression != FillProgression.Automatic)
+            details.Text += Environment.NewLine + Ui.Text("Fill" + settings.Progression);
+    }
+
+    private void EditSelection()
+    {
+        if (!edit.Enabled || Selection is not { Applied: { } stitch } region) return;
+        var (curved, angle) = Direction(region);
+        using RegionSettingsDialog dialog = new(region, stitch, fabric, angle, curved, target);
+        if (dialog.ShowDialog(FindForm()) == DialogResult.OK && dialog.Settings != region.Settings)
+            SettingsChanged?.Invoke(region.Region, dialog.Settings);
     }
 
     private void Populate()
@@ -162,6 +241,7 @@ internal sealed class RegionList : UserControl
             list.EndUpdate();
             updating = false;
         }
+        UpdateDetails();
     }
 
     private void SizeColumns()

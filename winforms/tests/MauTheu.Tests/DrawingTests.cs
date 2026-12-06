@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using MauTheu.Application;
 using MauTheu.Domain;
 using MauTheu.Infrastructure;
@@ -9,6 +10,35 @@ namespace MauTheu.Tests;
 public sealed class DrawingTests
 {
     private static readonly DrawingOptions Options = new(100.5m, 120m, true, false);
+
+    [Fact]
+    public void RegionalStitchOverrideCreatesAnEditablePeFillOutlineWithItsHole()
+    {
+        EmbroideryShape outline = new(7, StitchKind.Tatami, "#123456",
+            [new(-12, -9), new(12, -9), new(12, 9), new(-12, 9)],
+            [[new(-2, -2), new(-2, 2), new(2, 2), new(2, -2)]], 0);
+        EmbroideryPlan original = new(24, 18,
+            [new EmbroideryShape(7, StitchKind.Run, "#123456", [new(-12, 0), new(12, 0)], [], 0)],
+            [new RegionAdvice(7, StitchKind.Run, StitchKind.Run, "#123456", 1) { FillGeometry = [outline] }]);
+        EmbroideryPlan edited = original.ApplyRegionSettings(new Dictionary<int, StitchSettings>
+        {
+            [7] = new(StitchOverride: StitchKind.Tatami, Progression: FillProgression.LeftToRight)
+        });
+        Assert.Equal(StitchKind.Tatami, Assert.Single(edited.Regions).Applied);
+        Assert.Single(Assert.Single(edited.Shapes).Holes);
+        Assert.Equal(StitchKind.Run, Assert.Single(original.Shapes).Stitch);
+        string path = Path.GetTempFileName();
+        try
+        {
+            PeOutlineExport.Write(edited, path);
+            XElement part = Assert.Single(XDocument.Load(path).Root!.Elements());
+            Assert.Equal("#123456", (string?)part.Attribute("fill"));
+            Assert.Equal("none", (string?)part.Attribute("stroke"));
+            Assert.Equal("evenodd", (string?)part.Attribute("fill-rule"));
+            Assert.Equal(2, ((string)part.Attribute("d")!).Count(c => c == 'Z'));
+        }
+        finally { File.Delete(path); }
+    }
 
     [Theory]
     [InlineData(TargetSoftware.Wilcom, "wilcom")]

@@ -100,10 +100,43 @@ def decode(request, target, *, for_export=False):
         region, count = entry["region"], entry["shapes"]
         if type(region) is not int or region < 1 or type(count) is not int or count < 0 or region in declared:
             raise DrawError("invalid_plan")
+        if not for_export and entry.get("settings") is not None:
+            raise DrawError("invalid_plan")
         declared[region] = count
     if {region: count for region, count in declared.items() if count} != counts:
         raise DrawError("invalid_plan")
     return shapes, options
+
+
+def pes_region_settings(shapes, regions):
+    from pes_export import StitchSettings
+
+    stitches = {shape.region: shape.stitch for shape in shapes}
+    overrides = {}
+    for entry in regions:
+        settings = entry.get("settings")
+        if settings is None:
+            continue
+        region = entry["region"]
+        stitch = stitches.get(region)
+        if not isinstance(settings, dict) or stitch is None:
+            raise DrawError("invalid_plan")
+        spacing = settings.get("spacing_mm")
+        pull = number(settings.get("pull_compensation_mm", 0), 0, 1)
+        underlay = settings.get("underlay")
+        angle = settings.get("angle_degrees")
+        progression = settings.get("progression", "auto")
+        if spacing is not None:
+            minimum, maximum = (0.40, 6) if stitch == "RUN" else (0.20, 2)
+            number(spacing, minimum, maximum)
+        if (underlay is not None and type(underlay) is not bool
+                or angle is not None and number(angle, 0, 180) == 180
+                or progression not in ("auto", "left_to_right", "top_to_bottom")
+                or progression != "auto" and angle is not None
+                or stitch == "RUN" and (pull != 0 or underlay is not None or angle is not None or progression != "auto")):
+            raise DrawError("invalid_plan")
+        overrides[region] = StitchSettings(spacing, pull, underlay, angle, progression)
+    return overrides
 
 
 def style_bindings(profile, target, shapes):
@@ -271,20 +304,26 @@ def main():
 
         if args.export_pes is not None:
             try:
-                from pes_export import DEFAULT_ROW_STEP_MM, EmptyTatamiRegion, export_pes
+                from pes_export import DEFAULT_ROW_STEP_MM, EmptyEditedRegion, EmptyTatamiRegion, export_pes
             except ModuleNotFoundError as error:
                 raise DrawError("pes_export_unavailable") from error
             shapes = prepared[0]
             spacing = review.get("tatami_row_spacing_mm")
             if spacing is not None:
                 number(spacing, 0.40, 0.50)
+            settings = pes_region_settings(shapes, review["regions"])
             try:
                 export_pes(shapes, args.export_pes, require_stitches=True,
-                           tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM if spacing is None else spacing)
+                           tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM if spacing is None else spacing,
+                           region_settings=settings)
             except EmptyTatamiRegion as error:
                 raise DrawError("pes_empty_tatami", str(error), region=error.region) from error
+            except EmptyEditedRegion as error:
+                raise DrawError("pes_empty_edited_region", str(error), region=error.region) from error
             completed = len(shapes)
             receipt = {"tatami_row_spacing_mm": spacing} if spacing is not None else {}
+            if settings:
+                receipt["edited_region_count"] = len(settings)
             emit("completed", **receipt)
             return 0
 
