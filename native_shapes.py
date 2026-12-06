@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 from mau_theu import ArtworkError
-from stitch_engine import NORMAL_DESIGN_WIDTH_MM, artwork_regions, classify, running_paths, skeleton_graph
+from stitch_engine import NORMAL_DESIGN_WIDTH_MM, artwork_regions, classify, model_for_artwork, running_paths, skeleton_graph
 
 
 MIN_HOLE_AREA_MM2 = 0.20
@@ -456,12 +456,14 @@ def join_covered_fills(regions, size, scale, border, model, border_owner=None):
     regions[:] = [r for r in regions if not r.get("absorbed")]
 
 
-def prepare_borders(regions, size, scale, model, *, small=False):
+def prepare_borders(regions, size, scale, model, *, small=False, pes=False):
     candidates = []
     occupied = np.zeros(size, np.uint8)
     for region in regions:
         _, typical, wide, length, _, density = region["features"]
         if length < 8 or wide > 3.5 or typical < 0.35 or density > 0.48:
+            continue
+        if pes and classify(model, region["features"])[0] == "TATAMI":
             continue
         # Shrinking a fill with cut-outs can put it inside the absolute border-width limits.
         # Keep it as a fill if the core is wide relative to the entire region.
@@ -513,6 +515,82 @@ def prepare_borders(regions, size, scale, model, *, small=False):
         join_covered_fills(regions, size, scale, border, model, border_owner=border_owner)
 
 
+def smooth_fill_seams(regions, size, scale):
+    """Reassign pixels along shared fill edges on one grid, keeping the silhouette and fine lines."""
+    sigma = min(12.0, 0.27 / scale)
+    if sigma < 1:
+        return
+    substantial = {id(r) for r in regions if not r.get("fine_line")
+                   and r["features"][0] >= 8 and r["features"][1] >= 0.65}
+    colors = {r["color_index"] for r in regions if id(r) in substantial}
+    labels = np.full(size, -1, np.int32)
+    for index, region in enumerate(regions):
+        area = region["features"][0]
+        if (id(region) in substantial or (area <= 0.40 and region["color_index"] in colors
+                                          and not region.get("fine_line"))):
+            x, y, w, h = region["box"]
+            labels[y:y+h, x:x+w][region["mask"] != 0] = index
+
+    winners = labels.copy()
+    strength = np.full(size, 0.12, np.float32)
+    pad = math.ceil(3 * sigma)
+    for index in np.unique(labels[labels >= 0]):
+        x, y, w, h = regions[index]["box"]
+        left, top = max(0, x-pad), max(0, y-pad)
+        right, bottom = min(size[1], x+w+pad), min(size[0], y+h+pad)
+        window = np.s_[top:bottom, left:right]
+        targets = labels[window]
+        score = cv2.GaussianBlur((targets == index).astype(np.float32), (0, 0), sigma)
+        replace_pixels = (targets >= 0) & (score > strength[window])
+        winners[window][replace_pixels] = index
+        strength[window][replace_pixels] = score[replace_pixels]
+
+    kept = []
+    for index, region in enumerate(regions):
+        x, y, w, h = region["box"]
+        if np.any(labels[y:y+h, x:x+w] == index):
+            left, top = max(0, x-pad), max(0, y-pad)
+            right, bottom = min(size[1], x+w+pad), min(size[0], y+h+pad)
+            mask = (winners[top:bottom, left:right] == index).astype(np.uint8)
+            dx, dy, w, h = cv2.boundingRect(mask)
+            if w == 0:
+                continue
+            region.update(mask=mask[dy:dy+h, dx:dx+w], box=(left+dx, top+dy, w, h))
+        kept.append(region)
+    regions[:] = kept
+
+
+def overlap_pes_fills(regions, size, scale, model, override):
+    """Extend fill edges into adjacent stitched colors without entering unstitched space."""
+    palette = np.full(size, -1, np.int32)
+    small_details = np.zeros(size, bool)
+    for region in regions:
+        x, y, w, h = region["box"]
+        local = region["mask"] != 0
+        palette[y:y+h, x:x+w][local] = region["color_index"]
+        if region["features"][0] <= 8 and region["features"][1] >= 0.65:
+            small_details[y:y+h, x:x+w] |= local
+    radius = min(32, round(0.38 / scale))
+    if radius < 1:
+        return
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
+    for region in regions:
+        if "route" in region or region.get("fine_line"):
+            continue
+        stitch = classify(model, region["features"])[0] if override == "auto" else override
+        if stitch == "RUN":
+            continue
+        x, y, w, h = region["box"]
+        left, top = max(0, x-radius), max(0, y-radius)
+        right, bottom = min(size[1], x+w+radius), min(size[0], y+h+radius)
+        mask = np.zeros((bottom-top, right-left), np.uint8)
+        mask[y-top:y-top+h, x-left:x-left+w] = region["mask"]
+        neighbours = palette[top:bottom, left:right]
+        grow = (cv2.dilate(mask, kernel) & (neighbours >= 0) & (neighbours != region["color_index"])
+                & ~small_details[top:bottom, left:right])
+        region.update(mask=mask | grow, box=(left, top, right-left, bottom-top))
+
+
 def _order_colors(colors, priority_key, before_edges):
     """Order thread colors by priority while honoring explicit before-edges (e.g. dilated fills before borders)."""
     keys = {c: priority_key(c) for c in colors}
@@ -549,6 +627,7 @@ def _order_colors(colors, priority_key, before_edges):
 
 
 def create_shapes(args, model):
+    model = model_for_artwork(model, args)
     image, regions, colors, simplified = artwork_regions(args)
     height, width = image.shape[:2]
     scale = args.width_mm / width
@@ -562,9 +641,14 @@ def create_shapes(args, model):
     override = getattr(args, "stitch", "auto")
     fill_angle = getattr(args, "fill_angle", None)
     small_auto = args.width_mm < NORMAL_DESIGN_WIDTH_MM and override == "auto" and fill_angle is None
+    pes = bool(getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None))
 
+    if pes and args.image.suffix.lower() == ".png":
+        smooth_fill_seams(regions, (height, width), scale)
     if override == "auto" and fill_angle is None:
-        prepare_borders(regions, (height, width), scale, model, small=small_auto)
+        prepare_borders(regions, (height, width), scale, model, small=small_auto, pes=pes)
+    if pes:
+        overlap_pes_fills(regions, (height, width), scale, model, override)
 
     ordered = sorted(enumerate(regions, 1), key=lambda item: -item[1]["features"][0])
     for region_id, region in ordered:

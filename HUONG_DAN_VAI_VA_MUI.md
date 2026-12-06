@@ -1,6 +1,6 @@
 # Chọn mũi và thông số thêu theo vải
 
-Dùng bảng này để chuẩn bị mẫu thử với chỉ polyester 40 wt và artwork logo phẳng. WinForms dùng **Tatami thử** làm khoảng cách hàng phủ khi tạo mũi PES từ nút **Vẽ**. Lớp lót, lớp ổn định và bù co theo vải là gợi ý để thử trên vải, chỉ, kim, máy và khổ thực tế. Madeira nêu mốc 0,40 mm cho **Satin** với Polyneon 40 và lưu ý vải có thể làm thay đổi thông số phù hợp. Wilcom mô tả cách điều chỉnh theo từng nhóm vải. [Bảng mật độ Madeira](https://www.madeirausa.com/resources/stitch-density-guide/) · [Auto Fabrics của Wilcom](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Digitizing/properties/properties-9.htm)
+Dùng bảng này để chuẩn bị mẫu thử với chỉ polyester 40 wt và artwork logo phẳng. WinForms dùng **Tatami thử** làm khoảng cách hàng phủ khi vẽ bằng PES hoặc xuất file PES. Madeira nêu mốc 0,40 mm cho **Satin** với Polyneon 40 và lưu ý vải có thể làm thay đổi thông số phù hợp. Wilcom mô tả cách điều chỉnh theo từng nhóm vải. [Bảng mật độ Madeira](https://www.madeirausa.com/resources/stitch-density-guide/) · [Auto Fabrics của Wilcom](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Digitizing/properties/properties-9.htm)
 
 ## Hiểu các thông số
 
@@ -10,6 +10,19 @@ Dùng bảng này để chuẩn bị mẫu thử với chỉ polyester 40 wt và
 - **Hướng phủ** nói về hướng sợi phủ trong vùng. Trong hình xem trước, 0° là ngang và 90° là dọc. Tatami có thể thử 45° và 135° trên cùng một swatch. Đây là hai hướng đối chiếu, còn góc chọn sau cùng dựa vào hình dáng, độ co kéo và độ khớp với vùng kề. Brother cho chỉnh hướng trong **Direction** của **Sewing Attributes** cho các mũi phủ tương ứng. [Hướng mũi trong PE-DESIGN](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_1869360.html) · [Góc và hiệu ứng kéo đẩy của Wilcom](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/glossary/glossary.htm)
 - **Underlay** là mũi lót bên dưới mũi phủ. **Backing** là vật liệu ổn định đặt dưới vải. **Topping** đặt trên bề mặt, hữu ích khi bề mặt có lông hoặc vòng sợi. Với cột hẹp cỡ 2–3 mm, Center Run là một lựa chọn thử. Mảng lớn có thể cần Edge Run kết hợp lớp Zigzag hoặc Tatami lót. [Run underlay của Wilcom](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Quality/underlays/Run_stitch_underlay_settings.htm) · [Backing và topping của Madeira](https://www.madeirausa.com/resources/embroidery-backing.aspx)
 - **Pull compensation** bù phần bị kéo vào ở hai cạnh mũi. Chỉ tăng khi mẫu thêu cho thấy thiếu bề rộng hoặc hở mép ở hướng bị kéo. Wilcom khuyến nghị phối hợp khoảng cách hàng, bù co và lớp lót theo hình và vải. [Bù độ co theo vải](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Quality/underlays/Compensating_for_fabric_stretch.htm) · [Underlay và Pull Compensation](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Quality/underlays/Underlay_Pull_Compensation.htm)
+
+## Mũi lót trong file PES
+
+- Mảng Tatami từ 65 mm² có đủ phần lõi rộng được lót bằng các hàng thưa cách nhau 2,8 mm. Đường lót chạy vuông góc hướng phủ, lùi khoảng 0,8 mm trở lên từ mép và tránh lỗ trong mảng. Lớp lót dùng cùng màu chỉ và được thêu trước lớp phủ của vùng.
+- **Loại vải** chỉnh khoảng cách hàng phủ. Lớp lót có khoảng cách hàng riêng. Với mẫu thực tế, kiểm tra độ giữ vải và bù co bằng swatch trên đúng vải và lớp ổn định.
+- Khoảng chồng mép màu tự động khi lập kế hoạch PES xấp xỉ 0,38 mm ở ảnh đủ phân giải. Khoảng này được giới hạn trong phần có màu thêu kề bên và giữ vùng hở thật của artwork.
+
+### Kiểm tra thứ tự phủ thân
+
+1. Trong **PE-DESIGN 11 → Layout & Editing**, mở PES rồi tua **Stitch Simulator** tới màu của thân. Các hàng lót thưa xuất hiện trước. Tiếp tục tua đến khi mũi phủ bắt đầu.
+2. Theo dõi mép của phần đã phủ qua ít nhất hai vị trí trong mô phỏng. Một lượt phủ liền tiến dần theo một hướng, chẳng hạn từ phải sang trái. Mảng có lỗ hở thật hoặc các phần rời cần được kiểm tra riêng ở chỗ nối.
+3. Ở mẫu nhân vật xanh cao **70,1 mm** đã số hóa lại, mũi phủ thân chạy từ phải sang trái với **1.753 mũi liên tục**. Mũi lót chạy trước. Mắt, má và bóng đậm được thêu sau thân, nên các vùng được che có thể dùng chung một lượt phủ. Giữ lỗ hở thật và kiểm tra độ dày ở chỗ chồng lớp khi thêu thử.
+4. Ở khổ nhỏ, ưu tiên Satin cho mắt, mũi và đường miệng có đủ bề rộng. Chi tiết cực mảnh cần kiểm tra cự ly kim và hình dạng sau khi phóng to. Kiểm tra cả thứ tự màu và mép tiếp giáp khi mở lại PES.
 
 ## Sáu preset thử đầu tiên
 

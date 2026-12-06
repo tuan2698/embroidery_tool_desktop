@@ -28,11 +28,12 @@ internal sealed class MainForm : Form
     private readonly ToolStripMenuItem vietnamese = new();
     private CancellationTokenSource? sourceLoad;
     private CancellationTokenSource? analysis;
-    private CancellationTokenSource? transfer;
+    private CancellationTokenSource? pesOperation;
     private ReviewedDrawing? reviewedDrawing;
     private bool cancelling;
     private bool closing;
-    private bool closeAfterTransfer;
+    private bool closeAfterPesOperation;
+    private bool exporting;
     private bool? wide;
     private string? artworkPath;
     private string statusKey = "Welcome";
@@ -40,6 +41,7 @@ internal sealed class MainForm : Form
     private PreviewFailure? artworkFailure;
     private PreviewFailure? analysisFailure;
     private DrawIssue transferIssue;
+    private string? exportedFileName;
     private string? selectedArtworkMessage;
 
     public MainForm(PreviewService previewService, IArtworkPreviewEngine artworkEngine,
@@ -90,6 +92,7 @@ internal sealed class MainForm : Form
         setup.InputChanged += InputsChanged;
         setup.AnalyzeRequested += Analyze;
         setup.DrawRequested += Draw;
+        setup.ExportRequested += ExportPes;
         preview.RegionPicked += id => SelectRegion(id, fromList: false);
         regions.RegionPicked += id => SelectRegion(id, fromList: true);
         split.SplitterMoving += (_, e) =>
@@ -307,7 +310,7 @@ internal sealed class MainForm : Form
 
     private async void Analyze(object? sender, EventArgs e)
     {
-        if ((analysis ?? transfer) is { } running)
+        if ((analysis ?? pesOperation) is { } running)
         {
             cancelling = true;
             statusKey = "Cancelling";
@@ -362,9 +365,10 @@ internal sealed class MainForm : Form
 
     private void UpdateControls()
     {
-        bool busy = analysis is not null || transfer is not null;
-        setup.SetBusy(busy, cancelling, transferring: transfer is not null);
-        setup.SetDrawAvailable(artworkPath is not null);
+        bool busy = analysis is not null || pesOperation is not null;
+        string? stopKey = pesOperation is null ? null : exporting ? "ExportStop" : "DrawStop";
+        setup.SetBusy(busy, cancelling, stopKey);
+        setup.SetOutputAvailable(artworkPath is not null);
         AcceptButton = busy ? null : setup.DrawButton;
     }
 
@@ -389,7 +393,7 @@ internal sealed class MainForm : Form
 
     private async void Draw(object? sender, EventArgs e)
     {
-        if (closing || analysis is not null || transfer is not null || artworkPath is null) return;
+        if (closing || analysis is not null || pesOperation is not null || artworkPath is null) return;
         PreferOpenSoftware();
         PreviewRequest request = CurrentRequest();
         IReadOnlyList<EmbroideryWindow> windows = EmbroideryTransfer.FindWindows(request.Software);
@@ -400,15 +404,41 @@ internal sealed class MainForm : Form
             return;
         }
         EmbroideryWindow? destination = windows.Count == 1 ? windows[0] : ChooseWindow(windows);
-        if (destination is null) return;
+        if (destination is not null)
+            await CreatePesAsync(request, destination);
+    }
 
+    private async void ExportPes(object? sender, EventArgs e)
+    {
+        if (closing || analysis is not null || pesOperation is not null || artworkPath is null) return;
+        PreviewRequest request = CurrentRequest();
+        using SaveFileDialog dialog = new()
+        {
+            Title = Ui.Caption("ExportAction"), Filter = Ui.Text("ExportFilter"), DefaultExt = "pes",
+            AddExtension = true, OverwritePrompt = true, FileName = Path.GetFileNameWithoutExtension(artworkPath) + ".pes"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (!Path.GetExtension(dialog.FileName).Equals(".pes", StringComparison.OrdinalIgnoreCase))
+        {
+            transferIssue = DrawIssue.None;
+            statusKey = "ExportExtension";
+            UpdateFeedback();
+            return;
+        }
+        await CreatePesAsync(request, destination: null, outputPath: dialog.FileName, overwrite: File.Exists(dialog.FileName));
+    }
+
+    private async Task CreatePesAsync(PreviewRequest request, EmbroideryWindow? destination,
+        string? outputPath = null, bool overwrite = false)
+    {
         using CancellationTokenSource operation = new(TimeSpan.FromMinutes(2));
-        transfer = operation;
+        pesOperation = operation;
+        exporting = outputPath is not null;
         CancellationToken token = operation.Token;
         analysisFailure = null;
         transferIssue = DrawIssue.None;
         inputErrorKey = null;
-        statusKey = "DrawPreparing";
+        statusKey = exporting ? "ExportPreparing" : "DrawPreparing";
         UpdateControls();
         UpdateFeedback();
         string? staging = null;
@@ -436,14 +466,24 @@ internal sealed class MainForm : Form
                 transferIssue = output.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : output.Issue;
                 return;
             }
+            if (outputPath is not null)
+            {
+                transferIssue = SavePes(pes, outputPath, overwrite);
+                if (transferIssue == DrawIssue.None)
+                {
+                    exportedFileName = Path.GetFileName(outputPath);
+                    statusKey = "ExportSaved";
+                }
+                return;
+            }
             statusKey = "DrawTransferring";
             UpdateFeedback();
-            transferIssue = await EmbroideryTransfer.ImportAsync(destination, request.Software, pes, token);
+            transferIssue = await EmbroideryTransfer.ImportAsync(destination!, request.Software, pes, token);
             if (transferIssue == DrawIssue.None) statusKey = "DrawImported";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            statusKey = cancelling ? "DrawCancelled" : "DrawTransferTimeout";
+            statusKey = cancelling ? (exporting ? "ExportCancelled" : "DrawCancelled") : "DrawTransferTimeout";
         }
         catch (PreviewFailure error)
         {
@@ -470,13 +510,39 @@ internal sealed class MainForm : Form
                     Trace.TraceWarning("Cleaning the temporary PES failed: {0}", error.GetType().Name);
                 }
             }
-            transfer = null;
+            pesOperation = null;
+            exporting = false;
             cancelling = false;
-            if (closeAfterTransfer) Close();
+            if (closeAfterPesOperation) Close();
             else if (!closing && !IsDisposed)
             {
                 UpdateControls();
                 UpdateFeedback();
+            }
+        }
+    }
+
+    private static DrawIssue SavePes(string source, string destination, bool overwrite)
+    {
+        string pending = Path.Combine(Path.GetDirectoryName(destination)!, $".mautheu-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            // Stage next to the destination so a failed write never truncates an existing design.
+            File.Copy(source, pending);
+            File.Move(pending, destination, overwrite);
+            return DrawIssue.None;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError(error.ToString());
+            return DrawIssue.PesSaveFailed;
+        }
+        finally
+        {
+            try { File.Delete(pending); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Trace.TraceWarning("Cleaning the staged PES failed: {0}", error.GetType().Name);
             }
         }
     }
@@ -516,25 +582,29 @@ internal sealed class MainForm : Form
         setup.SetArtworkError(fieldMessage);
         setup.SetWidthError(widthFailure ? Ui.Failure(failure!) : null);
         bool operationFailure = failure is not null && !imageFailure && !widthFailure && analysis is null;
-        string statusText = statusKey == "DrawImported" && reviewedDrawing?.TatamiRowSpacingMm is { } spacing
-            ? Ui.Format("DrawImportedTatami", spacing) : Ui.Text(statusKey);
+        string statusText = statusKey switch
+        {
+            "DrawImported" when reviewedDrawing?.TatamiRowSpacingMm is { } spacing => Ui.Format("DrawImportedTatami", spacing),
+            "ExportSaved" => Ui.Format("ExportSaved", exportedFileName ?? ""),
+            _ => Ui.Text(statusKey)
+        };
         string status = transferIssue != DrawIssue.None
             ? Ui.Format(transferIssue == DrawIssue.TargetWindow ? "DrawTargetUnavailable" : "DrawIssue" + transferIssue,
                 Ui.Target(setup.Target))
             : operationFailure ? Ui.Failure(failure!)
             : analysis is null && (imageFailure || widthFailure) ? "" : statusText;
         setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None
-            || statusKey is "AnalysisTimeout" or "DrawTransferTimeout");
+            || statusKey is "AnalysisTimeout" or "DrawTransferTimeout" or "ExportExtension");
         preview.SetSourceMessage(selectedArtworkMessage ?? "EmptyCanvas");
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
-        if (!e.Cancel && transfer is { } running)
+        if (!e.Cancel && pesOperation is { } running)
         {
             e.Cancel = true;
-            closeAfterTransfer = true;
+            closeAfterPesOperation = true;
             running.Cancel();
             return;
         }
@@ -542,7 +612,6 @@ internal sealed class MainForm : Form
         {
             closing = true;
             analysis?.Cancel();
-            transfer?.Cancel();
             sourceLoad?.Cancel();
         }
     }

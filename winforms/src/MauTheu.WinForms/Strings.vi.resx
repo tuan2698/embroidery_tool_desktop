@@ -543,4 +543,31 @@
   <data name="DrawIssueTransferNotConfirmed" xml:space="preserve">
     <value>Chưa xác nhận được kết quả nhập. Kiểm tra thiết kế trong phần mềm thêu trước khi thử lại.</value>
   </data>
+  <data name="ExportAction" xml:space="preserve">
+    <value>&amp;Xuất file PES…</value>
+  </data>
+  <data name="ExportTip" xml:space="preserve">
+    <value>Tạo và lưu file PES từ ảnh và thông số đã chọn.</value>
+  </data>
+  <data name="ExportFilter" xml:space="preserve">
+    <value>File thêu Brother (*.pes)|*.pes</value>
+  </data>
+  <data name="ExportStop" xml:space="preserve">
+    <value>Dừng xuất PES</value>
+  </data>
+  <data name="ExportPreparing" xml:space="preserve">
+    <value>Đang chuẩn bị file PES…</value>
+  </data>
+  <data name="ExportSaved" xml:space="preserve">
+    <value>Đã lưu {0}.</value>
+  </data>
+  <data name="ExportCancelled" xml:space="preserve">
+    <value>Đã hủy xuất PES.</value>
+  </data>
+  <data name="ExportExtension" xml:space="preserve">
+    <value>Hãy chọn tên file có đuôi .pes.</value>
+  </data>
+  <data name="DrawIssuePesSaveFailed" xml:space="preserve">
+    <value>Không lưu được file PES. Hãy chọn thư mục có quyền ghi và đóng file nếu đang mở trong ứng dụng khác.</value>
+  </data>
 </root>

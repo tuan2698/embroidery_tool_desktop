@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import platform
 import re
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unicodedata
 
 import cv2
@@ -20,7 +21,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from mau_theu import FORMAT_VERSION, STITCH_TYPES, read_labels
 from model_bundle import (BASELINE, MODEL, REPORT, RUN, digest, has_text, is_checksum, json_bytes,
                           read_object, read_record, run_bundle)
-from stitch_engine import classify
+from stitch_engine import artwork_regions, classify, load_model
 from train_pes import FOREST_OPTIONS, group_designs, portable_forest, sample_regions
 
 
@@ -276,6 +277,39 @@ def evaluate(args):
     print(args.out)
 
 
+def adapt_sample(args):
+    """Fit a local forest for one labelled design while retaining the base forest."""
+    if not 0 < args.width_mm <= 400 or not math.isfinite(args.min_area_mm2) or args.min_area_mm2 <= 0:
+        raise ValueError("Use a width between 0 and 400 mm and a positive minimum area.")
+    model = load_model(args.baseline)
+    options = SimpleNamespace(image=args.artwork, width_mm=args.width_mm, min_area_mm2=args.min_area_mm2,
+                              background="auto", colors=None, stitch="auto", plan=True)
+    _, regions, _, _ = artwork_regions(options)
+    features = {"version": FORMAT_VERSION, "width_mm": args.width_mm, "min_area_mm2": args.min_area_mm2,
+                "regions": [r["features"] for r in regions]}
+    feature_data = json_bytes(features)
+    rows = prepared_rows(feature_data, args.labels)
+    if set(label for _, label in rows) != set(STITCH_TYPES):
+        raise ValueError("The sample needs labels for RUN, SATIN and TATAMI.")
+    x, y = zip(*rows)
+    local = RandomForestClassifier(**{**FOREST_OPTIONS, "min_samples_leaf": 1, "bootstrap": False}).fit(x, y)
+    model["sample_adaptation"] = {"artwork_sha256": digest(args.artwork.read_bytes()),
+                                  "width_mm": args.width_mm, "min_area_mm2": args.min_area_mm2,
+                                  "classifier": portable_forest(local)}
+    report = {"baseline_sha256": digest(args.baseline.read_bytes()), "baseline_source": model.get("source"),
+              "artwork_sha256": model["sample_adaptation"]["artwork_sha256"],
+              "regions": len(rows), "labels": dict(Counter(y)),
+              "baseline_agreement": sum(classify(model, row)[0] == label for row, label in rows),
+              "adapted_agreement": sum(pred == label for pred, label in zip(local.predict(x), y)),
+              "evaluation": "training sample only; no holdout or generalization claim"}
+    args.out.mkdir(parents=True, exist_ok=False)
+    (args.out / MODEL).write_bytes(gzip.compress(json_bytes(model), mtime=0))
+    (args.out / "vung.json").write_bytes(feature_data)
+    (args.out / "nhan.csv").write_bytes(args.labels.read_bytes())
+    (args.out / "sample-report.json").write_bytes(json_bytes(report))
+    print(args.out)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -289,6 +323,14 @@ def main():
     eval_parser.add_argument("--run", type=Path, required=True)
     eval_parser.add_argument("--out", type=Path, required=True)
     eval_parser.set_defaults(handler=evaluate)
+    sample_parser = commands.add_parser("adapt-sample", help="Fit a forest only for one labelled artwork and size")
+    sample_parser.add_argument("--artwork", type=Path, required=True)
+    sample_parser.add_argument("--labels", type=Path, required=True)
+    sample_parser.add_argument("--baseline", type=Path, required=True)
+    sample_parser.add_argument("--width-mm", type=float, required=True)
+    sample_parser.add_argument("--min-area-mm2", type=float, default=0.24)
+    sample_parser.add_argument("--out", type=Path, required=True)
+    sample_parser.set_defaults(handler=adapt_sample)
     args = parser.parse_args()
     try:
         args.handler(args)

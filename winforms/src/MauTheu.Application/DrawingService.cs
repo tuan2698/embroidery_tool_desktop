@@ -24,7 +24,7 @@ public enum DrawIssue
     RunnerUnavailable, WindowsRequired, CalibrationMissing, CalibrationMismatch, ColorMissing,
     TargetWindow, FocusLost, WindowMoved, HotkeysBusy, InputBlocked, PositionBlocked,
     ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed,
-    PesPresetMismatch, PesEmptyTatami
+    PesPresetMismatch, PesEmptyTatami, PesSaveFailed
 }
 
 public sealed record DrawUpdate(DrawStage Stage, int Completed = 0, int Region = 0, bool Partial = false,

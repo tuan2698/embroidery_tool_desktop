@@ -10,5 +10,8 @@ Mẫu thêu phân tích ảnh PNG hoặc SVG ngay trên máy và tạo mẫu th�
 
 Luồng này đã được thử trên PE-DESIGN 11. Tích hợp Wilcom e2 đang chờ kiểm tra trên bản cài thực tế.
 
+Để tạo file thêu mới, chọn ảnh, bấm **Xuất file PES…** và chọn nơi lưu. Mẫu thêu tự phân tích ảnh khi cần, làm mượt mép màu và thêm mũi lót cho mảng Tatami rộng. [Hướng dẫn xuất PES](HUONG_DAN_WINDOWS.md#xuất-file-thêu-pes)
+
 - [Hướng dẫn chạy, build và debug](HUONG_DAN_RUN_BUILD_DEBUG.md)
 - [Hướng dẫn vẽ và xử lý lỗi trên Windows](HUONG_DAN_WINDOWS.md)
+- [Hướng dẫn huấn luyện model local](docs/HUONG_DAN_TRAIN_AI_LOCAL.md)

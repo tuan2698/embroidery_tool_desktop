@@ -115,6 +115,30 @@ BASELINE=models/loai-mui-xuong.json.gz
 
 `--new-data-weight 0.5` cho mỗi vùng nguồn mới một nửa trọng số của vùng baseline. Báo cáo đối chiếu model cũ và model mới trên cùng nhóm giữ lại. Chọn trọng số qua nhiều lần thử trên tập phát triển. Giữ tập nghiệm thu có nhãn chuẩn cố định và độc lập với cả hai model.
 
+## Huấn luyện bổ sung cho một ảnh khi thiếu corpus cũ
+
+`adapt-sample` huấn luyện bộ phân loại vùng riêng trên nhãn đã rà cho một ảnh. Model ứng viên chứa nguyên cây và thông tin nguồn của model nền. Bộ chạy dùng phần học thêm khi hash ảnh, chiều rộng và diện tích tối thiểu khớp với lần huấn luyện, cùng chế độ tự động cho nền, số màu, loại mũi và hướng mũi. Với đầu vào khác, bộ chạy dùng cây của model nền.
+
+Chuẩn bị CSV có hai cột `vung,mui`. Đánh số các vùng do `stitch_engine.artwork_regions` trả về theo thứ tự từ 1, dùng cùng ảnh và khổ với lệnh huấn luyện. Gán `RUN`, `SATIN`, `TATAMI`, hoặc `SKIP` cho vùng bỏ qua. Lệnh lưu cả nhãn, đặc trưng sáu chiều và báo cáo cạnh model để tái hiện.
+
+```powershell
+& $python -B train_model.py adapt-sample --artwork $image --labels $labels `
+  --baseline .\models\loai-mui.json.gz --width-mm 70 --out .\dist\model-mau-thu
+& $python -B ve_theu.py $image --app pe-design --width-mm 70 `
+  --model .\dist\model-mau-thu\loai-mui.json.gz --export-pes .\dist\mau-thu.pes
+```
+
+Ngày 05/12, ứng viên mẫu nhân vật xanh dùng 17 vùng gán nhãn. Hai mảng bóng xanh đậm lớn được gán Tatami. Cây nền vẫn mang thông tin từ 407 PES và 3.625 vùng đã học. Báo cáo của ứng viên đo độ khớp trên chính mẫu huấn luyện. Để cập nhật model dùng chung, cần đưa mẫu mới và toàn bộ nguồn cũ vào corpus có manifest, rồi đánh giá trên các họ thiết kế được giữ riêng.
+
+Tách nền và làm mượt tiếp giáp màu thuộc bước phân tích ảnh và lập kế hoạch. Khoảng chồng mép và mũi lót Tatami thuộc luồng tạo PES. Các thay đổi này áp dụng cả với model mặc định. [Hướng dẫn xuất PES](../HUONG_DAN_WINDOWS.md#xuất-file-thêu-pes)
+
+### Đối chiếu bộ 38 mẫu dê ở chiều cao 65 mm
+
+- Tách từng mẫu và phụ kiện đi kèm theo thành phần liên thông. Giữ PNG nền trong suốt để đối chiếu hình bóng, lỗ hở thật và nét gốc.
+- Đánh dấu mắt, mũi và miệng trước khi đặt lớp Satin. Giữ nhãn vùng và kế hoạch ngay cạnh PES để tra lại loại mũi, thứ tự màu và các chỗ bù mép.
+- Đánh giá bộ phân loại bổ sung bằng cách giữ ngoài lần huấn luyện từng tấm nguồn và toàn bộ mẫu cắt từ tấm đó. Bộ phân loại này là ứng viên riêng cho bộ dê. Model mặc định và các cây đã học trước đó được giữ nguyên.
+- Đọc lại từng PES để kiểm tra kích thước, lót Tatami và đường kim. Kiểm tra khe hở trên hình bóng với vệt chỉ mô phỏng 0,47 mm, cách viền từ 0,40 mm, lõi hở tối thiểu 0,28 mm và diện tích từ 0,10 mm². Kiểm tra mặt vải bằng mẫu thêu thử trước khi chọn bù co sản xuất.
+
 ## Kiểm thử model vừa xuất
 
 ```sh

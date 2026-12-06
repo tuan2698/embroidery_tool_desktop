@@ -123,7 +123,10 @@ class ReviewedDrawingTests(unittest.TestCase):
                         result = subprocess.run(command, input=json.dumps(review) + "\n", text=True,
                                                 capture_output=True, check=True, timeout=30)
                         self.assertEqual(spacing, json.loads(result.stdout)["tatami_row_spacing_mm"])
-                        rows = sorted({start[1] for _, start, end in inspect_pes(output)["segments"]
+                        segments = inspect_pes(output)["segments"]
+                        first_cover = next(i for i, (_, start, end) in enumerate(segments)
+                                           if start[1] == end[1] and abs(start[0]) == 10)
+                        rows = sorted({start[1] for _, start, end in segments[first_cover:]
                                        if start[1] == end[1] and abs(start[0] - end[0]) >= 1})
                         self.assertEqual(row_count, len(rows))
                         # PES stores coordinates on a 0.1 mm grid. Measure across all rows.

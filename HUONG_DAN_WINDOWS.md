@@ -2,6 +2,16 @@
 
 Giải nén gói **Mẫu thêu WinForms** trên Windows x64 và chạy `MauTheu.exe`. Gói có Python, model chung và ảnh thử `vi_du.png`, `vi_du.svg`.
 
+## Xuất file thêu PES
+
+1. Trong Mẫu thêu, chọn ảnh PNG hoặc SVG và chỉnh **Chiều rộng (mm)** nếu cần.
+2. Bấm **Xuất file PES…**, chọn tên và thư mục lưu. Mẫu thêu dùng kế hoạch hiện tại hoặc tự phân tích ảnh bằng model local nếu cần.
+3. Sau khi hiện **Đã lưu**, mở file `.pes` trong phần mềm thêu để kiểm tra mẫu. Có thể xuất file khi PE-DESIGN và Wilcom đang đóng.
+
+Khi phân tích PNG, chế độ tự động bỏ nền đồng nhất và bóng nhạt thông với mép ảnh. Tiếp giáp giữa các mảng màu được làm mượt và chồng mép nhẹ để giảm hở. Mảng Tatami đủ rộng có lớp lót thưa trước mũi phủ. Khi xem đường kim PES, tua từ đầu vùng để thấy lớp lót và kiểm tra những chi tiết sáng nằm bên trong hình. [Thông số mũi lót](HUONG_DAN_VAI_VA_MUI.md#mũi-lót-trong-file-pes)
+
+Để kiểm tra thứ tự thêu thân, mở **Stitch Simulator** và tua qua nhiều vị trí trong cùng màu phủ. Quan sát vùng đã phủ tiến đều qua thân và kiểm tra lệnh nhảy tại phần rời hoặc lỗ hở thật. Với mẫu đã số hóa lại, mắt, mũi và miệng được kiểm tra trên các lớp Satin sau phần phủ chính. [Kiểm tra thứ tự phủ thân](HUONG_DAN_VAI_VA_MUI.md#kiểm-tra-thứ-tự-phủ-thân)
+
 ## Vẽ vào thiết kế đang mở trong WinForms
 
 1. Mở thiết kế cần thêm mẫu trong PE-DESIGN 11 **Layout & Editing** hoặc Wilcom e2.
@@ -15,6 +25,8 @@ Nút **Vẽ vào bản thiết kế đang mở** tự phân tích ảnh khi cầ
 Khi kế hoạch có mũi Tatami, **Loại vải** quyết định khoảng cách hàng lúc tạo PES. Hộp trạng thái hiện giá trị đã dùng sau khi thêm mẫu thành công. Kiểm tra hướng và khoảng cách trên mũi đã nhập, rồi thêu thử với hướng dẫn lớp lót, lớp ổn định và bù co theo vải. [Nghiệm thu Phase 4](HUONG_DAN_VAI_VA_MUI.md#nghiệm-thu-phase-4-trên-wilcom-e2-và-pe-design-11)
 
 **Đã kiểm tra trên PE-DESIGN 11** với mẫu 6 màu khoảng 80 × 96 mm và lượt thêm một mẫu vào thiết kế đã có nội dung. **Wilcom e2** đang chờ kiểm tra trên bản cài thực tế.
+
+Trong PE-DESIGN 11, mẫu vừa thêm xuất hiện ngay trong thiết kế đã chọn. Cửa sổ đó vẫn mở để bạn kiểm tra và lưu.
 
 ### Khi nút Vẽ báo lỗi
 

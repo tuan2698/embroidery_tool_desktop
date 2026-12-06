@@ -2,6 +2,7 @@
 
 import base64
 import gzip
+import hashlib
 import json
 import math
 import re
@@ -91,14 +92,25 @@ def _detect_visible(image, background):
                 raise ValueError("--background nhận auto, keep hoặc màu #RRGGBB.")
             base = np.array([int(background[i:i + 2], 16) for i in (5, 3, 1)])
         if base is not None:
-            matching = (np.max(np.abs(rgb.astype(np.int16) - base), axis=2) <= 18).astype(np.uint8)
-            _, components = cv2.connectedComponents(matching, connectivity=4)
-            edge_ids = np.unique(np.concatenate((components[0], components[-1],
-                                                components[:, 0], components[:, -1])))
-            visible &= ~np.isin(components, edge_ids[edge_ids != 0])
+            delta = rgb.astype(np.int16) - base
+            matching = np.max(np.abs(delta), axis=2) <= 18
+            visible &= ~_edge_connected(matching)
+            if background == "auto" and base.min() >= 215 and np.ptp(base) <= 24:
+                # A pale matte can have a feathered shadow outside the artwork.
+                pale_matte = (delta.min(axis=2) >= -48) & (delta.max(axis=2) <= 18)
+                shadow = visible & _edge_connected(pale_matte | matching)
+                if shadow.sum() <= 0.12 * visible.sum():
+                    visible &= ~shadow
             removed_background = base.astype(np.float32)
 
     return visible, removed_background
+
+
+def _edge_connected(mask):
+    _, components = cv2.connectedComponents(mask.astype(np.uint8), connectivity=4)
+    edge_ids = np.unique(np.concatenate((components[0], components[-1],
+                                        components[:, 0], components[:, -1])))
+    return np.isin(components, edge_ids[edge_ids != 0])
 
 
 def visible_pixels(image, background):
@@ -583,6 +595,20 @@ def load_model(path):
     if data["version"] != 1 or set(data["classes"]) != set(STITCH_TYPES) or not data["trees"]:
         raise ValueError("Model không tương thích với bộ chạy.")
     return data
+
+
+def model_for_artwork(model, args):
+    adaptation = model.get("sample_adaptation")
+    if not adaptation:
+        return model
+    if getattr(args, "stitch", "auto") != "auto" or getattr(args, "fill_angle", None) is not None:
+        return model
+    options = (args.width_mm, args.min_area_mm2, args.background, args.colors)
+    if options != (adaptation["width_mm"], adaptation["min_area_mm2"], "auto", None):
+        return model
+    if hashlib.sha256(args.image.read_bytes()).hexdigest() != adaptation["artwork_sha256"]:
+        return model
+    return adaptation["classifier"]
 
 
 def classify(model, features):

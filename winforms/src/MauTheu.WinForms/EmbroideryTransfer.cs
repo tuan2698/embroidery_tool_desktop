@@ -78,28 +78,53 @@ internal static class EmbroideryTransfer
         // the application's native clipboard format and paste them into the original page.
         IDataObject? previousClipboard = Clipboard.GetDataObject();
         uint clipboardVersion = NativeWindow.GetClipboardSequenceNumber();
-        ProcessStartInfo start = new(destination.Executable) { UseShellExecute = false };
+        ProcessStartInfo start = new(destination.Executable)
+        {
+            UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden
+        };
         start.ArgumentList.Add(pes);
         using Process? source = Process.Start(start);
-        if (source is null) return DrawIssue.AutomationFailed;
+        if (source is null || source.Id == destination.ProcessId) return DrawIssue.AutomationFailed;
         EmbroideryWindow? staging = null;
+        bool pasteConfirmed = false;
         try
         {
             string filename = Path.GetFileName(pes);
             bool opened = await WaitAsync(() =>
             {
-                staging = FindWindows(TargetSoftware.PeDesign).FirstOrDefault(window =>
-                    window.ProcessId == source.Id && window.Title.StartsWith(filename + " - ", StringComparison.Ordinal));
-                return staging is { IsCurrent: true } && NativeWindow.StitchCount(staging.Handle) > 0;
+                staging = FindStagingWindow(source.Id, filename, destination);
+                return staging is { IsCurrent: true };
             }, TimeSpan.FromSeconds(15), cancellationToken);
             if (!opened || staging is null)
             {
                 Trace.TraceWarning("PE-DESIGN did not load the staging PES. Found matching window: {0}.", staging is not null);
                 return DrawIssue.TargetWindow;
             }
-            if (NativeWindow.StitchCount(staging.Handle) is not { } sourceStitches || sourceStitches <= 0)
-                return DrawIssue.TargetWindow;
+            // The temporary PE-DESIGN instance needs keyboard focus briefly to copy.
+            // Keep its canvas invisible even while Windows processes its shortcuts.
+            if (!NativeWindow.MakeTransparent(staging.Handle))
+            {
+                Trace.TraceWarning("Could not hide the temporary PE-DESIGN window.");
+                return DrawIssue.AutomationFailed;
+            }
+            if (!NativeWindow.IsWindowVisible(staging.Handle))
+            {
+                NativeWindow.ShowWindowAsync(staging.Handle, NativeWindow.ShowWithoutActivation);
+                if (!await WaitAsync(() => NativeWindow.IsWindowVisible(staging.Handle),
+                        TimeSpan.FromSeconds(2), cancellationToken))
+                    return DrawIssue.FocusLost;
+            }
             if (!await ActivateAsync(staging, cancellationToken)) return DrawIssue.FocusLost;
+            int? sourceStitches = null;
+            if (!await WaitAsync(() =>
+                {
+                    sourceStitches = NativeWindow.StitchCount(staging.Handle);
+                    return sourceStitches > 0;
+                }, TimeSpan.FromSeconds(3), cancellationToken))
+            {
+                Trace.TraceWarning("PE-DESIGN opened the temporary window without an available stitch count.");
+                return DrawIssue.TargetWindow;
+            }
             if (!await NativeWindow.ShortcutAsync(staging.Handle, 0x41)) return DrawIssue.InputBlocked;
             await Task.Delay(150, cancellationToken);
             if (!staging.IsCurrent ||
@@ -128,11 +153,10 @@ internal static class EmbroideryTransfer
 
             // The simulator shows only the pasted selection. Sewing Order counts the whole
             // design, including when the new selection is smaller than the previous one.
-            return await WaitAsync(() => destination.IsCurrent &&
+            pasteConfirmed = await WaitAsync(() => destination.IsCurrent &&
                 (NativeWindow.SewingOrderCount(destination.Handle) > originalOrderCount
                  || (sourceStitches != originalCount && NativeWindow.StitchCount(destination.Handle) == sourceStitches)),
-                TimeSpan.FromSeconds(5), CancellationToken.None)
-                ? DrawIssue.None : DrawIssue.TransferNotConfirmed;
+                TimeSpan.FromSeconds(5), CancellationToken.None);
         }
         finally
         {
@@ -148,9 +172,31 @@ internal static class EmbroideryTransfer
                     Trace.TraceWarning("Restoring the clipboard failed: {0}", error.GetType().Name);
                 }
             }
-            if (staging is { IsCurrent: true })
+            if (staging is { IsCurrent: true } && staging.Handle != destination.Handle && staging.ProcessId == source.Id)
+            {
+                bool destinationWasActive = NativeWindow.GetForegroundWindow() == destination.Handle;
                 NativeWindow.PostMessage(staging.Handle, NativeWindow.Close, 0, 0);
+                await WaitAsync(() => NativeWindow.ProcessId(staging.Handle) != source.Id,
+                    TimeSpan.FromSeconds(2), CancellationToken.None);
+                if (pasteConfirmed && destinationWasActive && destination.IsCurrent
+                    && NativeWindow.GetForegroundWindow() != destination.Handle)
+                    await ActivateAsync(destination, CancellationToken.None);
+            }
         }
+        return pasteConfirmed && destination.IsCurrent ? DrawIssue.None : DrawIssue.TransferNotConfirmed;
+    }
+
+    private static EmbroideryWindow? FindStagingWindow(int processId, string filename, EmbroideryWindow destination)
+    {
+        foreach (nint handle in NativeWindow.TopLevelWindows(visibleOnly: false))
+        {
+            if (handle == destination.Handle || NativeWindow.ProcessId(handle) != processId) continue;
+            string title = NativeWindow.Title(handle);
+            if (title.StartsWith(filename + " - ", StringComparison.OrdinalIgnoreCase)
+                && IsDesignTitle(title, TargetSoftware.PeDesign))
+                return new EmbroideryWindow(handle, processId, title, destination.Executable);
+        }
+        return null;
     }
 
     private static async Task<DrawIssue> ImportIntoWilcomAsync(EmbroideryWindow destination, string pes,
@@ -213,12 +259,13 @@ internal static class NativeWindow
 {
     public const uint Close = 0x0010;
     public const uint Command = 0x0111;
+    public const int ShowWithoutActivation = 8;
 
     internal delegate bool Enumerate(nint window, nint parameter);
 
     [DllImport("user32.dll")] private static extern bool EnumWindows(Enumerate callback, nint parameter);
     [DllImport("user32.dll")] private static extern bool EnumChildWindows(nint parent, Enumerate callback, nint parameter);
-    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] public static extern bool IsWindow(nint window);
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(nint window);
     [DllImport("user32.dll")] public static extern bool IsIconic(nint window);
@@ -232,6 +279,11 @@ internal static class NativeWindow
     [DllImport("user32.dll")] public static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] public static extern nint GetClipboardOwner();
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(nint window, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern int SetWindowLong(nint window, int index, int value);
+    [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(nint window, uint color, byte alpha, uint flags);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(nint window, StringBuilder text, int capacity);
@@ -273,15 +325,25 @@ internal static class NativeWindow
 
     public static int ProcessId(nint window) => GetWindowThreadProcessId(window, out int pid) == 0 ? 0 : pid;
 
-    public static IReadOnlyList<nint> TopLevelWindows()
+    public static IReadOnlyList<nint> TopLevelWindows(bool visibleOnly = true)
     {
         List<nint> windows = [];
         EnumWindows((window, _) =>
         {
-            if (IsWindowVisible(window)) windows.Add(window);
+            if (!visibleOnly || IsWindowVisible(window)) windows.Add(window);
             return true;
         }, 0);
         return windows;
+    }
+
+    public static bool MakeTransparent(nint window)
+    {
+        const int ExtendedStyle = -20;
+        const int Layered = 0x00080000;
+        const uint UseAlpha = 0x2;
+        int oldStyle = GetWindowLong(window, ExtendedStyle);
+        SetWindowLong(window, ExtendedStyle, oldStyle | Layered);
+        return SetLayeredWindowAttributes(window, 0, 0, UseAlpha);
     }
 
     public static string Title(nint window)

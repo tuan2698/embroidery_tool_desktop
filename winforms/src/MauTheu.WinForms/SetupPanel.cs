@@ -38,13 +38,14 @@ internal sealed class SetupPanel : UserControl
     private readonly Label angleNote = Ui.Label();
     private readonly Button analyze = new() { Dock = DockStyle.Fill, AutoSize = true, Font = Style.Emphasis };
     private readonly Button draw = new() { Dock = DockStyle.Fill, AutoSize = true, Enabled = false };
+    private readonly Button export = new() { Dock = DockStyle.Fill, AutoSize = true, Enabled = false };
     private readonly Label status = Ui.Label();
     private readonly ToolTip tips = new();
     private readonly Panel scroller = new() { Dock = DockStyle.Fill, AutoScroll = true, TabStop = false };
     private bool translating;
     private bool busy;
     private bool stopping;
-    private bool drawing;
+    private string? pesStopKey;
     private string? artwork;
 
     internal event Action<string>? ArtworkPicked;
@@ -52,6 +53,7 @@ internal sealed class SetupPanel : UserControl
     internal event Action? InputChanged;
     internal event EventHandler? AnalyzeRequested;
     internal event EventHandler? DrawRequested;
+    internal event EventHandler? ExportRequested;
     internal Button DrawButton => draw;
     internal TargetSoftware Target => (TargetSoftware)target.SelectedIndex;
     internal bool TargetChosen { get; private set; }
@@ -112,6 +114,7 @@ internal sealed class SetupPanel : UserControl
         actions.Padding = new Padding(0, Style.Sm, 0, 0);
         Add(actions, analyze);
         Add(actions, draw);
+        Add(actions, export);
         Add(actions, status);
         root.Controls.Add(actions, 0, 1);
         Controls.Add(root);
@@ -138,6 +141,7 @@ internal sealed class SetupPanel : UserControl
         browse.Click += (_, _) => Browse();
         analyze.Click += (_, _) => AnalyzeRequested?.Invoke(this, EventArgs.Empty);
         draw.Click += (_, _) => DrawRequested?.Invoke(this, EventArgs.Empty);
+        export.Click += (_, _) => ExportRequested?.Invoke(this, EventArgs.Empty);
         target.SelectionChangeCommitted += (_, _) => TargetChosen = true;
         target.SelectedIndexChanged += (_, _) =>
         {
@@ -164,6 +168,9 @@ internal sealed class SetupPanel : UserControl
         draw.Text = Ui.Text("DrawAction");
         draw.AccessibleName = Ui.Caption("DrawAction");
         tips.SetToolTip(draw, Ui.Text("DrawTip"));
+        export.Text = Ui.Text("ExportAction");
+        export.AccessibleName = Ui.Caption("ExportAction");
+        tips.SetToolTip(export, Ui.Text("ExportTip"));
         AccessibleName = heading.Text;
         artworkLabel.Text = Ui.Text("Artwork");
         targetLabel.Text = Ui.Text("Target");
@@ -207,17 +214,17 @@ internal sealed class SetupPanel : UserControl
         UpdateContext();
     }
 
-    internal void SetBusy(bool running, bool cancelling, bool transferring = false)
+    internal void SetBusy(bool running, bool cancelling, string? pesStopKey = null)
     {
         busy = running;
         stopping = cancelling;
-        drawing = transferring;
+        this.pesStopKey = pesStopKey;
         UpdateContext();
     }
 
-    internal void SetDrawAvailable(bool available)
+    internal void SetOutputAvailable(bool available)
     {
-        draw.Enabled = available && !busy;
+        draw.Enabled = export.Enabled = available && !busy;
         Style.Primary(draw);
     }
 
@@ -293,9 +300,9 @@ internal sealed class SetupPanel : UserControl
         angleNote.Text = Ui.Text(StitchOverride == StitchKind.Run ? "RunAngleNote"
             : customAngle.Checked ? "FixedAngleNote" : "AutoAngleNote");
         analyze.Enabled = !stopping && (busy || artwork is not null);
-        analyze.Text = Ui.Text(stopping ? "Stopping" : drawing ? "DrawStop" : busy ? "Stop" : "Analyze");
+        analyze.Text = Ui.Text(stopping ? "Stopping" : pesStopKey ?? (busy ? "Stop" : "Analyze"));
         analyze.AccessibleName = analyze.Text.Replace("&", "");
-        tips.SetToolTip(analyze, Ui.Text(drawing ? "DrawStop" : busy ? "StopTip" : "AnalyzeTip"));
+        tips.SetToolTip(analyze, Ui.Text(pesStopKey ?? (busy ? "StopTip" : "AnalyzeTip")));
     }
 
     private static bool IsArtwork(string path) => Path.GetExtension(path).ToLowerInvariant() is ".png" or ".svg";

@@ -3,6 +3,7 @@
 import math
 from pathlib import Path
 
+import cv2
 import numpy as np
 from pyembroidery import (
     COLOR_CHANGE,
@@ -26,6 +27,9 @@ DEFAULT_TATAMI_LENGTH_MM = 3.8
 DEFAULT_RUN_STEP_MM = 1.9
 MAX_STITCH_MM = 6.8
 TRIM_THRESHOLD_MM = 1.8
+UNDERLAY_GRID_MM = 0.12
+UNDERLAY_INSET_MM = 0.8
+UNDERLAY_ROW_MM = 2.8
 
 
 def _hex_to_rgb_int(color_hex):
@@ -180,7 +184,7 @@ def _aligned_scanlines(y_min, y_max, row_step_mm):
 
 
 def _tatami_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_ROW_STEP_MM,
-                      stitch_len_mm=DEFAULT_TATAMI_LENGTH_MM):
+                      stitch_len_mm=DEFAULT_TATAMI_LENGTH_MM, *, underlay=False):
     loops = [_rotate_points(outline, -angle_deg)]
     for hole in holes:
         if len(hole) >= 3:
@@ -206,6 +210,10 @@ def _tatami_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_ROW_STEP_MM
     for block in blocks:
         pts_rot = []
         for idx_in_block, (row_idx, y, x0, x1) in enumerate(block):
+            if underlay:
+                # Keep turning points clear of the inset contour when linking rows.
+                margin = min(0.16, (x1 - x0) * 0.25)
+                x0, x1 = x0 + margin, x1 - margin
             phase = (row_idx % 4) * (stitch_len_mm / 4.0)
             stops = [x0]
             first_grid = math.ceil((x0 - phase) / stitch_len_mm) * stitch_len_mm + phase
@@ -218,6 +226,10 @@ def _tatami_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_ROW_STEP_MM
             if idx_in_block % 2 == 1:
                 stops.reverse()
             first_pt = (stops[0], y)
+            if (pts_rot and underlay and
+                    not _segment_inside_loops(pts_rot[-1], first_pt, loops, step_mm=0.25)):
+                raw_paths.append(pts_rot)
+                pts_rot = []
             if pts_rot:
                 pts_rot.extend(_subdivide_segment(pts_rot[-1], first_pt, stitch_len_mm))
             else:
@@ -228,6 +240,48 @@ def _tatami_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_ROW_STEP_MM
             raw_paths.append(pts_rot)
     chained = _chain_blocks_inside_polygon(raw_paths, loops)
     return [_rotate_points(p, angle_deg) for p in chained]
+
+
+def _tatami_underlay_paths(shape):
+    outline = np.asarray(shape.outline, np.float32)
+    holes = [np.asarray(hole, np.float32) for hole in shape.holes if len(hole) >= 3]
+    area = cv2.contourArea(outline) - sum(cv2.contourArea(hole) for hole in holes)
+    if area < 65 or np.ptp(outline, axis=0).min() < 5:
+        return []
+
+    # The distance field insets the perimeter and all cut-outs by the same amount.
+    grid = UNDERLAY_GRID_MM
+    origin = outline.min(axis=0) - 2 * grid
+
+    def pixels(loop):
+        return np.rint((loop - origin) / grid).astype(np.int32)
+
+    outer = pixels(outline)
+    width, height = outer.max(axis=0) + 3
+    mask = np.zeros((height, width), np.uint8)
+    cv2.fillPoly(mask, [outer], 1)
+    for hole in holes:
+        cv2.fillPoly(mask, [pixels(hole)], 0)
+    distance = cv2.distanceTransform(mask, cv2.DIST_L2, cv2.DIST_MASK_PRECISE) * grid
+    if np.count_nonzero(distance >= 2.5) * grid ** 2 < 20:
+        return []
+    inset = (distance >= UNDERLAY_INSET_MM + grid).astype(np.uint8)
+    contours, hierarchy = cv2.findContours(inset, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    if hierarchy is None:
+        return []
+    loops = [cv2.approxPolyDP(contour, 1, True).reshape(-1, 2) * grid + origin
+             for contour in contours]
+    inner = {}
+    for index, link in enumerate(hierarchy[0]):
+        if link[3] >= 0:
+            inner.setdefault(int(link[3]), []).append(loops[index])
+    paths = []
+    for index, link in enumerate(hierarchy[0]):
+        if link[3] == -1 and cv2.contourArea(contours[index]) * grid ** 2 >= 5:
+            paths.extend(_tatami_blocks_mm(loops[index], inner.get(index, ()), shape.angle + 90,
+                                           row_step_mm=UNDERLAY_ROW_MM, stitch_len_mm=3.2,
+                                           underlay=True))
+    return paths
 
 
 def _satin_region_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_ROW_STEP_MM):
@@ -301,7 +355,8 @@ def _shape_stitch_paths(shape, tatami_row_spacing_mm):
         return _run_path_mm(shape.outline)
     if shape.stitch == "SATIN":
         return _satin_region_blocks_mm(shape.outline, shape.holes, shape.angle)
-    return _tatami_blocks_mm(shape.outline, shape.holes, shape.angle, row_step_mm=tatami_row_spacing_mm)
+    cover = _tatami_blocks_mm(shape.outline, shape.holes, shape.angle, row_step_mm=tatami_row_spacing_mm)
+    return _tatami_underlay_paths(shape) + cover if cover else []
 
 
 def _emit_stitch(pattern, last_emitted, x, y):
