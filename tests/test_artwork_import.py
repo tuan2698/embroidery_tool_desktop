@@ -98,6 +98,16 @@ def _options(path, **changes):
     return SimpleNamespace(**(options | changes))
 
 
+def _strict_stitch_hole_leak(segments, hole):
+    from shapely import difference, intersection, length, linestrings, relate_pattern
+
+    endpoints = np.asarray([(first, last) for _, first, last in segments])
+    np.testing.assert_allclose(endpoints * 10, np.rint(endpoints * 10), atol=1e-8, rtol=0)
+    lines = linestrings(endpoints)
+    crossing = lines[relate_pattern(lines, hole, "1********")]
+    return float(length(difference(intersection(crossing, hole), hole.boundary)).sum())
+
+
 class ArtworkImportTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -255,7 +265,7 @@ class ArtworkImportTests(unittest.TestCase):
 
     @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
     def test_clean_svg_normal_entry_point_without_rasterizer_and_pes_qa(self):
-        from shapely.geometry import LineString, Point, Polygon
+        from shapely.geometry import Point, Polygon
 
         with patch.dict(os.environ, SVG_ENV):
             with patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")):
@@ -270,21 +280,19 @@ class ArtworkImportTests(unittest.TestCase):
         self.assertEqual(next(shape for shape in shapes if shape.color == INK).stitch, "RUN")
         red, blue = (next(shape for shape in shapes if shape.color == color) for color in (RED, BLUE))
         self.assertEqual(len(red.holes), 1)
-        ideal_hole = Point(-9, 19 - (29 + 4.225) / 2).buffer(4.2, quad_segs=128)
+        ideal_hole = Point(-9, 19 - (29 + 4.225) / 2).buffer(4.2, quad_segs=512)
         measured_hole = Polygon(red.holes[0])
         self.assertLessEqual(measured_hole.boundary.hausdorff_distance(ideal_hole.boundary), 0.08)
         self.assertGreaterEqual(max(x for x, _ in red.outline) - min(x for x, _ in blue.outline), 0.40)
-        for fabric in ("Cotton", "Terry"):
+        for fabric, preset in FABRIC_PRESETS.items():
             with self.subTest(fabric=fabric):
                 output = self.directory / f"Logo-{fabric}.pes"
-                export_pes(shapes, output, fabric_profile=FABRIC_PRESETS[fabric])
+                export_pes(shapes, output, fabric_profile=preset)
                 info = inspect_pes(output)
                 self.assertEqual(info["trims"], info["color_changes"])
                 self.assertEqual(info["zero_len_stitches"], 0)
                 self.assertLessEqual(info["max_stitch_mm"], 6.8)
-                hole_core = ideal_hole.buffer(-0.15)
-                self.assertEqual(sum(LineString((a, b)).intersection(hole_core).length
-                                     for _, a, b in info["segments"]), 0.0)
+                self.assertEqual(_strict_stitch_hole_leak(info["segments"], ideal_hole), 0.0)
                 blue_segments = [(a, b) for color, a, b in info["segments"] if color == BLUE]
                 red_segments = [(a, b) for color, a, b in info["segments"] if color == RED]
                 self.assertGreaterEqual(max(x for pair in red_segments for x, _ in pair)
@@ -297,11 +305,41 @@ class ArtworkImportTests(unittest.TestCase):
                 starts = 1 + np.flatnonzero((deltas < 0.2) | (deltas > 0.6))
                 cover = max(np.split(np.asarray(rows), starts), key=len)
                 self.assertGreater(len(cover), 43)
-                self.assertAlmostEqual(np.diff(cover[:, 1]).mean(), FABRIC_PRESETS[fabric].tatami_spacing_mm, delta=0.02)
-                underlay = blue_segments[:int(cover[0, 0])]
-                lattice = sorted({a[0] for a, b in underlay if a[0] == b[0] and abs(a[1] - b[1]) >= 1.0})
-                self.assertGreaterEqual(len(lattice), 3)
-                self.assertLessEqual(max(np.diff(lattice)), 2.35)
+                self.assertAlmostEqual(np.diff(cover[:, 1]).mean(), preset.tatami_spacing_mm, delta=0.02)
+                underlay = np.asarray(blue_segments[:int(cover[0, 0])])
+                angle = np.deg2rad(preset.underlay_angle_offset_deg)
+                direction = np.array([np.cos(angle), np.sin(angle)])
+                normal = np.array([-direction[1], direction[0]])
+                steps = underlay[:, 1] - underlay[:, 0]
+                aligned = (abs(steps @ normal) <= 0.15) & (abs(steps @ direction) >= 1.0)
+                lattice = np.sort(underlay[aligned].mean(axis=1) @ normal)
+                gaps = np.diff(lattice)
+                gaps = gaps[gaps > 0.15]
+                self.assertGreaterEqual(len(gaps), 2)
+                self.assertLessEqual(max(gaps), preset.underlay_row_spacing_mm + 0.15)
+
+    @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
+    def test_svg_fixture_full_original_hole_at_rotated_angles(self):
+        from shapely.geometry import Polygon, box
+
+        path = ROOT / "winforms" / "tests" / "MauTheu.Tests" / "fixtures" / "vi_du.svg"
+        # The original hole is [110,115]–[270,185] in a design with a 340 px
+        # painted width and center [190,117]. Use that source rectangle, not
+        # any inset core or the enlarged PES planning ring.
+        x1, y1, x2, y2 = (np.array([110, 115, 270, 185]) - [190, 117, 190, 117]) * 80 / 340
+        original_hole = box(x1, y1, x2, y2)
+        output = self.directory / "Mẫu-lỗ-grid.pes"
+        for angle in (0.0, 45.0, 90.0, 135.0):
+            with patch.dict(os.environ, SVG_ENV):
+                shapes, _ = create_shapes(_options(path, width_mm=80, fill_angle=angle), self.model)
+            ring = next(shape.holes[0] for shape in shapes if shape.holes)
+            self.assertLessEqual(Polygon(ring).boundary.hausdorff_distance(original_hole.boundary), 0.08)
+            for fabric, profile in FABRIC_PRESETS.items():
+                with self.subTest(angle=angle, fabric=fabric):
+                    export_pes(shapes, output, fabric_profile=profile)
+                    info = inspect_pes(output)
+                    self.assertEqual(_strict_stitch_hole_leak(info["segments"], original_hole), 0.0)
+                    self.assertEqual(info["trims"], info["color_changes"])
 
     @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
     def test_svg_stroke_transform_z_order_and_winding(self):

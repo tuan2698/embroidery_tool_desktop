@@ -23,6 +23,9 @@ from mau_theu import MAX_REGIONS, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsErro
 
 MAX_COLOR_CLUSTERS = 12
 NORMAL_DESIGN_WIDTH_MM = 80.0
+PES_SVG_CURVE_ERROR_MM = 0.003
+# PES rounds each axis to 0.1 mm, so a point can move by half the cell diagonal.
+PES_SVG_HOLE_CLEARANCE_MM = math.hypot(0.05, 0.05)
 
 
 def decode_artwork(path, *, width_mm=None, svg_document=None):
@@ -1042,6 +1045,24 @@ def _vector_pe_pieces(polygon):
     return pieces
 
 
+def _vector_hole_rings(polygon, clearance):
+    if not clearance or not polygon.interiors:
+        return polygon.interiors
+    from shapely.geometry import Polygon
+
+    holes = [Polygon(ring) for ring in polygon.interiors]
+    rings = []
+    for index, hole in enumerate(holes):
+        # Leave a stitched strip between each pair of holes and between a hole
+        # and the outside, including for a very thin ring in the source artwork.
+        room = min(hole.distance(polygon.exterior) / 2,
+                   min((hole.distance(other) / 3 for i, other in enumerate(holes) if i != index),
+                       default=math.inf))
+        guarded = hole.buffer(min(clearance, room), quad_segs=4)
+        rings.append(guarded.exterior)
+    return rings
+
+
 def vector_artwork_plan(args, model):
     """Return (Shape keyword dictionaries, schema-v1 plan fields) for a clean SVG."""
     path = Path(args.image)
@@ -1051,8 +1072,10 @@ def vector_artwork_plan(args, model):
     if document[2]:
         return None
 
+    pes = bool(getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None))
     try:
-        svg = _load_svg_layers(path, document, args.width_mm)
+        precision = {"error_mm": PES_SVG_CURVE_ERROR_MM} if pes else {}
+        svg = _load_svg_layers(path, document, args.width_mm, **precision)
         candidates, bounds = _vector_candidates(svg, args.background)
         scale = args.width_mm / (bounds[2] - bounds[0])
         if scale > 1.25:
@@ -1060,9 +1083,10 @@ def vector_artwork_plan(args, model):
 
             # Removing a solid backdrop may enlarge a small logo in the final
             # plan. Subdivide using the resulting, tighter error budget.
-            svg = _load_svg_layers(path, document, args.width_mm, error_mm=CURVE_ERROR_MM / scale)
+            error_mm = precision.get("error_mm", CURVE_ERROR_MM)
+            svg = _load_svg_layers(path, document, args.width_mm, error_mm=error_mm / scale)
             candidates, bounds = _vector_candidates(svg, args.background)
-        return _vector_artwork_plan(args, model, candidates, bounds)
+        return _vector_artwork_plan(args, model, candidates, bounds, pes)
     except ArtworkError:
         raise
     except Exception as error:
@@ -1092,7 +1116,7 @@ def _vector_candidates(svg, background):
     return candidates, (left, top, right, bottom)
 
 
-def _vector_artwork_plan(args, model, candidates, bounds):
+def _vector_artwork_plan(args, model, candidates, bounds, pes):
     from shapely.ops import unary_union
     from artwork_svg import polygons
 
@@ -1104,7 +1128,7 @@ def _vector_artwork_plan(args, model, candidates, bounds):
     center = np.array([(left + right) / 2, (top + bottom) / 2])
     override = getattr(args, "stitch", "auto")
     fill_angle = getattr(args, "fill_angle", None)
-    pes = bool(getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None))
+    hole_clearance = PES_SVG_HOLE_CLEARANCE_MM / scale if pes else 0
     overlap = getattr(args, "seam_overlap_mm", None)
     overlap = (0.45 if overlap is None else overlap) / scale if pes else 0
     palette = _vector_color_map(candidates, args.colors)
@@ -1114,7 +1138,7 @@ def _vector_artwork_plan(args, model, candidates, bounds):
 
     def outline(part):
         return {"outline": coordinates(part.exterior.coords[:-1]),
-                "holes": tuple(coordinates(ring.coords[:-1]) for ring in part.interiors)}
+                "holes": tuple(coordinates(ring.coords[:-1]) for ring in _vector_hole_rings(part, hole_clearance))}
 
     selections = []
     for layer, polygon in candidates:
