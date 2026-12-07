@@ -12,9 +12,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parent.parent
+WINFORMS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(WINFORMS_DIR))
 from model_bundle import (DEFAULT_QUARANTINE_PATH, RUN, digest, load_quarantine_registry,
                           package_model_files, validate_commercial_license)
+from runtime_audit import audit_runtime_zip, find_cv2_videoio_references
 
 
 RUNNER_FILES = (
@@ -42,18 +45,28 @@ def checksum(path):
         return file_digest(stream, "sha256").hexdigest()
 
 
-def runtime_manifest(path, wheel_dir, commercial):
+def load_runtime_manifest(path, wheel_dir, commercial):
     manifest = json.loads(RUNTIME_MANIFEST.read_text(encoding="utf-8"))
     if checksum(path) != manifest["baseRuntimeSha256"]:
         raise ValueError("Base Windows runtime ZIP does not match the recorded SHA-256.")
-    pending = [wheel["commercialPending"] for wheel in manifest["wheels"] if wheel.get("commercialPending")]
+    pending = list(manifest.get("baseCommercialPending", ()))
+    pending.extend(wheel["commercialPending"] for wheel in manifest["wheels"] if wheel.get("commercialPending"))
     if commercial and pending:
         raise ValueError("Phase C commercial dependency approval is pending: " + "; ".join(pending))
     for wheel in manifest["wheels"]:
-        path = wheel_dir / wheel["file"]
-        if checksum(path) != wheel["sha256"]:
-            raise ValueError(f"Wheel SHA-256 mismatch: {path.name}.")
-    return manifest["wheels"]
+        wheel_path = wheel_dir / wheel["file"]
+        if checksum(wheel_path) != wheel["sha256"]:
+            raise ValueError(f"Wheel SHA-256 mismatch: {wheel_path.name}.")
+    for excluded in (*manifest.get("baseExcludePaths", ()),
+                     *(p for w in manifest["wheels"] for p in w.get("excludePrefixes", ()))):
+        low = excluded.lower()
+        if any(token in low for token in ("license", "notice", "copying", "dist-info", "metadata")):
+            raise ValueError(f"Runtime manifest cannot exclude license or notice path: {excluded}.")
+    return manifest
+
+
+def runtime_manifest(path, wheel_dir, commercial):
+    return load_runtime_manifest(path, wheel_dir, commercial)["wheels"]
 
 
 def safe_zip_name(name):
@@ -211,14 +224,22 @@ def main(argv=None):
     if checksum(args.pyembroidery_wheel) != PYEMBROIDERY_WHEEL_SHA256:
         parser.error(f"Wheel pyembroidery {PYEMBROIDERY_VERSION} sai SHA-256.")
     try:
-        locked_wheels = runtime_manifest(args.runtime_zip, args.phase_c_wheel_dir, args.commercial)
+        manifest_data = load_runtime_manifest(args.runtime_zip, args.phase_c_wheel_dir, args.commercial)
+        locked_wheels = manifest_data["wheels"]
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
     replaced = {root.casefold() for wheel in locked_wheels for root in wheel.get("replaceBaseRoots", [])}
+    excluded_base_paths = {entry.casefold() for entry in manifest_data.get("baseExcludePaths", ())}
+    runner_sources = [ROOT / name for name in RUNNER_FILES] + [p for p in codec_runtime_files() if p.suffix == ".py"]
+    videoio_refs = find_cv2_videoio_references(runner_sources)
+    if videoio_refs:
+        details = ", ".join(f"{Path(p).name}:{line}:{sym}" for p, line, sym in videoio_refs)
+        parser.error(f"Runner Python source references disallowed OpenCV videoio APIs: {details}")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_suffix(".zip.tmp")
     try:
+        real_windows_runtime = False
         with (ZipFile(args.runtime_zip) as runner,
               ZipFile(args.pyembroidery_wheel) as wheel,
               ZipFile(temporary, "w", ZIP_DEFLATED, compresslevel=5) as package):
@@ -228,6 +249,7 @@ def main(argv=None):
             runtime = [name for name in runner.namelist() if name.startswith("runtime/") and not name.endswith("/")]
             if "runtime/python.exe" not in runtime or "runtime/Lib/site-packages/cv2/cv2.pyd" not in runtime:
                 raise ValueError("ZIP bộ chạy gốc thiếu Python hoặc OpenCV cho Windows.")
+            real_windows_runtime = runner.read("runtime/python.exe")[:2] == b"MZ"
             for name in runtime:
                 relative = name.removeprefix(SITE_PACKAGES)
                 if relative.startswith(("pyembroidery/", "pyembroidery-")):
@@ -236,6 +258,8 @@ def main(argv=None):
                 if source.is_file() and source.suffix.lower() != ".pdb":
                     write_zip_file(package, source, source.relative_to(args.publish_dir), quarantine_registry)
             for name in runtime:
+                if name.casefold() in excluded_base_paths:
+                    continue
                 if name.startswith(SITE_PACKAGES) and name.removeprefix(SITE_PACKAGES).split("/", 1)[0].casefold() in replaced:
                     continue
                 write_zip_bytes(package, f"runner/{name}", runner.read(name), quarantine_registry)
@@ -258,6 +282,7 @@ def main(argv=None):
                     write_zip_file(package, ROOT / "winforms/tests/MauTheu.Tests/fixtures" / name, name)
             for name in notices:
                 write_zip_file(package, sdk / name, f"licenses/dotnet/{name}", quarantine_registry)
+        audit_runtime_zip(temporary, runtime_prefix="runner/runtime/", require_pe=real_windows_runtime)
         temporary.replace(args.output)
     finally:
         temporary.unlink(missing_ok=True)
