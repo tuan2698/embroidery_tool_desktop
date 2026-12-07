@@ -2,6 +2,8 @@
 
 **07/12/2026 · Windows 10 x64, build 19045 · Brother PE-DESIGN 11.4.0.0.** Bản thử nội bộ được đóng gói từ nhánh `ao/embroidery-formats-2/root`, commit `5369191` cùng bản vá đọc JPEG mang đuôi PNG trong workspace lúc build. Gói kiểm tra là `MauTheu-5369191-fix-doc-anh-win-x64.zip`, SHA-256 `f0047531538d7bdbae1a2396dbe003778164f2dd2ac78f475d53206d2979c7cf`. Các ảnh được phân tích ở chiều rộng 80 mm, preset Cotton dệt thoi, mũi và góc tự động, đích PE-DESIGN.
 
+**Đợt kiểm tra bổ sung cỡ nhỏ** mở rộng dải chiều rộng 1–80 mm, bốn chế độ mũi và mức giới hạn từ 1 đến 12 màu. Kết quả giữ chi tiết, thứ tự lớp và điều kiện duyệt mẫu cỡ nhỏ được ghi trong [biên bản cỡ nhỏ trên Windows](NGHIEM_THU_CO_NHO_WINDOWS.md).
+
 ## Kết quả theo Phase
 
 | Phase | Kết quả Windows | Phạm vi còn mở |

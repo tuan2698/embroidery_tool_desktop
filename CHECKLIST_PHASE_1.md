@@ -4,6 +4,8 @@
 
 **Đợt chạy lại trên `ao/embroidery-formats-2/root`** ghi nhận kết quả Phase A–B–C cùng lỗi đường chéo ở đầu dê, lỗi phủ má và phạm vi còn chờ máy thêu. [Biên bản và quy trình xử lý](docs/NGHIEM_THU_WINDOWS_PHASE_ABC.md).
 
+**Kiểm tra cỡ nhỏ** ghi riêng các ca giữ số màu nhưng mất chi tiết hoặc bị lớp sau che. Ca swatch ở cỡ nhỏ nhất dự kiến sản xuất vẫn mở. [Ma trận kích thước, màu và loại mũi](docs/NGHIEM_THU_CO_NHO_WINDOWS.md).
+
 > [!NOTE]
 > **Kết luận Track 1 trước đợt chạy lại**
 > - **Track 1 (Kiểm chứng tự động & mô phỏng trên máy dev): `PASS` 100%** — Đạt triệt để `QA-01` (0 `TRIM` Underlay→Cover ở mọi góc `0°..165°`, giảm **91.4%** tổng số `TRIM` từ `198 → 17` trên bộ 5 mẫu benchmark), `QA-02` (khớp đủ 6 preset vải V2 trong sai số `±0.0023 mm`, Double Underlay tự động từ `≥ 25 mm²`, độ phủ lõi sợi `0.35 mm` đạt **100.00%**), `QA-03` (chồng mép tiếp giáp `+0.60..+0.70 mm ≥ 0.40 mm`, rò lỗ `0.0%`, `0` mũi dài 0, `max_stitch ≤ 6.512 mm ≤ 6.8 mm`), cùng Satin cong Medial Axis (`178.1°`) và Staggered Auto-Split (`8.0 mm`). Được phép chuyển tiếp sang các Phase tiếp theo.
