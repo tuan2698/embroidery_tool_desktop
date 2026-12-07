@@ -1,0 +1,45 @@
+{
+  "Brother": {
+    "source": "https://support.brother.com/g/s/hf/mobileapp_info/artspira/thread/name_pdf/en.pdf",
+    "paletteSource": "https://github.com/EmbroidePy/pyembroidery/blob/1.5.1/pyembroidery/EmbThreadPec.py",
+    "series": "Brother Embroidery",
+    "spools": {
+      "Prussian Blue": "007",
+      "Cornflower Blue": "070",
+      "Red": "800",
+      "Magenta": "620",
+      "Lilac": "612",
+      "Silver": "005",
+      "White": "001",
+      "Black": "900",
+      "Dark Brown": "058",
+      "Light Blue": "017",
+      "Sky Blue": "019",
+      "Cream Brown": "010",
+      "Vermilion": "030",
+      "Pewter": "704",
+      "Dark Gray": "707",
+      "Purple": "614"
+    }
+  },
+  "Janome": {
+    "source": "https://www.janome.com/wp-content/uploads/2015/08/500e-le-instruction-manual.pdf#page=32",
+    "paletteSource": "https://github.com/EmbroidePy/pyembroidery/blob/1.5.1/pyembroidery/EmbThreadJef.py",
+    "series": "Janome Polyester",
+    "spools": {
+      "001": "https://www.janome.com/inspire/projects/snowstorm-skirt/",
+      "204": "https://www.janome.com/wp-content/uploads/2015/08/500e-le-instruction-manual.pdf#page=32",
+      "205": "https://www.janome.com/wp-content/uploads/2015/08/500e-le-instruction-manual.pdf#page=32",
+      "206": "https://www.janome.com/wp-content/uploads/2015/08/500e-le-instruction-manual.pdf#page=32",
+      "219": "https://www.janome.com/wp-content/uploads/2015/08/500e-le-instruction-manual.pdf#page=32"
+    }
+  },
+  "Madeira": {
+    "series": "User catalog",
+    "source": null
+  },
+  "Isacord": {
+    "series": "User catalog",
+    "source": null
+  }
+}
