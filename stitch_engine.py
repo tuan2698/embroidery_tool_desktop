@@ -41,13 +41,7 @@ def _svg_document(path):
         raise ArtworkError("image_unreadable", str(error), file=path.name) from error
 
 
-def _vector_svg_enabled():
-    return os.environ.get("MAUTHEU_DEV_SVG_GEOS") == "1"
-
-
 def _load_svg_layers(path, document, width_mm=None, **precision):
-    if not _vector_svg_enabled():
-        raise ArtworkError("image_unreadable", "Bộ đọc vector SVG chưa được bật trong bản này.", file=path.name)
     try:
         from artwork_svg import read_svg_layers
 
@@ -104,7 +98,7 @@ def visible_pixels(image, background):
 def source_preview(path):
     path = Path(path)
     document = _svg_document(path) if path.suffix.lower() == ".svg" else None
-    if document is not None and not document[2] and _vector_svg_enabled():
+    if document is not None and not document[2]:
         svg = _load_svg_layers(path, document)
         from artwork_svg import svg_preview_pixels
 
@@ -967,23 +961,24 @@ def artwork_regions(args):
 
 
 def _vector_background(svg, layers, background):
-    from shapely.geometry import box
+    from svg_geometry import viewport_boundary_coverage
 
     if background == "keep":
-        return None, None
+        return None
     width, height = svg.viewport_mm
-    viewport = box(0, 0, width, height)
+    viewport_area = width * height
+    viewport_perimeter = 2.0 * (width + height)
     if background != "auto":
         if re.fullmatch(r"#[\da-fA-F]{6}", background) is None:
             raise ValueError("--background nhận auto, keep hoặc màu #RRGGBB.")
-        return tuple(int(background[i:i + 2], 16) for i in (5, 3, 1)), viewport.boundary
-    if sum(layer.geometry.area for layer in layers) < viewport.area * (1 - 1e-9):
-        return None, None
+        return tuple(int(background[i:i + 2], 16) for i in (5, 3, 1))
+    if sum(layer.geometry.area for layer in layers) < viewport_area * (1 - 1e-9):
+        return None
     coverage = {}
     for layer in layers:
-        coverage[layer.bgr] = coverage.get(layer.bgr, 0) + layer.geometry.intersection(viewport.boundary).length
+        coverage[layer.bgr] = coverage.get(layer.bgr, 0.0) + viewport_boundary_coverage(layer.geometry, width, height)
     color = max(coverage, key=coverage.get)
-    return (color, viewport.boundary) if coverage[color] >= 0.75 * viewport.length else (None, None)
+    return color if coverage[color] >= 0.75 * viewport_perimeter else None
 
 
 def _vector_color_map(candidates, limit):
@@ -999,33 +994,37 @@ def _vector_color_map(candidates, limit):
 
 
 def _vector_features(polygon):
-    rectangle = polygon.minimum_rotated_rectangle
-    points = np.asarray(rectangle.exterior.coords)
-    vectors = np.diff(points, axis=0)
-    lengths = np.linalg.norm(vectors, axis=1)
-    major, minor = float(lengths.max()), float(lengths.min())
-    axis = vectors[lengths.argmax()] / major
+    from svg_geometry import minimum_rotated_rectangle
+
+    major, minor, axis, rect_area = minimum_rotated_rectangle(polygon.exterior.coords[:-1])
     angle = math.degrees(math.atan2(axis[1], axis[0])) % 180
-    typical = min(minor, 2 * polygon.area / polygon.length)
-    return [polygon.area, typical, minor, major, minor / major, polygon.area / rectangle.area], axis, angle
+    typical = min(minor, 2 * polygon.area / polygon.length) if polygon.length else minor
+    ratio = minor / major if major else 1.0
+    solidity = polygon.area / rect_area if rect_area else 1.0
+    return [polygon.area, typical, minor, major, ratio, solidity], axis, angle
 
 
 def _vector_run_paths(layer, polygon, axis):
-    from shapely import get_parts
-    from shapely.geometry import LineString
+    from svg_geometry import PolylineSet, clip_polylines_to_region
 
     if layer.centerline is not None:
-        track = polygon.intersection(layer.centerline)
+        track = clip_polylines_to_region(layer.centerline, polygon)
     else:
-        point = np.asarray(polygon.representative_point().coords[0])
+        point = np.asarray(polygon.representative_point(), dtype=np.float64)
         span = polygon.length * axis
-        track = polygon.intersection(LineString([point - span, point + span]))
-    return [tuple(line.coords) for line in get_parts(track) if line.geom_type == "LineString" and line.length >= 0.5]
+        line = PolylineSet((((float(point[0] - span[0]), float(point[1] - span[1])),
+                             (float(point[0] + span[0]), float(point[1] + span[1]))),))
+        track = clip_polylines_to_region(line, polygon)
+    result = []
+    for coords in track.lines:
+        arr = np.asarray(coords, dtype=np.float64)
+        if len(arr) >= 2 and float(np.hypot(np.diff(arr[:, 0]), np.diff(arr[:, 1])).sum()) >= 0.5:
+            result.append(tuple(coords))
+    return result
 
 
-def _vector_pe_pieces(polygon):
-    from shapely.geometry import LineString, Polygon
-    from shapely.ops import split
+def _vector_pe_pieces(polygon, error_mm):
+    from svg_geometry import ring_interior_point, split_polygon_horizontal
 
     pending = [polygon]
     pieces = []
@@ -1036,30 +1035,29 @@ def _vector_pe_pieces(polygon):
             continue
         if len(pieces) + len(pending) >= 350:
             raise ValueError("SVG có quá nhiều lỗ để vẽ trong PE-DESIGN.")
-        hole_y = Polygon(part.interiors[0]).representative_point().y
-        left, _, right, _ = part.bounds
-        cut = tuple(split(part, LineString([(left - 1, hole_y), (right + 1, hole_y)])).geoms)
+        _, hole_y = ring_interior_point(part.interiors[0].coords)
+        cut = split_polygon_horizontal(part, hole_y, error_mm=error_mm)
         if len(cut) < 2:
             raise ValueError("Không thể chia biên dạng SVG có lỗ cho PE-DESIGN.")
         pending.extend(cut)
     return pieces
 
 
-def _vector_hole_rings(polygon, clearance):
+def _vector_hole_rings(polygon, clearance, error_mm):
     if not clearance or not polygon.interiors:
         return polygon.interiors
-    from shapely.geometry import Polygon
+    from svg_geometry import buffer_ring, ring_to_ring_distance
 
-    holes = [Polygon(ring) for ring in polygon.interiors]
+    holes = polygon.interiors
     rings = []
     for index, hole in enumerate(holes):
         # Leave a stitched strip between each pair of holes and between a hole
         # and the outside, including for a very thin ring in the source artwork.
-        room = min(hole.distance(polygon.exterior) / 2,
-                   min((hole.distance(other) / 3 for i, other in enumerate(holes) if i != index),
+        room = min(ring_to_ring_distance(hole, polygon.exterior) / 2,
+                   min((ring_to_ring_distance(hole, other) / 3 for i, other in enumerate(holes) if i != index),
                        default=math.inf))
-        guarded = hole.buffer(min(clearance, room), quad_segs=4)
-        rings.append(guarded.exterior)
+        guarded = buffer_ring(hole, min(clearance, room), error_mm=error_mm)
+        rings.append(guarded)
     return rings
 
 
@@ -1096,9 +1094,10 @@ def vector_artwork_plan(args, model):
 def _vector_candidates(svg, background):
     from dataclasses import replace
     from artwork_svg import polygons, visible_svg_layers
+    from svg_geometry import polygon_intersects_box_boundary
 
     layers = visible_svg_layers(svg)
-    removed, edge = _vector_background(svg, layers, background) if layers else (None, None)
+    removed = _vector_background(svg, layers, background) if layers else None
     if removed is not None:
         bottom = svg.layers[0]
         viewport_area = math.prod(svg.viewport_mm)
@@ -1106,8 +1105,9 @@ def _vector_candidates(svg, background):
             # A single bottom paint covering the viewport is a backdrop, even
             # where later objects have enclosed a piece of it inside a hole.
             layers = visible_svg_layers(replace(svg, layers=svg.layers[1:]))
+    width, height = svg.viewport_mm
     candidates = [(layer, polygon) for layer in layers for polygon in polygons(layer.geometry)
-                  if removed != layer.bgr or not polygon.intersects(edge)]
+                  if removed != layer.bgr or not polygon_intersects_box_boundary(polygon, width, height)]
     if not candidates:
         raise ArtworkError("image_empty", "SVG không có artwork sau khi bỏ nền.")
     bounds = np.asarray([polygon.bounds for _, polygon in candidates])
@@ -1117,8 +1117,9 @@ def _vector_candidates(svg, background):
 
 
 def _vector_artwork_plan(args, model, candidates, bounds, pes):
-    from shapely.ops import unary_union
-    from artwork_svg import polygons
+    import pathops
+    from artwork_svg import CURVE_ERROR_MM, polygons
+    from svg_geometry import VectorRegion, buffer_path, path_op, shared_boundary_length, union_paths
 
     left, top, right, bottom = bounds
     scale = args.width_mm / (right - left)
@@ -1129,6 +1130,8 @@ def _vector_artwork_plan(args, model, candidates, bounds, pes):
     override = getattr(args, "stitch", "auto")
     fill_angle = getattr(args, "fill_angle", None)
     hole_clearance = PES_SVG_HOLE_CLEARANCE_MM / scale if pes else 0
+    curve_error = (PES_SVG_CURVE_ERROR_MM if pes else CURVE_ERROR_MM) / scale
+    conic_tol = max(curve_error / 4.0, 1e-4)
     overlap = getattr(args, "seam_overlap_mm", None)
     overlap = (0.45 if overlap is None else overlap) / scale if pes else 0
     palette = _vector_color_map(candidates, args.colors)
@@ -1138,7 +1141,8 @@ def _vector_artwork_plan(args, model, candidates, bounds, pes):
 
     def outline(part):
         return {"outline": coordinates(part.exterior.coords[:-1]),
-                "holes": tuple(coordinates(ring.coords[:-1]) for ring in _vector_hole_rings(part, hole_clearance))}
+                "holes": tuple(coordinates(ring.coords[:-1])
+                               for ring in _vector_hole_rings(part, hole_clearance, curve_error))}
 
     selections = []
     for layer, polygon in candidates:
@@ -1187,14 +1191,24 @@ def _vector_artwork_plan(args, model, candidates, bounds, pes):
             if overlap > 0:
                 # Extend under only touching later fills. The intersection confines
                 # the extension to existing visible paint, including at true holes.
+                seam_eps = max(1e-3 / scale, 1e-4)
                 seams = [later for other, later, *_, kind in selections[index + 1:]
                          if kind != "RUN" and palette[other.bgr] != color_bgr
-                         and polygon.boundary.intersection(later.boundary).length > 0.1 / scale]
+                         and shared_boundary_length(polygon, later, eps=seam_eps) > 0.1 / scale]
                 if seams:
-                    polygon = polygon.union(polygon.buffer(overlap).intersection(unary_union(seams)))
+                    poly_path = polygon.to_path()
+                    seams_path = union_paths([later.to_path() for later in seams], conic_tol=conic_tol)
+                    extended = path_op(
+                        poly_path,
+                        path_op(buffer_path(poly_path, overlap, conic_tol=conic_tol),
+                                seams_path, pathops.PathOp.INTERSECTION, conic_tol=conic_tol),
+                        pathops.PathOp.UNION,
+                        conic_tol=conic_tol,
+                    )
+                    polygon = VectorRegion(extended, error_mm=curve_error)
             split_for_pe = getattr(args, "app", None) == "pe-design" and not pes
             parts = (piece for part in polygons(polygon)
-                     for piece in (_vector_pe_pieces(part) if split_for_pe else (part,)))
+                     for piece in (_vector_pe_pieces(part, curve_error) if split_for_pe else (part,)))
             pieces = [outline(part) for part in parts]
         for piece in pieces:
             shapes.append({"region": region_id, "stitch": stitch, "color": color, **piece, "angle": angle})

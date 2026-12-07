@@ -1,9 +1,9 @@
 """Phase C artwork fixtures generated from an original flat, asymmetric logo."""
 
 import base64
-import importlib.util
 import io
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -16,17 +16,17 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 from PIL import Image, ImageCms, ImageDraw
+import pyembroidery
 
 from artwork_import import ArtworkError, read_svg_document
 from native_shapes import create_shapes, plan_as_dict
 from pes_export import FABRIC_PRESETS, export_pes, inspect_pes
 from stitch_engine import artwork_regions, decode_artwork, load_model, source_preview
+from svg_geometry import hausdorff_distance_rings
 
 
 ROOT = Path(__file__).resolve().parents[1]
 BLUE, RED, INK = "#175CA1", "#D12E28", "#211F26"
-SVG_DEPS = all(importlib.util.find_spec(name) is not None for name in ("shapely", "svgelements"))
-SVG_ENV = {"MAUTHEU_DEV_SVG_GEOS": "1"}
 LOGO_SVG = f"""<svg xmlns="http://www.w3.org/2000/svg" width="48mm" height="32mm" viewBox="0 0 48 32">
 <g transform="translate(4,2)">
   <path d="M0 8H22V27H0Z M6.8 17a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0Z"
@@ -98,14 +98,98 @@ def _options(path, **changes):
     return SimpleNamespace(**(options | changes))
 
 
-def _strict_stitch_hole_leak(segments, hole):
-    from shapely import difference, intersection, length, linestrings, relate_pattern
-
-    endpoints = np.asarray([(first, last) for _, first, last in segments])
+def _assert_pes_grid(segments):
+    endpoints = np.asarray([(first, last) for _, first, last in segments], dtype=np.float64)
     np.testing.assert_allclose(endpoints * 10, np.rint(endpoints * 10), atol=1e-8, rtol=0)
-    lines = linestrings(endpoints)
-    crossing = lines[relate_pattern(lines, hole, "1********")]
-    return float(length(difference(intersection(crossing, hole), hole.boundary)).sum())
+
+
+def _segment_point_distance(a, b, point):
+    ax, ay = a
+    bx, by = b
+    px, py = point
+    dx, dy = bx - ax, by - ay
+    sq = dx * dx + dy * dy
+    t = 0.0 if sq == 0.0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / sq))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def _pes_untrimmed_jumps(pes_path):
+    """Return any JUMP travel segments that occur without a preceding TRIM/COLOR_CHANGE."""
+    pattern = pyembroidery.read(str(pes_path))
+    jumps = []
+    prev_stitch = None
+    for x, y, raw in pattern.stitches:
+        cmd = raw & pyembroidery.COMMAND_MASK
+        pt = (x / 10.0, y / 10.0)
+        if cmd in (pyembroidery.COLOR_CHANGE, pyembroidery.NEEDLE_SET, pyembroidery.STOP, pyembroidery.TRIM):
+            prev_stitch = None
+        elif cmd == pyembroidery.JUMP:
+            if prev_stitch is not None:
+                jumps.append((prev_stitch, pt))
+            prev_stitch = pt
+        elif cmd == pyembroidery.STITCH:
+            prev_stitch = pt
+    return jumps
+
+
+def _analytic_circle_hole_stats(segments, pes_path, center, radius):
+    """Measure exact analytic minimum distance to a circular hole (stitches and untrimmed JUMPs)."""
+    _assert_pes_grid(segments)
+    min_stitch_dist = min(_segment_point_distance(a, b, center) for _, a, b in segments)
+    jumps = _pes_untrimmed_jumps(pes_path)
+    min_jump_dist = min((_segment_point_distance(a, b, center) for a, b in jumps), default=math.inf)
+    return min_stitch_dist, min_jump_dist, len(jumps)
+
+
+def _analytic_circle_hausdorff(ring, center, radius):
+    """Exact Hausdorff distance between a closed polygonal ring and an analytic circle."""
+    pts = np.asarray(ring, dtype=np.float64)
+    closed = np.vstack([pts, pts[0]]) if not np.allclose(pts[0], pts[-1]) else pts
+    a, b = closed[:-1], closed[1:]
+    # Max outward excursion occurs at vertices; max inward excursion occurs at segment closest point to center.
+    vertex_err = float(np.max(np.abs(np.hypot(a[:, 0] - center[0], a[:, 1] - center[1]) - radius)))
+    seg_min_dists = np.asarray([_segment_point_distance(tuple(p), tuple(q), center) for p, q in zip(a, b)])
+    chord_err = float(np.max(np.abs(seg_min_dists - radius)))
+    # Check dense analytic circle points back to ring segments for complete coverage.
+    angles = np.linspace(0.0, 2.0 * math.pi, 720, endpoint=False)
+    circle_ring = [(center[0] + radius * math.cos(t), center[1] + radius * math.sin(t)) for t in angles]
+    return max(vertex_err, chord_err, hausdorff_distance_rings(ring, circle_ring))
+
+
+def _strict_box_hole_leak(segments, box_bounds):
+    """Exact analytic length of stitch segments strictly inside an axis-aligned rectangle."""
+    _assert_pes_grid(segments)
+    x1, y1, x2, y2 = box_bounds
+    eps = 1e-9
+    total = 0.0
+    for _, (ax, ay), (bx, by) in segments:
+        dx, dy = bx - ax, by - ay
+        t0, t1 = 0.0, 1.0
+        for p, q in ((-dx, ax - x1), (dx, x2 - ax), (-dy, ay - y1), (dy, y2 - ay)):
+            if abs(p) <= 1e-15:
+                if q <= eps:
+                    t1 = -1.0
+                    break
+            else:
+                r = q / p
+                if p < 0:
+                    if r > t1:
+                        t1 = -1.0
+                        break
+                    if r > t0:
+                        t0 = r
+                else:
+                    if r < t0:
+                        t1 = -1.0
+                        break
+                    if r < t1:
+                        t1 = r
+        if t1 > t0 + 1e-12:
+            mx = ax + 0.5 * (t0 + t1) * dx
+            my = ay + 0.5 * (t0 + t1) * dy
+            if x1 + eps < mx < x2 - eps and y1 + eps < my < y2 - eps:
+                total += (t1 - t0) * math.hypot(dx, dy)
+    return total
 
 
 class ArtworkImportTests(unittest.TestCase):
@@ -129,12 +213,16 @@ class ArtworkImportTests(unittest.TestCase):
     def fixture(cls, suffix):
         return cls.directory / f"Biểu trưng lệch góc.{suffix}"
 
-    def test_logo_raster_and_pdf_color_count_region_budget_and_mm(self):
+    def test_logo_raster_pdf_and_svg_six_formats_consistency(self):
         reference, plan_png = create_shapes(_options(self.fixture("png")), self.model)
         self.assertEqual(len({shape.color for shape in reference}), 3)
-        for suffix in ("png", "jpg", "webp", "bmp", "pdf"):
+        for suffix in ("png", "jpg", "webp", "bmp", "pdf", "svg"):
             with self.subTest(suffix=suffix):
-                shapes, plan = create_shapes(_options(self.fixture(suffix)), self.model)
+                if suffix == "svg":
+                    with patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")):
+                        shapes, plan = create_shapes(_options(self.fixture(suffix)), self.model)
+                else:
+                    shapes, plan = create_shapes(_options(self.fixture(suffix)), self.model)
                 self.assertLessEqual(abs(plan["colors"] - plan_png["colors"]), 1)
                 self.assertLessEqual(abs(plan["height_mm"] - 24.775), 0.25)
                 self.assertEqual(plan["width_mm"], 40.0)
@@ -248,7 +336,7 @@ class ArtworkImportTests(unittest.TestCase):
             with self.assertRaisesRegex(ArtworkError, "12 px/mm"):
                 decode_artwork(ai, width_mm=80)
 
-    def test_complex_svg_reason_and_clean_svg_commercial_gate(self):
+    def test_complex_svg_falls_back_to_rasterizer_while_clean_svg_traps_rasterizer(self):
         path = self.directory / "Gradient.svg"
         path.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20">
         <defs><linearGradient id="p"><stop stop-color="red"/>
@@ -259,18 +347,21 @@ class ArtworkImportTests(unittest.TestCase):
             self.assertTrue(source_preview(path)["png"])
             shapes, _ = create_shapes(_options(path, background="keep"), self.model)
             self.assertGreaterEqual(len(shapes), 1)
-            with patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")):
-                with self.assertRaisesRegex(ArtworkError, "chưa được bật"):
-                    create_shapes(_options(self.fixture("svg")), self.model)
-
-    @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
-    def test_clean_svg_normal_entry_point_without_rasterizer_and_pes_qa(self):
-        from shapely.geometry import Point, Polygon
-
-        with patch.dict(os.environ, SVG_ENV):
-            with patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")):
-                shapes, plan = create_shapes(_options(self.fixture("svg"), fill_angle=0), self.model)
+            with (patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")),
+                  patch("resvg_py.svg_to_bytes", side_effect=AssertionError("clean SVG rasterized"))):
+                clean_shapes, clean_plan = create_shapes(_options(self.fixture("svg")), self.model)
                 self.assertTrue(source_preview(self.fixture("svg"))["png"])
+            self.assertEqual(clean_plan["colors"], 3)
+            self.assertEqual(len(clean_shapes), 3)
+        self.assertNotIn("shapely", sys.modules)
+
+    def test_clean_svg_normal_entry_point_without_rasterizer_and_pes_qa(self):
+        with (patch.dict(os.environ, {"MAUTHEU_DEV_SVG_GEOS": ""}),
+              patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")),
+              patch("resvg_py.svg_to_bytes", side_effect=AssertionError("clean SVG rasterized"))):
+            shapes, plan = create_shapes(_options(self.fixture("svg"), fill_angle=0), self.model)
+            self.assertTrue(source_preview(self.fixture("svg"))["png"])
+        self.assertNotIn("shapely", sys.modules)
         plan = json.loads(json.dumps(plan_as_dict(shapes, plan), ensure_ascii=False))
         self.assertEqual(plan["schema_version"], 1)
         self.assertEqual(plan["image"], self.fixture("svg").name)
@@ -280,9 +371,9 @@ class ArtworkImportTests(unittest.TestCase):
         self.assertEqual(next(shape for shape in shapes if shape.color == INK).stitch, "RUN")
         red, blue = (next(shape for shape in shapes if shape.color == color) for color in (RED, BLUE))
         self.assertEqual(len(red.holes), 1)
-        ideal_hole = Point(-9, 19 - (29 + 4.225) / 2).buffer(4.2, quad_segs=512)
-        measured_hole = Polygon(red.holes[0])
-        self.assertLessEqual(measured_hole.boundary.hausdorff_distance(ideal_hole.boundary), 0.08)
+        hole_center = (-9.0, 19.0 - (29.0 + 4.225) / 2.0)
+        hole_radius = 4.2
+        self.assertLessEqual(_analytic_circle_hausdorff(red.holes[0], hole_center, hole_radius), 0.08)
         self.assertGreaterEqual(max(x for x, _ in red.outline) - min(x for x, _ in blue.outline), 0.40)
         for fabric, preset in FABRIC_PRESETS.items():
             with self.subTest(fabric=fabric):
@@ -292,7 +383,12 @@ class ArtworkImportTests(unittest.TestCase):
                 self.assertEqual(info["trims"], info["color_changes"])
                 self.assertEqual(info["zero_len_stitches"], 0)
                 self.assertLessEqual(info["max_stitch_mm"], 6.8)
-                self.assertEqual(_strict_stitch_hole_leak(info["segments"], ideal_hole), 0.0)
+                min_stitch_d, min_jump_d, untrimmed_jumps = _analytic_circle_hole_stats(
+                    info["segments"], output, hole_center, hole_radius
+                )
+                self.assertEqual(untrimmed_jumps, 0)
+                self.assertGreater(min_stitch_d, hole_radius)
+                self.assertGreater(min_jump_d, hole_radius)
                 blue_segments = [(a, b) for color, a, b in info["segments"] if color == BLUE]
                 red_segments = [(a, b) for color, a, b in info["segments"] if color == RED]
                 self.assertGreaterEqual(max(x for pair in red_segments for x, _ in pair)
@@ -318,32 +414,28 @@ class ArtworkImportTests(unittest.TestCase):
                 self.assertGreaterEqual(len(gaps), 2)
                 self.assertLessEqual(max(gaps), preset.underlay_row_spacing_mm + 0.15)
 
-    @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
     def test_svg_fixture_full_original_hole_at_rotated_angles(self):
-        from shapely.geometry import Polygon, box
-
         path = ROOT / "winforms" / "tests" / "MauTheu.Tests" / "fixtures" / "vi_du.svg"
         # The original hole is [110,115]–[270,185] in a design with a 340 px
         # painted width and center [190,117]. Use that source rectangle, not
         # any inset core or the enlarged PES planning ring.
         x1, y1, x2, y2 = (np.array([110, 115, 270, 185]) - [190, 117, 190, 117]) * 80 / 340
-        original_hole = box(x1, y1, x2, y2)
+        original_box = (float(x1), float(y1), float(x2), float(y2))
+        original_ring = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
         output = self.directory / "Mẫu-lỗ-grid.pes"
         for angle in (0.0, 45.0, 90.0, 135.0):
-            with patch.dict(os.environ, SVG_ENV):
+            with patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")):
                 shapes, _ = create_shapes(_options(path, width_mm=80, fill_angle=angle), self.model)
             ring = next(shape.holes[0] for shape in shapes if shape.holes)
-            self.assertLessEqual(Polygon(ring).boundary.hausdorff_distance(original_hole.boundary), 0.08)
+            self.assertLessEqual(hausdorff_distance_rings(ring, original_ring), 0.08)
             for fabric, profile in FABRIC_PRESETS.items():
                 with self.subTest(angle=angle, fabric=fabric):
                     export_pes(shapes, output, fabric_profile=profile)
                     info = inspect_pes(output)
-                    self.assertEqual(_strict_stitch_hole_leak(info["segments"], original_hole), 0.0)
+                    self.assertEqual(_strict_box_hole_leak(info["segments"], original_box), 0.0)
                     self.assertEqual(info["trims"], info["color_changes"])
 
-    @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
-    def test_svg_stroke_transform_z_order_and_winding(self):
-        from shapely.geometry import Point
+    def test_svg_stroke_transform_z_order_caps_joins_miter_and_winding(self):
         from artwork_svg import read_svg_layers, visible_svg_layers
 
         template = """<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="30mm" viewBox="0 0 40 30">
@@ -356,18 +448,81 @@ class ArtworkImportTests(unittest.TestCase):
         for rule, has_hole in (("evenodd", True), ("nonzero", False)):
             path.write_text(template.format(rule=rule), encoding="utf-8")
             svg = read_svg_layers(path)
+            np.testing.assert_allclose(svg.viewport_mm, (40.0, 30.0), atol=1e-4)
             first, stroke, top = svg.layers
-            self.assertEqual(not first.geometry.covers(Point(10, 10)), has_hole)
+            self.assertEqual(not first.geometry.covers_point(10, 10), has_hole)
             np.testing.assert_allclose(stroke.geometry.bounds, (19, 11.5, 35, 14.5), atol=0.02)
             self.assertAlmostEqual(stroke.centerline.length, 14, places=4)
             visible = visible_svg_layers(svg)
             self.assertEqual(visible[1].geometry.intersection(top.geometry).area, 0)
             self.assertAlmostEqual(visible[1].centerline.length, 11, places=4)
+            self.assertEqual(len(visible[1].centerline.lines), 2)
 
-    @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
+        # Verify stroke caps (butt/round/square), joins (miter/round/bevel), miterlimit clipping,
+        # and negative-determinant reflection transform winding.
+        caps_path = self.directory / "CapsJoinsMiter.svg"
+        caps_path.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" viewBox="0 0 60 40">
+          <path d="M5 5H15" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="butt"/>
+          <path d="M5 10H15" fill="none" stroke="#222222" stroke-width="2" stroke-linecap="round"/>
+          <path d="M5 15H15" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="square"/>
+          <path d="M25 10L35 10L27 12" fill="none" stroke="#444444" stroke-width="2" stroke-linejoin="miter" stroke-miterlimit="10"/>
+          <path d="M25 20L35 20L27 22" fill="none" stroke="#555555" stroke-width="2" stroke-linejoin="miter" stroke-miterlimit="2"/>
+          <path d="M25 30L35 30L27 32" fill="none" stroke="#666666" stroke-width="2" stroke-linejoin="bevel"/>
+          <path d="M25 35L35 35L27 37" fill="none" stroke="#777777" stroke-width="2" stroke-linejoin="round"/>
+          <path transform="translate(58 0) scale(-1 1)" d="M0 2H8V10H0Z M2 4H6V8H2Z" fill="#888888" fill-rule="evenodd"/>
+        </svg>""", encoding="utf-8")
+        caps_svg = read_svg_layers(caps_path)
+        butt, rnd, sq, miter_wide, miter_clip, bevel, j_round, reflected = caps_svg.layers
+        np.testing.assert_allclose(butt.geometry.bounds, (5.0, 4.0, 15.0, 6.0), atol=0.02)
+        np.testing.assert_allclose(rnd.geometry.bounds, (4.0, 9.0, 16.0, 11.0), atol=0.02)
+        np.testing.assert_allclose(sq.geometry.bounds, (4.0, 14.0, 16.0, 16.0), atol=0.02)
+        self.assertGreater(sq.geometry.area, rnd.geometry.area)
+        self.assertGreater(rnd.geometry.area, butt.geometry.area)
+        self.assertGreater(miter_wide.geometry.bounds[2], miter_clip.geometry.bounds[2] + 5.0)
+        np.testing.assert_allclose(miter_clip.geometry.bounds[2], bevel.geometry.bounds[2], atol=0.05)
+        self.assertGreater(j_round.geometry.bounds[2], bevel.geometry.bounds[2] + 0.5)
+        self.assertTrue(reflected.geometry.covers_point(51.0, 3.0))
+        self.assertFalse(reflected.geometry.covers_point(54.0, 6.0))
+
+    def test_svg_compound_island_self_intersection_zero_length_caps_and_pe_split(self):
+        from artwork_svg import read_svg_layers
+
+        edge_path = self.directory / "CompoundAndZeroLen.svg"
+        edge_path.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="30mm" viewBox="0 0 50 30">
+          <path fill="#aa1122" fill-rule="evenodd"
+            d="M2 2H22V22H2Z M5 5H19V19H5Z M9 9H15V15H9Z"/>
+          <path fill="#118844" fill-rule="evenodd"
+            d="M26 2H36V12H26Z M31 2H41V12H31Z"/>
+          <path fill="#1144aa" fill-rule="nonzero"
+            d="M26 16H36V26H26Z M31 16H41V26H31Z"/>
+          <path d="M45 5Z" fill="none" stroke="#222222" stroke-width="2" stroke-linecap="round"/>
+          <path d="M45 12Z" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="square"/>
+          <path d="M45 19Z" fill="none" stroke="#444444" stroke-width="2" stroke-linecap="butt"/>
+        </svg>""", encoding="utf-8")
+        svg = read_svg_layers(edge_path)
+        # Butt cap on zero-length path produces no area, leaving 5 painted layers.
+        self.assertEqual(len(svg.layers), 5)
+        island, eo_overlap, nz_overlap, dot_round, dot_square = svg.layers
+        # Outer ring covered, moat hole empty, inner island covered.
+        self.assertTrue(island.geometry.covers_point(3.5, 12.0))
+        self.assertFalse(island.geometry.covers_point(7.0, 12.0))
+        self.assertTrue(island.geometry.covers_point(12.0, 12.0))
+        self.assertEqual(len(island.geometry.polygons), 2)
+        # Overlapping same-direction squares: evenodd punches overlap out, nonzero keeps it.
+        self.assertFalse(eo_overlap.geometry.covers_point(33.5, 7.0))
+        self.assertTrue(nz_overlap.geometry.covers_point(33.5, 21.0))
+        self.assertAlmostEqual(dot_round.geometry.area, math.pi, delta=0.05)
+        self.assertAlmostEqual(dot_square.geometry.area, 4.0, delta=0.05)
+
+        # PE-DESIGN GUI planning (plan_for_pes=False) splits holes into hole-free pieces.
+        vi_du = ROOT / "winforms" / "tests" / "MauTheu.Tests" / "fixtures" / "vi_du.svg"
+        with patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")):
+            shapes, _ = create_shapes(_options(vi_du, width_mm=80, plan_for_pes=False, app="pe-design"), self.model)
+        green = [shape for shape in shapes if shape.color == "#10744B"]
+        self.assertGreaterEqual(len(green), 2)
+        self.assertTrue(all(len(shape.holes) == 0 for shape in green))
+
     def test_svg_basic_styles_and_local_use_keep_curve_precision_after_background_crop(self):
-        from shapely.geometry import Point, Polygon
-
         path = self.directory / "Biểu trưng trên nền lớn.svg"
         path.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="200mm" height="200mm"
             viewBox="0 0 200 200">
@@ -377,19 +532,18 @@ class ArtworkImportTests(unittest.TestCase):
           <use href="#logo" class="logo" x="101" y="102"/>
         </svg>""", encoding="utf-8")
         self.assertEqual(read_svg_document(path)[2], ())
-        with patch.dict(os.environ, SVG_ENV), patch("artwork_import.rasterize_svg", side_effect=AssertionError):
+        with patch("artwork_import.rasterize_svg", side_effect=AssertionError("clean SVG traced")):
             shapes, plan = create_shapes(_options(path), self.model)
         self.assertEqual((plan["width_mm"], plan["height_mm"], plan["colors"]), (40, 40, 1))
         self.assertEqual(shapes[0].color, RED)
-        ideal = Point(0, 0).buffer(10, quad_segs=128)
-        self.assertLessEqual(Polygon(shapes[0].holes[0]).boundary.hausdorff_distance(ideal.boundary), 0.08)
+        self.assertLessEqual(_analytic_circle_hausdorff(shapes[0].holes[0], (0.0, 0.0), 10.0), 0.08)
 
-    @unittest.skipUnless(SVG_DEPS, "Requires isolated Shapely and svgelements development wheels")
     def test_unicode_cli_plan_shape_and_error_contract(self):
+        env = {k: v for k, v in os.environ.items() if k != "MAUTHEU_DEV_SVG_GEOS"}
         result = subprocess.run(
             [sys.executable, "-X", "utf8", str(ROOT / "ve_theu.py"), str(self.fixture("svg")),
              "--app", "pe-design", "--plan", "--plan-for-pes", "--width-mm", "40", "--json-errors"],
-            env=os.environ | SVG_ENV, capture_output=True, text=True, check=True,
+            env=env, capture_output=True, text=True, check=True,
         )
         plan = json.loads(result.stdout)
         self.assertEqual((plan["schema_version"], plan["image"], plan["colors"]),

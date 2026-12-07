@@ -1,7 +1,6 @@
-"""SVG polygon geometry for local development with Shapely/GEOS.
+"""SVG vector geometry backed by Skia PathOps (BSD-3-Clause) and svgelements (MIT).
 
-The caller controls whether this adapter is available. Importing artwork_import
-or the normal raster/PDF/DXF pipeline does not load GEOS.
+Clean vector SVGs are parsed directly in millimeters without rasterization.
 """
 
 from dataclasses import dataclass, replace
@@ -9,12 +8,22 @@ from io import BytesIO
 import math
 
 import numpy as np
-from shapely import affinity, get_parts
-from shapely.geometry import LineString, Point, box
-from shapely.ops import polygonize, unary_union
+import pathops
 from svgelements import Arc, Close, CubicBezier, Group, Move, Path, QuadraticBezier, SVG, Shape, Use
 
 from artwork_import import ArtworkError, read_svg_document
+from svg_geometry import (
+    PolylineSet,
+    VectorRegion,
+    box_path,
+    clip_polylines_to_box,
+    clip_polylines_to_region,
+    flatten_bezier,
+    path_op,
+    polygons,
+    simplify_path,
+    stroke_path,
+)
 
 
 CSS_MM_PER_PIXEL = 25.4 / 96
@@ -23,12 +32,23 @@ MAX_VECTOR_POINTS = 40_000
 MAX_COMPOUND_POINTS = 8000
 MAX_PAINT_OPS = 1000
 
+_LINE_CAPS = {
+    "butt": pathops.LineCap.BUTT_CAP,
+    "round": pathops.LineCap.ROUND_CAP,
+    "square": pathops.LineCap.SQUARE_CAP,
+}
+_LINE_JOINS = {
+    "miter": pathops.LineJoin.MITER_JOIN,
+    "round": pathops.LineJoin.ROUND_JOIN,
+    "bevel": pathops.LineJoin.BEVEL_JOIN,
+}
+
 
 @dataclass(frozen=True)
 class SvgLayer:
     bgr: tuple
-    geometry: object
-    centerline: object = None
+    geometry: VectorRegion
+    centerline: PolylineSet | None = None
 
 
 @dataclass(frozen=True)
@@ -37,40 +57,11 @@ class SvgArtwork:
     layers: tuple
 
 
-def polygons(geometry):
-    if geometry.geom_type == "Polygon":
-        if not geometry.is_empty and geometry.area > 0:
-            yield geometry
-    elif geometry.geom_type in ("MultiPolygon", "GeometryCollection"):
-        for part in get_parts(geometry):
-            yield from polygons(part)
-
-
 def _xy(point):
-    return (float(point.x), float(point.y))
-
-
-def _chord_error(point, first, last):
-    dx, dy = last[0] - first[0], last[1] - first[1]
-    px, py = point[0] - first[0], point[1] - first[1]
-    square = dx * dx + dy * dy
-    progress = min(1, max(0, (px * dx + py * dy) / square)) if square else 0
-    return math.hypot(px - progress * dx, py - progress * dy)
-
-
-def _flatten_bezier(points, tolerance, append, depth=0):
-    if depth >= 2 and all(_chord_error(p, points[0], points[-1]) <= tolerance for p in points[1:-1]):
-        append(points[-1])
-        return
-    if depth == 20:
-        raise ValueError("Đường Bézier SVG vượt giới hạn chia mẫu.")
-    left, right = [points[0]], [points[-1]]
-    while len(points) > 1:
-        points = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(points, points[1:])]
-        left.append(points[0])
-        right.append(points[-1])
-    _flatten_bezier(left, tolerance, append, depth + 1)
-    _flatten_bezier(right[::-1], tolerance, append, depth + 1)
+    x, y = float(point.x), float(point.y)
+    if not (math.isfinite(x) and math.isfinite(y) and abs(x) <= 1e9 and abs(y) <= 1e9):
+        raise ValueError("Tọa độ SVG ngoài giới hạn.")
+    return (x, y)
 
 
 def _circle_step(radius, tolerance):
@@ -78,105 +69,134 @@ def _circle_step(radius, tolerance):
     return min(math.pi / 4, 4 * math.asin(math.sqrt(min(1, tolerance / (2 * radius))))) if radius else math.pi / 4
 
 
-def _subpaths(path, tolerance, budget):
-    result = []
-    points = []
+def _consume_budget(budget, count=1):
+    budget[0] -= count
+    if budget[0] < 0:
+        raise ValueError("SVG vượt giới hạn 40.000 điểm đường bao.")
+
+
+def _extract_subpaths(path, tolerance, budget):
+    """Extract exact Skia-ready segments and flattened centerlines from an svgelements Path."""
+    subpaths = []
+    segments = []
+    flat = []
     closed = False
 
-    def append(point):
-        if not all(math.isfinite(axis) and abs(axis) <= 1e9 for axis in point):
-            raise ValueError("Tọa độ SVG ngoài giới hạn.")
-        budget[0] -= 1
-        if budget[0] < 0:
-            raise ValueError("SVG vượt giới hạn 40.000 điểm đường bao.")
-        if not points or point != points[-1]:
-            points.append(point)
+    def append_flat(point):
+        _consume_budget(budget, 1)
+        if not flat or point != flat[-1]:
+            flat.append(point)
+
+    def flush():
+        nonlocal segments, flat, closed
+        if flat:
+            subpaths.append((segments, tuple(flat), closed))
+        segments, flat, closed = [], [], False
 
     for segment in path:
         if isinstance(segment, Move):
-            if points:
-                result.append((points, closed))
-            points, closed = [], False
-            append(_xy(segment.end))
+            flush()
+            start = _xy(segment.end)
+            segments.append(("move", start))
+            append_flat(start)
         elif isinstance(segment, Close):
-            append(_xy(segment.end))
+            end = _xy(segment.end)
+            if not flat:
+                segments.append(("move", end))
+            elif end != flat[-1]:
+                segments.append(("line", end))
+            append_flat(end)
             closed = True
-            result.append((points, closed))
-            points, closed = [], False
+            flush()
         else:
-            if not points:
-                append(_xy(segment.start))
+            if not flat:
+                start = _xy(segment.start)
+                segments.append(("move", start))
+                append_flat(start)
             if isinstance(segment, CubicBezier):
-                _flatten_bezier([_xy(p) for p in (segment.start, segment.control1, segment.control2, segment.end)],
-                                tolerance, append)
+                pts = [_xy(p) for p in (segment.start, segment.control1, segment.control2, segment.end)]
+                segments.append(("cubic", pts[1], pts[2], pts[3]))
+                flatten_bezier(pts, tolerance, append_flat)
             elif isinstance(segment, QuadraticBezier):
-                _flatten_bezier([_xy(p) for p in (segment.start, segment.control, segment.end)], tolerance, append)
+                pts = [_xy(p) for p in (segment.start, segment.control, segment.end)]
+                segments.append(("quad", pts[1], pts[2]))
+                flatten_bezier(pts, tolerance, append_flat)
             elif isinstance(segment, Arc):
-                radius = max(float(segment.rx), float(segment.ry))
-                count = max(1, math.ceil(abs(segment.sweep) / _circle_step(radius, tolerance)))
-                if count > budget[0]:
-                    raise ValueError("Cung SVG vượt giới hạn chia mẫu.")
-                for index in range(1, count):
-                    append(_xy(segment.point(index / count)))
-                append(_xy(segment.end))
+                end = _xy(segment.end)
+                rx, ry = abs(float(segment.rx)), abs(float(segment.ry))
+                if rx == 0.0 or ry == 0.0:
+                    segments.append(("line", end))
+                    append_flat(end)
+                else:
+                    # Convert SVG elliptical arc to exact cubic curves (<= 45 deg each -> <1e-6*r error).
+                    cubic_count = max(1, math.ceil(abs(float(segment.sweep)) / (math.pi / 4)))
+                    for cubic in segment.as_cubic_curves(cubic_count):
+                        segments.append(("cubic", _xy(cubic.control1), _xy(cubic.control2), _xy(cubic.end)))
+                    radius = max(rx, ry)
+                    count = max(1, math.ceil(abs(float(segment.sweep)) / _circle_step(radius, tolerance)))
+                    if count > budget[0]:
+                        raise ValueError("Cung SVG vượt giới hạn chia mẫu.")
+                    for index in range(1, count):
+                        append_flat(_xy(segment.point(index / count)))
+                    append_flat(end)
             else:
-                append(_xy(segment.end))
-    if points:
-        result.append((points, closed))
-    return result
+                end = _xy(segment.end)
+                segments.append(("line", end))
+                append_flat(end)
+    flush()
+    return subpaths
 
 
-def _winding_number(points, x, y):
-    first, last = points[:-1], points[1:]
-    cross = (last[:, 0] - first[:, 0]) * (y - first[:, 1]) - (x - first[:, 0]) * (last[:, 1] - first[:, 1])
-    return (np.count_nonzero((first[:, 1] <= y) & (last[:, 1] > y) & (cross > 0))
-            - np.count_nonzero((first[:, 1] > y) & (last[:, 1] <= y) & (cross < 0)))
+def _build_skia_path(subpaths, *, for_fill, fill_rule="nonzero"):
+    sk = pathops.Path()
+    sk.fillType = pathops.FillType.EVEN_ODD if fill_rule == "evenodd" else pathops.FillType.WINDING
+    has_geometry = False
+    for segments, flat, closed in subpaths:
+        if for_fill:
+            if len(flat) < 3:
+                continue
+        else:
+            if not segments:
+                continue
+        has_geometry = True
+        for op_kind, *pts in segments:
+            if op_kind == "move":
+                sk.moveTo(pts[0][0], pts[0][1])
+            elif op_kind == "line":
+                sk.lineTo(pts[0][0], pts[0][1])
+            elif op_kind == "quad":
+                sk.quadTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1])
+            elif op_kind == "cubic":
+                sk.cubicTo(pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1])
+        if for_fill:
+            sk.close()
+        elif closed:
+            sk.close()
+        elif len(segments) == 1 and segments[0][0] == "move":
+            # Zero-length subpath (single point) renders round/square caps in SVG.
+            x, y = segments[0][1]
+            sk.lineTo(x, y)
+    return sk if has_geometry else None
 
 
-def _fill(subpaths, fill_rule):
-    rings = [np.asarray(points if points[0] == points[-1] else [*points, points[0]])
-             for points, _ in subpaths if len(points) >= 3]
-    count = sum(map(len, rings))
-    if count > MAX_COMPOUND_POINTS:
+def _fill(subpaths, fill_rule, conic_tol):
+    point_count = sum(len(flat) for _, flat, _ in subpaths if len(flat) >= 3)
+    if point_count > MAX_COMPOUND_POINTS:
         raise ValueError("Một fill SVG vượt giới hạn 8.000 điểm.")
-    if not rings:
+    raw = _build_skia_path(subpaths, for_fill=True, fill_rule=fill_rule)
+    if raw is None:
         return None
-    if len(rings) == 1:
-        from shapely.geometry import Polygon
-
-        simple = Polygon(rings[0])
-        if simple.is_valid:
-            return simple
-    # Node all intersections so overlapping and self-intersecting subpaths form
-    # faces. Apply the SVG winding rule to each face independently.
-    painted = []
-    for index, face in enumerate(polygonize(unary_union([LineString(ring) for ring in rings])), 1):
-        if index * count > 5_000_000:
-            raise ValueError("SVG có quá nhiều mặt giao nhau.")
-        point = face.representative_point()
-        winding = sum(_winding_number(ring, point.x, point.y) for ring in rings)
-        if (winding % 2 if fill_rule == "evenodd" else winding != 0):
-            painted.append(face)
-    return unary_union(painted)
+    simplified = simplify_path(raw, conic_tol=conic_tol)
+    return simplified if simplified.verbs else None
 
 
-def _stroke(subpaths, radius, cap, join, miter, tolerance):
-    quad_segs = max(2, math.ceil(math.pi / (2 * _circle_step(radius, tolerance))))
-    if quad_segs > MAX_COMPOUND_POINTS:
-        raise ValueError("Stroke SVG vượt giới hạn chia mẫu.")
-    areas, axes = [], []
-    for points, closed in subpaths:
-        if len(points) == 1 and cap == "round":
-            areas.append(Point(points[0]).buffer(radius, quad_segs=quad_segs))
-        elif len(points) == 1 and cap == "square":
-            x, y = points[0]
-            areas.append(box(x - radius, y - radius, x + radius, y + radius))
-        elif len(points) >= 2:
-            line = LineString(points)
-            axes.append(line)
-            areas.append(line.buffer(radius, quad_segs=quad_segs, cap_style=cap, join_style=join,
-                                     mitre_limit=miter))
-    return unary_union(areas), unary_union(axes)
+def _stroke(subpaths, width, cap, join, miter, conic_tol):
+    raw = _build_skia_path(subpaths, for_fill=False)
+    if raw is None:
+        return None, PolylineSet(())
+    stroked = stroke_path(raw, width, cap, join, miter, conic_tol=conic_tol)
+    axes = tuple(flat for _, flat, _ in subpaths if len(flat) >= 2)
+    return (stroked if stroked.verbs else None), PolylineSet(axes)
 
 
 def _paint_enabled(element, kind):
@@ -197,7 +217,9 @@ def _elements(group):
 
 def _read_layers(svg, mm_per_pixel, error_mm):
     viewport = (float(svg.width) * mm_per_pixel, float(svg.height) * mm_per_pixel)
-    clip = box(0, 0, *viewport)
+    clip = box_path(0.0, 0.0, *viewport)
+    clip_bounds = (0.0, 0.0, *viewport)
+    conic_tol_mm = max(error_mm / 4.0, 1e-4)
     layers = []
     budget = [MAX_VECTOR_POINTS]
     for element in _elements(svg):
@@ -207,37 +229,52 @@ def _read_layers(svg, mm_per_pixel, error_mm):
             continue
         path = Path(element)
         matrix = path.transform
-        affine = tuple(float(n) * mm_per_pixel for n in (matrix.a, matrix.c, matrix.b, matrix.d, matrix.e, matrix.f))
-        if not all(map(math.isfinite, affine)):
+        # SVG matrix(a, b, c, d, e, f): x' = a*x + c*y + e, y' = b*x + d*y + f
+        skia_affine = tuple(
+            float(n) * mm_per_pixel for n in (matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f)
+        )
+        # PolylineSet.transformed expects (a, c, b, d, e, f)
+        poly_affine = (
+            skia_affine[0], skia_affine[2], skia_affine[1], skia_affine[3], skia_affine[4], skia_affine[5]
+        )
+        if not all(map(math.isfinite, skia_affine)):
             raise ValueError("Transform SVG không hữu hạn.")
-        norm = float(np.linalg.norm(np.reshape(affine[:4], (2, 2)), ord=2))
-        if norm == 0 or abs(affine[0] * affine[3] - affine[1] * affine[2]) <= norm ** 2 * 1e-12:
+        linear = np.array([[skia_affine[0], skia_affine[2]], [skia_affine[1], skia_affine[3]]], dtype=np.float64)
+        norm = float(np.linalg.norm(linear, ord=2))
+        det = skia_affine[0] * skia_affine[3] - skia_affine[2] * skia_affine[1]
+        if norm == 0 or abs(det) <= norm ** 2 * 1e-12:
             continue
         tolerance = error_mm / norm
-        subpaths = _subpaths(path, tolerance, budget)
+        local_conic_tol = max(tolerance / 4.0, 1e-4)
+        subpaths = _extract_subpaths(path, tolerance, budget)
         paint_order = element.values.get("paint-order", "").split()
         order = ("stroke", "fill") if paint_order and paint_order[0] == "stroke" else ("fill", "stroke")
         for kind in order:
             centerline = None
             if kind == "fill" and fill:
-                geometry = _fill(subpaths, element.values.get("fill-rule", "nonzero"))
+                sk_geom = _fill(subpaths, element.values.get("fill-rule", "nonzero"), local_conic_tol)
             elif kind == "stroke" and stroke:
-                cap = {"butt": "flat", "round": "round", "square": "square"}.get(
-                    element.values.get("stroke-linecap"), "flat")
-                join = {"miter": "mitre", "round": "round", "bevel": "bevel"}.get(
-                    element.values.get("stroke-linejoin"), "mitre")
+                cap = _LINE_CAPS.get(element.values.get("stroke-linecap"), pathops.LineCap.BUTT_CAP)
+                join = _LINE_JOINS.get(element.values.get("stroke-linejoin"), pathops.LineJoin.MITER_JOIN)
                 miter = max(1.0, float(element.values.get("stroke-miterlimit", 4)))
-                geometry, axis = _stroke(subpaths, float(element.stroke_width) / 2, cap, join, miter, tolerance)
+                sk_geom, axis = _stroke(subpaths, float(element.stroke_width), cap, join, miter, local_conic_tol)
                 if not axis.is_empty:
-                    centerline = affinity.affine_transform(axis, affine).intersection(clip)
+                    centerline = clip_polylines_to_box(axis.transformed(poly_affine), clip_bounds)
             else:
                 continue
-            if geometry is None or geometry.is_empty:
+            if sk_geom is None or not sk_geom.verbs:
                 continue
-            geometry = affinity.affine_transform(geometry, affine).intersection(clip)
-            if not geometry.is_empty and geometry.area > 0:
+            transformed = sk_geom.transform(*skia_affine)
+            clipped = path_op(
+                simplify_path(transformed, conic_tol=conic_tol_mm),
+                clip,
+                pathops.PathOp.INTERSECTION,
+                conic_tol=conic_tol_mm,
+            )
+            region = VectorRegion(clipped, error_mm=error_mm)
+            if not region.is_empty and region.area > 0:
                 color = getattr(element, kind)
-                layers.append(SvgLayer((color.blue, color.green, color.red), geometry, centerline))
+                layers.append(SvgLayer((color.blue, color.green, color.red), region, centerline))
                 if len(layers) > MAX_PAINT_OPS:
                     raise ValueError("SVG vượt giới hạn 1.000 lớp tô.")
     return SvgArtwork(viewport, tuple(layers))
@@ -261,6 +298,8 @@ def read_svg_layers(path, *, width_mm=None, document=None, error_mm=CURVE_ERROR_
             raise ArtworkError("image_empty", "SVG không có vùng tô hoặc stroke nhìn thấy.")
         left = min(layer.geometry.bounds[0] for layer in probe.layers)
         right = max(layer.geometry.bounds[2] for layer in probe.layers)
+        if right <= left:
+            raise ArtworkError("image_empty", "SVG không có bề rộng nhìn thấy.")
         mm_per_pixel = width_mm / (right - left) * width_mm / svg.width
     return _read_layers(svg, mm_per_pixel, error_mm)
 
@@ -272,7 +311,7 @@ def visible_svg_layers(svg):
     for layer in reversed(svg.layers):
         geometry = layer.geometry if cover is None else layer.geometry.difference(cover)
         if not geometry.is_empty and geometry.area > 0:
-            axis = layer.centerline.intersection(geometry) if layer.centerline is not None else None
+            axis = clip_polylines_to_region(layer.centerline, geometry) if layer.centerline is not None else None
             layers.append(replace(layer, geometry=geometry, centerline=axis))
         cover = layer.geometry if cover is None else cover.union(layer.geometry)
     return tuple(reversed(layers))
@@ -293,8 +332,10 @@ def svg_preview_pixels(svg):
             if x >= end_x or y >= end_y:
                 continue
             mask = np.zeros((end_y - y, end_x - x), np.uint8)
-            rings = [np.rint(np.asarray(ring.coords) * resolution - (x, y)).astype(np.int32)
-                     for ring in (polygon.exterior, *polygon.interiors)]
+            rings = [
+                np.rint(np.asarray(ring.coords) * resolution - (x, y)).astype(np.int32)
+                for ring in (polygon.exterior, *polygon.interiors)
+            ]
             cv2.fillPoly(mask, rings, 255)
             image[y:end_y, x:end_x][mask != 0] = (*layer.bgr, 255)
     return image, resolution
