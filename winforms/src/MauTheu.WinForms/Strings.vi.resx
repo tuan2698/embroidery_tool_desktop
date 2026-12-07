@@ -342,6 +342,9 @@
   <data name="ImageEmpty" xml:space="preserve">
     <value>Không còn hình sau khi bỏ nền. Thử xuất ảnh với nền trong suốt.</value>
   </data>
+  <data name="SvgVectorUnavailable" xml:space="preserve">
+    <value>Phiên bản này cần bộ đọc vector tùy chọn để số hóa ảnh SVG thuần vector.</value>
+  </data>
   <data name="ImageTooSmall" xml:space="preserve">
     <value>Ảnh quá nhỏ hoặc mảnh để phân tích. Thử xuất ảnh lớn hơn.</value>
   </data>

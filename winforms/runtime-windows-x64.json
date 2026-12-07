@@ -17,6 +17,7 @@
       "file": "ezdxf-1.4.5-cp313-cp313-win_amd64.whl",
       "sha256": "3b8de3e74ef5190bf5e3c59797fb2edc01f7ed3252014b51aae7c7bb40db0fb3",
       "roots": ["ezdxf", "ezdxf-1.4.5.dist-info"],
+      "excludePrefixes": ["ezdxf/addons/drawing/"],
       "commercialPending": "Native mapbox earcut ISC notice and allowlist review"
     },
     {

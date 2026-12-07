@@ -11,7 +11,8 @@ public interface IArtworkPreviewEngine
 public enum PreviewError
 {
     ImageFormat, ImageMissing, ImageUnreadable, ImageEmpty, ImageTooSmall,
-    HeightLimit, NoRegions, ModelUnavailable, RunnerUnavailable, InvalidResult, AnalysisFailed
+    HeightLimit, NoRegions, ModelUnavailable, RunnerUnavailable, InvalidResult, AnalysisFailed,
+    SvgVectorUnavailable
 }
 
 public sealed class PreviewFailure(PreviewError code, string diagnostic,

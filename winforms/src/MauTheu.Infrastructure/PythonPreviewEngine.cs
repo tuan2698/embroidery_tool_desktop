@@ -126,6 +126,10 @@ public sealed class PythonPreviewEngine(string runnerDirectory) : IPreviewEngine
             JsonElement parameters = root.GetProperty("parameters");
             if (parameters.TryGetProperty("file", out JsonElement file) && file.ValueKind == JsonValueKind.String)
                 fileName = file.GetString() ?? fileName;
+            // The current runner retains its existing JSON error code and reports this gate on stderr.
+            if (code == PreviewError.ImageUnreadable && string.Equals(Path.GetExtension(fileName), ".svg", StringComparison.OrdinalIgnoreCase)
+                && diagnostic.Contains("Bộ đọc vector SVG chưa được bật trong bản này.", StringComparison.Ordinal))
+                code = PreviewError.SvgVectorUnavailable;
             int? limit = parameters.TryGetProperty("limit", out JsonElement value) && value.ValueKind == JsonValueKind.Number
                 && value.TryGetInt32(out int number) ? number : null;
             return new PreviewFailure(code, detail, fileName, limit);

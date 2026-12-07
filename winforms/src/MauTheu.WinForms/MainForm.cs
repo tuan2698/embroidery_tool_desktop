@@ -387,8 +387,8 @@ internal sealed partial class MainForm : Form
         saveObjectProject.Enabled = !busy && projectOperation is null && reviewedDrawing is not null;
         exportObjectOutline.Enabled = !busy && projectOperation is null && reviewedDrawing is not null;
         openGeneratedStitches.Enabled = exportObjectOutline.Enabled;
-        regions.AllowEdits(!busy && reviewedDrawing is not null);
-        AcceptButton = busy ? null : setup.DrawButton;
+        regions.AllowEdits(!busy && projectOperation is null && reviewedDrawing is not null);
+        AcceptButton = busy || projectOperation is not null ? null : setup.DrawButton;
     }
 
     private PreviewRequest CurrentRequest() => new(artworkPath!, setup.Target, setup.DesignWidth,
@@ -704,7 +704,7 @@ internal sealed partial class MainForm : Form
     {
         PreviewFailure? failure = analysisFailure ?? artworkFailure;
         bool imageFailure = failure?.Code is PreviewError.ImageFormat or PreviewError.ImageMissing
-            or PreviewError.ImageUnreadable or PreviewError.ImageEmpty or PreviewError.ImageTooSmall;
+            or PreviewError.ImageUnreadable or PreviewError.ImageEmpty or PreviewError.ImageTooSmall or PreviewError.SvgVectorUnavailable;
         bool widthFailure = failure?.Code == PreviewError.HeightLimit;
         string? fieldMessage = inputErrorKey is not null ? Ui.Text(inputErrorKey) : imageFailure ? Ui.Failure(failure!) : null;
         setup.SetArtworkError(fieldMessage);

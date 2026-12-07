@@ -1,7 +1,6 @@
 """Verify Phase B Clean-Room Copyright Guard across quarantine, training and packaging."""
 
 from copy import deepcopy
-from hashlib import sha256
 import importlib.util
 import io
 import json
@@ -137,7 +136,7 @@ class CleanRoomGuardTests(unittest.TestCase):
         self.addCleanup(sandbox.cleanup)
         self.root = Path(sandbox.name)
 
-    def test_quarantine_registry_matches_all_529_legacy_pes_files_and_407_unique_hashes(self):
+    def test_quarantine_registry_records_529_legacy_pes_files_and_407_unique_hashes(self):
         self.assertTrue(DEFAULT_QUARANTINE_PATH.is_file())
         raw = json.loads(DEFAULT_QUARANTINE_PATH.read_text(encoding="utf-8"))
         self.assertEqual(1, raw["schema_version"])
@@ -149,30 +148,28 @@ class CleanRoomGuardTests(unittest.TestCase):
         self.assertEqual(407, len(raw["sha256_hashes"]))
         self.assertEqual(407, len(raw["records"]))
         self.assertEqual(sorted(raw["sha256_hashes"]), raw["sha256_hashes"])
-
-        scanned_hashes = set()
-        total_files = 0
-        for dirname in LEGACY_DIRS:
-            folder = ROOT / dirname
-            pes_files = [p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() == ".pes"]
-            self.assertEqual(EXPECTED_DIR_COUNTS[dirname], len(pes_files), dirname)
-            total_files += len(pes_files)
-            for pes_file in pes_files:
-                scanned_hashes.add(sha256(pes_file.read_bytes()).hexdigest())
-
-        self.assertEqual(529, total_files)
-        self.assertEqual(407, len(scanned_hashes))
-        self.assertEqual(scanned_hashes, set(raw["sha256_hashes"]))
-
+        self.assertEqual(set(raw["sha256_hashes"]), set(raw["records"]))
+        ledger_dirs = {directory for record in raw["records"].values() for directory in record["directories"]}
+        self.assertEqual(set(LEGACY_DIRS), ledger_dirs)
         registry = load_quarantine_registry()
-        self.assertEqual(407, len(registry["pes_sha256s"]))
-        self.assertEqual(scanned_hashes, set(registry["pes_sha256s"]))
+        self.assertEqual(set(raw["sha256_hashes"]), set(registry["pes_sha256s"]))
+        self.assertIn(digest((ROOT / "models/loai-mui.json.gz").read_bytes()), registry["model_sha256s"])
 
-        for rel_model in ("models/loai-mui.json.gz", "models/loai-mui-xuong.json.gz"):
-            model_path = ROOT / rel_model
-            self.assertTrue(model_path.is_file(), rel_model)
-            model_sha = sha256(model_path.read_bytes()).hexdigest()
-            self.assertIn(model_sha, registry["model_sha256s"])
+    def test_private_corpus_reconciles_with_quarantine_registry_when_present(self):
+        files = {name: [path for path in (ROOT / name).rglob("*") if path.is_file() and path.suffix.lower() == ".pes"]
+                 for name in LEGACY_DIRS}
+        if not any(files.values()):
+            self.skipTest("The private quarantined PES corpus is absent from this clean checkout.")
+        scanned_hashes = set()
+        for dirname, pes_files in files.items():
+            self.assertEqual(EXPECTED_DIR_COUNTS[dirname], len(pes_files), dirname)
+            for pes_file in pes_files:
+                scanned_hashes.add(digest(pes_file.read_bytes()))
+        registry = load_quarantine_registry()
+        self.assertEqual(scanned_hashes, set(registry["pes_sha256s"]))
+        legacy_model = ROOT / "models/loai-mui-xuong.json.gz"
+        if legacy_model.is_file():
+            self.assertIn(digest(legacy_model.read_bytes()), registry["model_sha256s"])
 
     def test_commercial_license_validator_blocks_forbidden_tokens_without_false_positives(self):
         forbidden = (
@@ -251,13 +248,13 @@ class CleanRoomGuardTests(unittest.TestCase):
                     ))
 
         # Defense-in-depth: verified_asset rejects quarantined bytes directly on disk.
-        first_legacy_pes = next(p for p in (ROOT / "mau_theu_2").rglob("*") if p.is_file() and p.suffix.lower() == ".pes")
         copied = self.root / "smuggled.pes"
-        copied.write_bytes(first_legacy_pes.read_bytes())
-        smuggled_sha = digest(copied.read_bytes())
-        self.assertIn(smuggled_sha, registry["pes_sha256s"])
+        payload = b"synthetic quarantine bytes for verified_asset"
+        copied.write_bytes(payload)
+        smuggled_sha = digest(payload)
+        test_registry = {**registry, "pes_sha256s": registry["pes_sha256s"] | {smuggled_sha}}
         with self.assertRaisesRegex(ValueError, "Quarantined legacy SHA-256"):
-            verified_asset(self.root.resolve(), {"path": "smuggled.pes", "sha256": smuggled_sha}, registry=registry)
+            verified_asset(self.root.resolve(), {"path": "smuggled.pes", "sha256": smuggled_sha}, registry=test_registry)
 
     def test_train_and_evaluate_reject_forbidden_licenses_and_internal_purpose_in_commercial_mode(self):
         base_corpus = make_clean_commercial_corpus(self.root)
@@ -577,11 +574,13 @@ class CleanRoomGuardTests(unittest.TestCase):
             self.assertIn("Quarantined legacy model", stderr_capture.getvalue())
 
             # 3. Rejects quarantined PES file smuggled into publish_dir before entering commercial ZIP
-            legacy_pes = next(p for p in (ROOT / "mau_theu_geneva").rglob("*") if p.is_file() and p.suffix.lower() == ".pes")
             smuggled = publish_dir / "smuggled.pes"
-            smuggled.write_bytes(legacy_pes.read_bytes())
+            payload = b"synthetic quarantine bytes for the packaging guard"
+            smuggled.write_bytes(payload)
+            test_registry = {**registry, "pes_sha256s": registry["pes_sha256s"] | {digest(payload)}}
             blocked_zip = self.root / "out" / "blocked-pes.zip"
-            with self.assertRaisesRegex(ValueError, "Quarantined legacy artifact"):
+            with (mock.patch.object(pkg, "load_quarantine_registry", return_value=test_registry),
+                  self.assertRaisesRegex(ValueError, "Quarantined legacy artifact")):
                 pkg.main([
                     "--publish-dir", str(publish_dir),
                     "--runtime-zip", str(runtime_zip),

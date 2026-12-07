@@ -72,6 +72,8 @@ def copy_wheel(package, path, wheel, quarantine_registry):
                 continue
             if not safe_zip_name(name):
                 raise ValueError(f"Unsafe wheel entry: {name}.")
+            if name.startswith(tuple(wheel.get("excludePrefixes", ()))):
+                continue
             if name.split("/", 1)[0] in roots:
                 destination = f"runner/{SITE_PACKAGES}{name}"
             elif wheel.get("dataRoot") and name.startswith(wheel["dataRoot"]):

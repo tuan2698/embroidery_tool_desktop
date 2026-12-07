@@ -116,6 +116,7 @@ Khi người dùng chọn định dạng xuất đích trước khi bấm Xuất
 - **Lưu dự án** ghi ZIP gồm `project.json` phiên bản 1 và `assets/original` nếu có ảnh gốc. Manifest giữ kiểu nguồn, hình học, cài đặt và chỉnh sửa theo vùng, thứ tự/lớp hiển thị, khung, bảng chỉ và khối mũi. Tọa độ mũi là mm tuyệt đối, X sang phải, Y xuống dưới. Giới hạn JSON 64 MiB, ảnh 128 MiB. Ứng dụng vẫn đọc JSON kế hoạch phiên bản 1 và JSON kế hoạch .NET cũ.
 - **Wilcom** nhận mũi từ DST kèm EDR hoặc PES v6, và nhận đường bao để số hóa qua SVG. Với bản gốc EMB, xuất qua Wilcom trước.
 - Khung và màu gốc giữ trạng thái chưa rõ khi nguồn thiếu dữ liệu. Bảng màu hãng và tệp màu đi kèm giữ nguồn thông tin riêng. Ước tính vùng từ khối mũi giữ nguyên lệnh mũi gốc.
+- Nhập artwork `PNG`, `JPG/JPEG`, `WebP`, `BMP`, `TIFF`, `GIF` (khung đầu), `PDF` (trang đầu), `AI` có PDF tương thích, và DXF hình học 2D được hỗ trợ. SVG thuần vector để sinh mũi cần adapter GEOS thử nghiệm. Bản mặc định báo rõ khi adapter vắng mặt và chỉ rasterize SVG phức tạp. Bộ codec đọc đường bao SVG qua svgelements và xuất SVG độc lập với GEOS. AVIF, HEIC và EPS chưa bật.
 - [Kiểm toán runtime Windows x64 và những quyết định còn mở](PHASE_C_RUNTIME_AUDIT.md).
 
 ## 7. Tài liệu tham khảo chuẩn

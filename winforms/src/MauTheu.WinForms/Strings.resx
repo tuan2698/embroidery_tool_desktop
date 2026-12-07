@@ -342,6 +342,9 @@
   <data name="ImageEmpty" xml:space="preserve">
     <value>No visible artwork remained after background removal. Try exporting with a transparent background.</value>
   </data>
+  <data name="SvgVectorUnavailable" xml:space="preserve">
+    <value>This build needs the optional vector reader to digitize clean SVG artwork.</value>
+  </data>
   <data name="ImageTooSmall" xml:space="preserve">
     <value>The artwork is too small or thin to analyze. Try a larger export.</value>
   </data>
