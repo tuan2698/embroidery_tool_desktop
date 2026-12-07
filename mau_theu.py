@@ -1,4 +1,4 @@
-"""Gợi ý loại mũi cho các vùng màu trong artwork PNG nền trong suốt."""
+"""Gợi ý loại mũi cho các vùng màu trong artwork raster nền trong suốt."""
 
 import argparse
 import csv
@@ -9,6 +9,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+
+from artwork_import import RASTER_FORMATS, ArtworkError, decode_pixels
 
 
 STITCH_TYPES = ("RUN", "SATIN", "TATAMI")
@@ -21,24 +23,13 @@ class TooManyRegionsError(ValueError):
     pass
 
 
-class ArtworkError(ValueError):
-    def __init__(self, code, message, **parameters):
-        super().__init__(message)
-        self.code = code
-        self.parameters = parameters
-
-
 def read_artwork(path):
-    if path.suffix.lower() != ".png":
-        raise ValueError("Hãy dùng artwork PNG có nền trong suốt.")
-    image = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
-    if image is None:
-        raise ValueError(f"Không mở được ảnh {path}.")
-    if image.ndim != 3 or image.shape[2] != 4 or image.dtype != np.uint8:
-        raise ValueError("Hãy xuất PNG màu RGBA 8-bit/kênh có nền trong suốt.")
+    if path.suffix.lower() not in RASTER_FORMATS:
+        raise ValueError("Hãy dùng artwork raster có nền trong suốt.")
+    image = decode_pixels(path, raster_max_side=None)
     foreground = image[:, :, 3] >= OPAQUE_ALPHA
     if not foreground.any() or foreground.all():
-        raise ValueError("PNG cần có cả các mảng màu tô đặc và nền trong suốt.")
+        raise ValueError("Artwork cần có cả các mảng màu tô đặc và nền trong suốt.")
     x, y, width, height = cv2.boundingRect(foreground.astype(np.uint8))
     image = image[y:y + height, x:x + width]
     if max(width, height) > 1200:
@@ -357,7 +348,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     artwork_options = argparse.ArgumentParser(add_help=False)
-    artwork_options.add_argument("--image", type=Path, required=True, help="Artwork PNG nền trong suốt")
+    artwork_options.add_argument("--image", type=Path, required=True, help="Artwork raster nền trong suốt")
     artwork_options.add_argument("--width-mm", type=positive_number, required=True, help="Chiều rộng thêu thật")
     artwork_options.add_argument("--colors", type=int, choices=range(1, 13), required=True, help="Số màu trong logo")
     artwork_options.add_argument("--min-area-mm2", type=positive_number, default=0.12, help="Diện tích vùng tối thiểu")

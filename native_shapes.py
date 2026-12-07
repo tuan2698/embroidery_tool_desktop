@@ -8,7 +8,8 @@ import cv2
 import numpy as np
 
 from mau_theu import ArtworkError
-from stitch_engine import NORMAL_DESIGN_WIDTH_MM, artwork_regions, classify, model_for_artwork, running_paths, skeleton_graph
+from stitch_engine import (NORMAL_DESIGN_WIDTH_MM, artwork_regions, classify, model_for_artwork,
+                           running_paths, skeleton_graph, vector_artwork_plan)
 
 
 MIN_HOLE_AREA_MM2 = 0.20
@@ -756,6 +757,10 @@ def _order_colors(colors, priority_key, before_edges):
 
 def create_shapes(args, model):
     model = model_for_artwork(model, args)
+    vector_plan = vector_artwork_plan(args, model)
+    if vector_plan is not None:
+        shapes, plan = vector_plan
+        return [Shape(**shape) for shape in shapes], plan
     image, regions, colors, simplified = artwork_regions(args)
     height, width = image.shape[:2]
     scale = args.width_mm / width

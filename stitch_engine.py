@@ -4,74 +4,55 @@ import base64
 import gzip
 import hashlib
 import json
+import logging
 import math
+import os
+from pathlib import Path
 import re
 from types import SimpleNamespace
-from xml.etree import ElementTree
+from xml.etree.ElementTree import ParseError
 
 import cv2
 import numpy as np
 
 
-from mau_theu import ArtworkError, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError, extract_regions, segment_colors
+from artwork_import import (MAX_FILE_BYTES, ArtworkError, decode_pixels, decode_source,
+                            rasterize_svg, read_svg_document)
+from mau_theu import MAX_REGIONS, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError, extract_regions, segment_colors
 
 
 MAX_COLOR_CLUSTERS = 12
 NORMAL_DESIGN_WIDTH_MM = 80.0
 
 
-def rasterize_svg(path):
-    from resvg_py import svg_to_bytes
-
-    markup = path.read_text(encoding="utf-8-sig")
-    root = ElementTree.fromstring(markup)
-    unit_to_px = {"mm": 96 / 25.4, "cm": 96 / 2.54, "in": 96, "pt": 96 / 72, "pc": 16}
-    physical_size = False
-    for name in ("width", "height"):
-        length = re.fullmatch(r"\s*(\+?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(mm|cm|in|pt|pc)\s*",
-                              root.get(name, ""))
-        if length:
-            root.set(name, str(float(length[1]) * unit_to_px[length[2]]))
-            physical_size = True
-    if physical_size:
-        markup = ElementTree.tostring(root, encoding="unicode")
-    dimensions = root.get("viewBox", "").replace(",", " ").split()
-    if len(dimensions) == 4:
-        portrait = float(dimensions[3]) > float(dimensions[2])
-    else:
-        width = re.match(r"\d+(?:\.\d+)?", root.get("width", "1"))
-        height = re.match(r"\d+(?:\.\d+)?", root.get("height", "1"))
-        portrait = bool(width and height and float(height[0]) > float(width[0]))
-    size = {"height": 1100} if portrait else {"width": 1100}
-    return svg_to_bytes(svg_string=markup, **size)
+def decode_artwork(path, *, width_mm=None, svg_document=None):
+    return decode_pixels(path, width_mm=width_mm, svg_document=svg_document)
 
 
-def decode_artwork(path):
-    suffix = path.suffix.lower()
-    if suffix not in (".png", ".svg"):
-        raise ArtworkError("image_format", "Chỉ nhận ảnh PNG hoặc SVG.")
+def _svg_document(path):
     try:
-        data = rasterize_svg(path) if suffix == ".svg" else path.read_bytes()
-        image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) if data else None
+        return read_svg_document(path)
     except FileNotFoundError as error:
         raise ArtworkError("image_missing", str(error), file=path.name) from error
-    except (OSError, ValueError, RuntimeError, ElementTree.ParseError, cv2.error) as error:
+    except (OSError, ValueError, ParseError) as error:
         raise ArtworkError("image_unreadable", str(error), file=path.name) from error
-    if image is None:
-        raise ArtworkError("image_unreadable", f"Không mở được {path}.", file=path.name)
-    if image.dtype == np.uint16:
-        image = (image >> 8).astype(np.uint8)
-    if image.ndim == 2:
-        image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGRA)
-    elif image.shape[2] == 3:
-        image = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
-    if max(image.shape[:2]) > 1200:
-        scale = 1200 / max(image.shape[:2])
-        height, width = image.shape[:2]
-        image = cv2.resize(image, (max(1, round(width * scale)), max(1, round(height * scale))),
-                           interpolation=cv2.INTER_AREA)
 
-    return image
+
+def _vector_svg_enabled():
+    return os.environ.get("MAUTHEU_DEV_SVG_GEOS") == "1"
+
+
+def _load_svg_layers(path, document, width_mm=None, **precision):
+    if not _vector_svg_enabled():
+        raise ArtworkError("image_unreadable", "Bộ đọc vector SVG chưa được bật trong bản này.", file=path.name)
+    try:
+        from artwork_svg import read_svg_layers
+
+        return read_svg_layers(path, width_mm=width_mm, document=document, **precision)
+    except ArtworkError:
+        raise
+    except Exception as error:
+        raise ArtworkError("image_unreadable", str(error), file=path.name) from error
 
 
 def _detect_visible(image, background):
@@ -118,17 +99,36 @@ def visible_pixels(image, background):
 
 
 def source_preview(path):
-    image = decode_artwork(path)
-    height, width = image.shape[:2]
-    visible = visible_pixels(image, "auto")
-    x, y, artwork_width, artwork_height = cv2.boundingRect(visible.astype(np.uint8)) if visible.any() else (0, 0, width, height)
+    path = Path(path)
+    document = _svg_document(path) if path.suffix.lower() == ".svg" else None
+    if document is not None and not document[2] and _vector_svg_enabled():
+        svg = _load_svg_layers(path, document)
+        from artwork_svg import svg_preview_pixels
+
+        image, resolution = svg_preview_pixels(svg)
+        height, width = image.shape[:2]
+        try:
+            _, (left, top, right, bottom) = _vector_candidates(svg, "auto")
+            frame = [left * resolution / width, top * resolution / height,
+                     (right - left) * resolution / width, (bottom - top) * resolution / height]
+        except ArtworkError as error:
+            if error.code != "image_empty":
+                raise
+            frame = [0, 0, 1, 1]
+    else:
+        # Preview PNG only; these pixels do not enter a clean SVG's analysis.
+        image = decode_artwork(path, svg_document=document)
+        height, width = image.shape[:2]
+        visible = visible_pixels(image, "auto")
+        x, y, artwork_width, artwork_height = (cv2.boundingRect(visible.astype(np.uint8))
+                                               if visible.any() else (0, 0, width, height))
+        frame = [x / width, y / height, artwork_width / width, artwork_height / height]
     _, png = cv2.imencode(".png", image)
-    return {"png": base64.b64encode(png).decode("ascii"),
-            "frame": [x / width, y / height, artwork_width / width, artwork_height / height]}
+    return {"png": base64.b64encode(png).decode("ascii"), "frame": frame}
 
 
-def _read_artwork(path, background):
-    image = decode_artwork(path)
+def _read_artwork(path, background, *, width_mm=None, svg_document=None):
+    image, lossy = decode_source(path, width_mm=width_mm, svg_document=svg_document)
     visible, removed_background = _detect_visible(image, background)
     if not visible.any():
         raise ArtworkError("image_empty", "Ảnh rỗng sau khi bỏ nền. Nếu cả ảnh là vùng cần thêu, dùng --background keep.")
@@ -136,7 +136,7 @@ def _read_artwork(path, background):
     x, y, width, height = cv2.boundingRect(visible.astype(np.uint8))
     if min(width, height) < 4:
         raise ArtworkError("image_too_small", "Hình quá mảnh hoặc quá nhỏ để chia vùng.")
-    return image[y:y + height, x:x + width].copy(), removed_background
+    return image[y:y + height, x:x + width].copy(), removed_background, lossy
 
 
 def read_image(path, background):
@@ -606,7 +606,15 @@ def model_for_artwork(model, args):
     options = (args.width_mm, args.min_area_mm2, args.background, args.colors)
     if options != (adaptation["width_mm"], adaptation["min_area_mm2"], "auto", None):
         return model
-    if hashlib.sha256(args.image.read_bytes()).hexdigest() != adaptation["artwork_sha256"]:
+    try:
+        if args.image.stat().st_size > MAX_FILE_BYTES:
+            return model
+        with args.image.open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+    except OSError:
+        # The artwork loader returns the existing structured missing/unreadable error.
+        return model
+    if digest != adaptation["artwork_sha256"]:
         return model
     return adaptation["classifier"]
 
@@ -876,15 +884,60 @@ def _preserve_thin_dark_strokes(labels, image, visible, background_color=None):
             labels[rows, cols][mask] = best_dark_id[rows, cols][mask]
 
 
+def _merge_lossy_fringes(image, labels):
+    """Fold narrow chroma fringes into matching nearby cores, keeping separate strokes."""
+    core_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    near_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    cores, fringes = [], []
+    gray = cv2.cvtColor(image[:, :, :3], cv2.COLOR_BGR2GRAY)
+    for label in np.unique(labels[labels >= 0]):
+        mask = (labels == label).astype(np.uint8)
+        core = cv2.erode(mask, core_kernel, borderType=cv2.BORDER_CONSTANT, borderValue=0) != 0
+        if np.count_nonzero(core) >= 9:
+            zone = cv2.dilate(mask, near_kernel) != 0
+            cores.append((label, np.median(gray[core]), np.median(image[core, :3], axis=0), zone))
+        else:
+            fringes.append((label, np.nonzero(mask)))
+
+    changed = False
+    for original, coords in fringes:
+        luminance = np.median(gray[coords])
+        color = np.median(image[coords][:, :3], axis=0)
+        nearest = np.full(len(coords[0]), original, dtype=labels.dtype)
+        best = np.full(len(nearest), np.inf)
+        for label, ref_luminance, reference, zone in cores:
+            distance = np.linalg.norm(color - reference)
+            if abs(luminance - ref_luminance) <= 9 and distance <= 64:
+                closer = zone[coords] & (distance < best)
+                nearest[closer], best[closer] = label, distance
+        if np.mean(nearest != original) >= 0.90:
+            labels[coords] = nearest
+            changed = True
+    return changed
+
+
 def artwork_regions(args):
-    image, background_color = _read_artwork(args.image, args.background)
+    suffix = args.image.suffix.lower()
+    document = _svg_document(args.image) if suffix == ".svg" else None
+    if document is not None:
+        if not document[2]:
+            if not _vector_svg_enabled():
+                raise ArtworkError("image_unreadable", "Bộ đọc vector SVG chưa được bật trong bản này.",
+                                   file=args.image.name)
+            raise ArtworkError("image_unreadable", "SVG vector cần luồng lập kế hoạch vector.",
+                               file=args.image.name)
+        logging.getLogger(__name__).info("SVG raster fallback: %s", ", ".join(document[2]))
+    image, background_color, lossy = _read_artwork(args.image, args.background, width_mm=args.width_mm,
+                                                   svg_document=document)
     options = SimpleNamespace(width_mm=args.width_mm, min_area_mm2=args.min_area_mm2)
-    raster = args.image.suffix.lower() == ".png"
+    raster = suffix not in {".svg", ".pdf", ".ai", ".dxf"}
     recover_thin = (args.width_mm < NORMAL_DESIGN_WIDTH_MM and args.min_area_mm2 <= 0.24
                     and getattr(args, "stitch", "auto") == "auto" and getattr(args, "fill_angle", None) is None)
     color_count = args.colors or MAX_COLOR_CLUSTERS
     color_map, flattened = preview_color_map(
         image, args.width_mm, color_count, raster=raster, background_color=background_color)
+    if lossy:
+        flattened = _merge_lossy_fringes(image, color_map) or flattened
     try:
         _, regions = extract_regions(options, image, color_map=color_map, recover_thin=recover_thin,
                                      complexity_area_px=3 if raster else None)
@@ -908,3 +961,230 @@ def artwork_regions(args):
         return image, regions, options.colors, True
     colors = len({region["color_index"] for region in regions})
     return image, regions, colors, flattened
+
+
+def _vector_background(svg, layers, background):
+    from shapely.geometry import box
+
+    if background == "keep":
+        return None, None
+    width, height = svg.viewport_mm
+    viewport = box(0, 0, width, height)
+    if background != "auto":
+        if re.fullmatch(r"#[\da-fA-F]{6}", background) is None:
+            raise ValueError("--background nhận auto, keep hoặc màu #RRGGBB.")
+        return tuple(int(background[i:i + 2], 16) for i in (5, 3, 1)), viewport.boundary
+    if sum(layer.geometry.area for layer in layers) < viewport.area * (1 - 1e-9):
+        return None, None
+    coverage = {}
+    for layer in layers:
+        coverage[layer.bgr] = coverage.get(layer.bgr, 0) + layer.geometry.intersection(viewport.boundary).length
+    color = max(coverage, key=coverage.get)
+    return (color, viewport.boundary) if coverage[color] >= 0.75 * viewport.length else (None, None)
+
+
+def _vector_color_map(candidates, limit):
+    areas = {}
+    for layer, polygon in candidates:
+        areas[layer.bgr] = areas.get(layer.bgr, 0) + polygon.area
+    if not limit or len(areas) <= limit:
+        return {color: color for color in areas}
+    first = sorted(areas, key=lambda color: (-areas[color], color))
+    lab = cv2.cvtColor(np.asarray([first], np.float32) / 255, cv2.COLOR_BGR2LAB)[0]
+    return {color: first[min(range(limit), key=lambda i: color_difference(lab[index], lab[i]))]
+            for index, color in enumerate(first)}
+
+
+def _vector_features(polygon):
+    rectangle = polygon.minimum_rotated_rectangle
+    points = np.asarray(rectangle.exterior.coords)
+    vectors = np.diff(points, axis=0)
+    lengths = np.linalg.norm(vectors, axis=1)
+    major, minor = float(lengths.max()), float(lengths.min())
+    axis = vectors[lengths.argmax()] / major
+    angle = math.degrees(math.atan2(axis[1], axis[0])) % 180
+    typical = min(minor, 2 * polygon.area / polygon.length)
+    return [polygon.area, typical, minor, major, minor / major, polygon.area / rectangle.area], axis, angle
+
+
+def _vector_run_paths(layer, polygon, axis):
+    from shapely import get_parts
+    from shapely.geometry import LineString
+
+    if layer.centerline is not None:
+        track = polygon.intersection(layer.centerline)
+    else:
+        point = np.asarray(polygon.representative_point().coords[0])
+        span = polygon.length * axis
+        track = polygon.intersection(LineString([point - span, point + span]))
+    return [tuple(line.coords) for line in get_parts(track) if line.geom_type == "LineString" and line.length >= 0.5]
+
+
+def _vector_pe_pieces(polygon):
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import split
+
+    pending = [polygon]
+    pieces = []
+    while pending:
+        part = pending.pop()
+        if not part.interiors:
+            pieces.append(part)
+            continue
+        if len(pieces) + len(pending) >= 350:
+            raise ValueError("SVG có quá nhiều lỗ để vẽ trong PE-DESIGN.")
+        hole_y = Polygon(part.interiors[0]).representative_point().y
+        left, _, right, _ = part.bounds
+        cut = tuple(split(part, LineString([(left - 1, hole_y), (right + 1, hole_y)])).geoms)
+        if len(cut) < 2:
+            raise ValueError("Không thể chia biên dạng SVG có lỗ cho PE-DESIGN.")
+        pending.extend(cut)
+    return pieces
+
+
+def vector_artwork_plan(args, model):
+    """Return (Shape keyword dictionaries, schema-v1 plan fields) for a clean SVG."""
+    path = Path(args.image)
+    if path.suffix.lower() != ".svg":
+        return None
+    document = _svg_document(path)
+    if document[2]:
+        return None
+
+    try:
+        svg = _load_svg_layers(path, document, args.width_mm)
+        candidates, bounds = _vector_candidates(svg, args.background)
+        scale = args.width_mm / (bounds[2] - bounds[0])
+        if scale > 1.25:
+            from artwork_svg import CURVE_ERROR_MM
+
+            # Removing a solid backdrop may enlarge a small logo in the final
+            # plan. Subdivide using the resulting, tighter error budget.
+            svg = _load_svg_layers(path, document, args.width_mm, error_mm=CURVE_ERROR_MM / scale)
+            candidates, bounds = _vector_candidates(svg, args.background)
+        return _vector_artwork_plan(args, model, candidates, bounds)
+    except ArtworkError:
+        raise
+    except Exception as error:
+        raise ArtworkError("image_unreadable", str(error), file=path.name) from error
+
+
+def _vector_candidates(svg, background):
+    from dataclasses import replace
+    from artwork_svg import polygons, visible_svg_layers
+
+    layers = visible_svg_layers(svg)
+    removed, edge = _vector_background(svg, layers, background) if layers else (None, None)
+    if removed is not None:
+        bottom = svg.layers[0]
+        viewport_area = math.prod(svg.viewport_mm)
+        if bottom.bgr == removed and bottom.geometry.area >= viewport_area * (1 - 1e-9):
+            # A single bottom paint covering the viewport is a backdrop, even
+            # where later objects have enclosed a piece of it inside a hole.
+            layers = visible_svg_layers(replace(svg, layers=svg.layers[1:]))
+    candidates = [(layer, polygon) for layer in layers for polygon in polygons(layer.geometry)
+                  if removed != layer.bgr or not polygon.intersects(edge)]
+    if not candidates:
+        raise ArtworkError("image_empty", "SVG không có artwork sau khi bỏ nền.")
+    bounds = np.asarray([polygon.bounds for _, polygon in candidates])
+    left, top = bounds[:, :2].min(axis=0)
+    right, bottom = bounds[:, 2:].max(axis=0)
+    return candidates, (left, top, right, bottom)
+
+
+def _vector_artwork_plan(args, model, candidates, bounds):
+    from shapely.ops import unary_union
+    from artwork_svg import polygons
+
+    left, top, right, bottom = bounds
+    scale = args.width_mm / (right - left)
+    height_mm = (bottom - top) * scale
+    if height_mm > 400:
+        raise ArtworkError("height_limit", "Chiều cao vượt 400 mm. Giảm --width-mm.", limit=400)
+    center = np.array([(left + right) / 2, (top + bottom) / 2])
+    override = getattr(args, "stitch", "auto")
+    fill_angle = getattr(args, "fill_angle", None)
+    pes = bool(getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None))
+    overlap = getattr(args, "seam_overlap_mm", None)
+    overlap = (0.45 if overlap is None else overlap) / scale if pes else 0
+    palette = _vector_color_map(candidates, args.colors)
+
+    def coordinates(points):
+        return tuple(tuple(map(float, row)) for row in np.round((np.asarray(points) - center) * scale, 3))
+
+    def outline(part):
+        return {"outline": coordinates(part.exterior.coords[:-1]),
+                "holes": tuple(coordinates(ring.coords[:-1]) for ring in part.interiors)}
+
+    selections = []
+    for layer, polygon in candidates:
+        if polygon.area * scale ** 2 < min(args.min_area_mm2, 0.04):
+            continue
+        features, axis, angle = _vector_features(polygon)
+        features[0] *= scale ** 2
+        features[1:4] = [value * scale for value in features[1:4]]
+        area, typical, width, length = features[:4]
+        thin = width <= 0.8 and length >= 1
+        stroke = layer.centerline is not None and typical <= 0.55
+        if area < args.min_area_mm2 and not ((thin or stroke) and area >= 0.04):
+            continue
+        predicted, confidence = classify(model, features)
+        stitch = predicted if override == "auto" else override
+        if override == "auto":
+            if thin or stroke:
+                stitch = "RUN"
+            elif polygon.interiors or (typical >= 3 and width >= 6.5):
+                stitch = "TATAMI"
+            elif stitch == "RUN" and width >= 1.15:
+                stitch = "SATIN"
+        if stitch == "SATIN" and (polygon.interiors or width > (10 if override == "SATIN" else 6.5)):
+            stitch = "TATAMI"
+        if stitch == "SATIN":
+            angle = (angle + 90) % 180
+        if fill_angle is not None:
+            angle = fill_angle
+        selections.append((layer, polygon, axis, angle, predicted, confidence, stitch))
+    if len(selections) > MAX_REGIONS:
+        raise TooManyRegionsError("SVG tạo hơn 150 vùng. Hãy bớt đối tượng hoặc tăng --min-area-mm2.")
+
+    summary, shapes = [], []
+    for index, (layer, polygon, axis, angle, predicted, confidence, stitch) in enumerate(selections):
+        region_id = index + 1
+        color_bgr = palette[layer.bgr]
+        color = "#{:02X}{:02X}{:02X}".format(*reversed(color_bgr))
+        angle = round(angle, 3) % 180
+        pieces = []
+        if stitch == "RUN":
+            pieces = [{"outline": coordinates(path), "holes": ()}
+                      for path in _vector_run_paths(layer, polygon, axis)]
+            if not pieces:
+                stitch = "TATAMI" if polygon.interiors else "SATIN"
+        if stitch != "RUN":
+            if overlap > 0:
+                # Extend under only touching later fills. The intersection confines
+                # the extension to existing visible paint, including at true holes.
+                seams = [later for other, later, *_, kind in selections[index + 1:]
+                         if kind != "RUN" and palette[other.bgr] != color_bgr
+                         and polygon.boundary.intersection(later.boundary).length > 0.1 / scale]
+                if seams:
+                    polygon = polygon.union(polygon.buffer(overlap).intersection(unary_union(seams)))
+            split_for_pe = getattr(args, "app", None) == "pe-design" and not pes
+            parts = (piece for part in polygons(polygon)
+                     for piece in (_vector_pe_pieces(part) if split_for_pe else (part,)))
+            pieces = [outline(part) for part in parts]
+        for piece in pieces:
+            shapes.append({"region": region_id, "stitch": stitch, "color": color, **piece, "angle": angle})
+        row = {"region": region_id, "prediction": predicted, "score": round(confidence, 3),
+               "applied": stitch, "color": color, "shapes": len(pieces)}
+        if stitch == "RUN" and pes:
+            row["fill_geometry"] = [{**outline(polygon), "angle": angle}]
+        summary.append(row)
+    if not shapes:
+        raise ArtworkError("no_regions", "Không tìm thấy vùng SVG đủ lớn.")
+    if not (getattr(args, "plan", False) or getattr(args, "export_pes", None)):
+        points = sum(len(shape["outline"]) + sum(map(len, shape["holes"])) for shape in shapes)
+        if len(shapes) > 350 or points > 10000:
+            raise ValueError("Artwork có quá nhiều điểm để vẽ. Hãy bớt màu hoặc tăng --min-area-mm2.")
+    return shapes, {"image": args.image.name, "width_mm": args.width_mm, "height_mm": round(height_mm, 2),
+                    "colors": len({shape["color"] for shape in shapes}), "regions": summary,
+                    "simplified": len(set(palette.values())) < len(palette)}
