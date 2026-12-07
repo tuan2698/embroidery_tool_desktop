@@ -2,6 +2,8 @@
 
 **Own-machine evaluation only (owner scope decision, 2026-12-07). Commercial gate FAIL / DEFERRED by owner — not waived.** The offline Windows x64 package uses CPython 3.13 x64. [package.py](../winforms/package.py) verifies the base archive and each wheel against [runtime-windows-x64.json](../winforms/runtime-windows-x64.json), forbids excluding any license/notice/metadata path, preserves upstream distribution notices verbatim, and runs [runtime_audit.py](../winforms/runtime_audit.py) over the assembled ZIP to enforce zero forbidden native binaries and complete x64 PE import closure. The [download lock](../winforms/requirements-windows-x64.txt) pins wheel hashes and selects no extras. The runtime excludes the optional Shapely/GEOS adapter, excludes OpenCV's optional LGPL FFmpeg videoio plugin DLL, and excludes customer-supplied thread catalogs. Commercial packaging (`--commercial`) remains blocked until the owner explicitly resumes external/commercial release preparation and completes all pending approvals below.
 
+The later Windows x64 evaluation used the `5369191` test build with the local image-import fix. It exercised the app, PES readback, native PE-DESIGN and format round-trips. [Windows evaluation and open quality findings](NGHIEM_THU_WINDOWS_PHASE_ABC.md).
+
 ## 0. Owner scope decision & Phase C gate status (`0616fd610b604ee547f1f5c9212a600957bf3f3e`)
 
 | Gate | Status | Notes & evidence |

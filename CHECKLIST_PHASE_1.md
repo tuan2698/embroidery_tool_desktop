@@ -1,11 +1,13 @@
 # Kết quả nghiệm thu thực tế trên Windows (Phase 1 → Phase 4)
 
-**Trạng thái cập nhật · 07/12/2026 (Track 1 = `PASS` trên nhánh `ao/stitch-quality-guard/phase-a-b`).** Sau khi ghi nhận 3 lỗi nghiệm thu thực tế trên Windows (`QA-01`, `QA-02`, `QA-03`), team đã hoàn tất nâng cấp Stitch Engine (Phase A) và cổng cách ly bản quyền Clean-Room (Phase B), được Reviewer độc lập xác nhận **`PASS` 100% Track 1** (đọc lại trực tiếp bằng `pyembroidery` + 145/145 test Python/C# đạt). Danh mục **Track 2 (`HW-01..05`)** giữ nguyên để Chủ dự án chủ động kiểm chứng trên máy Windows & máy thêu thật theo lịch riêng.
+**Mốc Track 1 ngày 07/12/2026 trên nhánh `ao/stitch-quality-guard/phase-a-b`.** Sau khi ghi nhận 3 lỗi nghiệm thu thực tế trên Windows (`QA-01`, `QA-02`, `QA-03`), team đã hoàn tất nâng cấp Stitch Engine (Phase A) và cổng cách ly bản quyền Clean-Room (Phase B). Reviewer độc lập xác nhận **`PASS` 100% Track 1** qua đọc lại trực tiếp bằng `pyembroidery` và 145/145 test Python/C# đạt.
+
+**Đợt chạy lại trên `ao/embroidery-formats-2/root`** ghi nhận kết quả Phase A–B–C cùng lỗi đường chéo ở đầu dê, lỗi phủ má và phạm vi còn chờ máy thêu. [Biên bản và quy trình xử lý](docs/NGHIEM_THU_WINDOWS_PHASE_ABC.md).
 
 > [!NOTE]
-> **Kết luận nghiệm thu hiện tại:**
+> **Kết luận Track 1 trước đợt chạy lại**
 > - **Track 1 (Kiểm chứng tự động & mô phỏng trên máy dev): `PASS` 100%** — Đạt triệt để `QA-01` (0 `TRIM` Underlay→Cover ở mọi góc `0°..165°`, giảm **91.4%** tổng số `TRIM` từ `198 → 17` trên bộ 5 mẫu benchmark), `QA-02` (khớp đủ 6 preset vải V2 trong sai số `±0.0023 mm`, Double Underlay tự động từ `≥ 25 mm²`, độ phủ lõi sợi `0.35 mm` đạt **100.00%**), `QA-03` (chồng mép tiếp giáp `+0.60..+0.70 mm ≥ 0.40 mm`, rò lỗ `0.0%`, `0` mũi dài 0, `max_stitch ≤ 6.512 mm ≤ 6.8 mm`), cùng Satin cong Medial Axis (`178.1°`) và Staggered Auto-Split (`8.0 mm`). Được phép chuyển tiếp sang các Phase tiếp theo.
-> - **Track 2 (Thêu vải thật & cài đặt Windows sạch — `HW-01..05`): `PENDING` (Không chặn tiến độ code).**
+> - **Track 2** có trạng thái chi tiết theo từng ca `HW-01..05` ở mục 4.
 
 ## 1. Kết quả nghiệm thu thực tế trên Windows (Đợt 1) & Trạng thái khắc phục Track 1
 
@@ -22,7 +24,7 @@
 | **Khởi chạy WinForms & phân tích offline trên Windows** (`W01–W06`, `W09–W10`) | **Đạt chức năng cơ bản (Cần nâng cấp UI)** | Mở được `MauTheu.exe`, chọn PNG/SVG, phân tích và xuất PES trên Windows. Tuy nhiên giao diện WinForms hiện tại chưa đủ chỉn chu để phát hành thương mại → xem [THIẾT KẾ GIAO DIỆN & UI ENGINE](THIET_KE_GIAO_DIEN_WINFORMS.md). |
 | **Chất lượng đường kim, mũi lót, độ dày và độ khít bố cục** | **PASS Track 1 (`QA-01`, `QA-02`, `QA-03`)** | Đã sửa triệt để trong `pes_export.py`, `native_shapes.py`, `approved_drawing.py`, `ve_theu.py`, và C# `FabricCatalog`/`DrawingService`/`PythonPreviewEngine`; đạt 11/11 test `tests/test_qa_track1.py` (đọc lại trực tiếp qua `pyembroidery`). Chờ chủ dự án kiểm chứng vải thật ở Track 2 (`HW-01`, `HW-02`). |
 | **Cổng cách ly bản quyền Clean-Room (Phase B)** | **PASS Track 1** | Đã khóa sổ `corpus_quarantine/legacy_407_sha256.json` (`407` hash duy nhất / `529` file gốc giữ nguyên không xóa), thiết lập `corpus_commercial/manifest.json` sạch, cổng chặn tự động `train_model.py`/`model_bundle.py`/`winforms/package.py` (`8/8` test `tests/test_clean_room_guard.py` PASS), `0` phụ thuộc `GPL/AGPL/NC/SA` (`$0`). |
-| **Vẽ 1 nút vào PE-DESIGN 11** | **Đạt bước chuyển mẫu (Chờ `HW-03`)** | Đã thêm được mẫu vào thiết kế đang mở trên PE-DESIGN 11; chủ dự án sẽ kiểm tra lại cùng bộ sinh mũi V2 ở mục `HW-03`. |
+| **Vẽ 1 nút vào PE-DESIGN 11** | **Đạt `HW-03` trong đợt chạy lại** | Đã thêm mẫu vào một bản sao có nội dung sẵn, lưu và mở lại trên PE-DESIGN 11.4. |
 | **Vẽ 1 nút vào Wilcom e2** | **Chưa nghiệm thu (Tách khỏi điều kiện chặn v1)** | Wilcom e2 không còn được hỗ trợ chính thức trên Windows 10/11 và dễ gặp chặn UIPI; xem phương án xử lý đa định dạng file ở [Hỗ trợ đa định dạng file thêu](docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md). |
 | **Bộ test tự động macOS/Windows (C# + Python)** | **PASS 100% (`145/145` test)** | `tests/`: **53/53 PASS** (gồm `test_qa_track1.py` 11/11 + `test_clean_room_guard.py` 8/8 + `test_pes_quality.py` + `test_model_pipeline.py` + `test_resize_analysis.py` + regression); `winforms/tests/`: **14/14 PASS**; `dotnet test winforms/MauTheu.slnx`: **78/78 PASS** (`0` warning, `0` skipped). |
 
@@ -46,9 +48,9 @@ Worker & Reviewer đã kiểm chứng định lượng tự động các mốc d
 
 Danh mục dưới đây được tách riêng để **Chủ dự án chủ động kiểm tra trên máy Windows & máy thêu thật theo lịch riêng** (team dev/AI không cần chờ danh mục này mới làm tiếp các tính năng khác):
 
-- [ ] **HW-01 · Soi Stitch Simulator trên PE-DESIGN 11 / TrueSizer (Windows):** Tua lại vùng thân/nền có lỗ để xác nhận lớp lót chạy trước → mũi phủ chạy xuyên suốt 1 chiều, không cắt chỉ lung tung (`QA-01`).
+- [ ] **HW-01 · Soi Stitch Simulator trên PE-DESIGN 11 / TrueSizer (Windows).** Đã chạy hết mẫu SVG có lỗ trên PE-DESIGN 11.4 và giữ lỗ trống. Ca đường chéo qua đầu dê đã rà soát lệnh PES và còn chờ đối chiếu trên vải. [Ca `2.png`](docs/NGHIEM_THU_WINDOWS_PHASE_ABC.md#ca-tái-hiện-đường-chéo-ở-đầu-dê).
 - [ ] **HW-02 · Thêu thật Swatch Cotton (`SW-01`), Polo (`SW-02`), Jersey (`SW-03`):** Kiểm tra mặt vải thật sau tháo khung về độ dày kín (`QA-02`), độ khít giữa các mảng màu không lòi vải (`QA-03`), độ phẳng không nhăn và không đứt chỉ.
-- [ ] **HW-03 · Thử nút Vẽ 1-click trên PE-DESIGN 11 (Windows):** Kiểm tra thêm mẫu vào thiết kế đang mở có nội dung sẵn và lưu mở lại.
+- [x] **HW-03 · Vẽ một nút trên PE-DESIGN 11 (Windows).** Đã thêm mẫu vào bản sao có nội dung sẵn, sau đó lưu và mở lại thành công với 18.468 mũi. [Biên bản Windows](docs/NGHIEM_THU_WINDOWS_PHASE_ABC.md#phần-nghiệm-thu-máy-thật).
 - [ ] **HW-04 · Thử file đa định dạng trên máy thêu xưởng (`.DST`+`.EDR`, `.PES`, `.JEF`, `.U01`):** Nạp USB trực tiếp vào máy thêu thật xem đúng khung, đúng thứ tự dừng đổi chỉ và phiếu thêu PDF.
 - [ ] **HW-05 · Thử bộ cài `MauTheu-Setup-x64.exe` trên Windows 10/11 sạch (ngắt mạng):** Cài 1-click, kích hoạt key Ed25519 offline, kiểm tra DPI 100%/125%/150% và nâng cấp Delta Velopack.
 
