@@ -49,16 +49,16 @@
     <value>&amp;Change image…</value>
   </data>
   <data name="DropHint" xml:space="preserve">
-    <value>Drop one PNG or SVG here.</value>
+    <value>Drop one artwork file here.</value>
   </data>
   <data name="DropError" xml:space="preserve">
-    <value>Drop a single PNG or SVG file.</value>
+    <value>Drop a single supported artwork file.</value>
   </data>
   <data name="DialogTitle" xml:space="preserve">
     <value>Choose source artwork</value>
   </data>
   <data name="DialogFilter" xml:space="preserve">
-    <value>PNG or SVG artwork (*.png;*.svg)|*.png;*.svg</value>
+    <value>Artwork files</value>
   </data>
   <data name="Target" xml:space="preserve">
     <value>&amp;Target software</value>
@@ -331,7 +331,7 @@
     <value>Preview stitch</value>
   </data>
   <data name="ImageFormat" xml:space="preserve">
-    <value>Choose a PNG or SVG file.</value>
+    <value>Choose a supported artwork file.</value>
   </data>
   <data name="ImageMissing" xml:space="preserve">
     <value>Could not find “{0}”. Choose the file again.</value>
@@ -671,5 +671,94 @@
   </data>
   <data name="ExportPeFailure" xml:space="preserve">
     <value>Could not save the PE-DESIGN outlines.</value>
+  </data>
+  <data name="FileMenu" xml:space="preserve">
+    <value>&amp;File</value>
+  </data>
+  <data name="OpenDocument" xml:space="preserve">
+    <value>&amp;Open artwork or embroidery…</value>
+  </data>
+  <data name="SaveProjectDocument" xml:space="preserve">
+    <value>Save project…</value>
+  </data>
+  <data name="OpenGeneratedStitches" xml:space="preserve">
+    <value>Open generated stitches…</value>
+  </data>
+  <data name="ExportOutlineDocument" xml:space="preserve">
+    <value>Export SVG outlines…</value>
+  </data>
+  <data name="WilcomHandoff" xml:space="preserve">
+    <value>Wilcom workflow</value>
+  </data>
+  <data name="WilcomHandoffText" xml:space="preserve">
+    <value>In Wilcom, export an EMB design as DST or PES before opening it here. For Wilcom, use DST with EDR or PES v6 for stitches, and SVG for editable outlines.</value>
+  </data>
+  <data name="SupportedDocuments" xml:space="preserve">
+    <value>Supported files</value>
+  </data>
+  <data name="AssignThread" xml:space="preserve">
+    <value>Assign color…</value>
+  </data>
+  <data name="MoveBlockUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="MoveBlockDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="RemoveJump" xml:space="preserve">
+    <value>Remove jump</value>
+  </data>
+  <data name="RedigitizeBlock" xml:space="preserve">
+    <value>Estimate regions</value>
+  </data>
+  <data name="ExportMachineDocument" xml:space="preserve">
+    <value>Export stitches…</value>
+  </data>
+  <data name="ProductionSheetDocument" xml:space="preserve">
+    <value>Production PDF…</value>
+  </data>
+  <data name="IndustrialMode" xml:space="preserve">
+    <value>Industrial stitches</value>
+  </data>
+  <data name="ColoredMode" xml:space="preserve">
+    <value>Colored stitches</value>
+  </data>
+  <data name="OrderedBlocks" xml:space="preserve">
+    <value>Stitch blocks in sewing order</value>
+  </data>
+  <data name="JumpList" xml:space="preserve">
+    <value>Jumps in selected block</value>
+  </data>
+  <data name="RegionEstimate" xml:space="preserve">
+    <value>{0} · {1} paths · {2} rings</value>
+  </data>
+  <data name="MachineStatistics" xml:space="preserve">
+    <value>{0:N0} stitches · {1:N0} jumps · {2:N0} trims · {3:N0} stops · {4:0.##} × {5:0.##} mm · Hoop {6}</value>
+  </data>
+  <data name="UnknownHoop" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="UnknownThread" xml:space="preserve">
+    <value>Unassigned color</value>
+  </data>
+  <data name="NeedleNumber" xml:space="preserve">
+    <value>Needle {0}</value>
+  </data>
+  <data name="CompanionFormat" xml:space="preserve">
+    <value>Companion thread colors</value>
+  </data>
+  <data name="NoCompanion" xml:space="preserve">
+    <value>No companion file</value>
+  </data>
+  <data name="ConfirmLossy" xml:space="preserve">
+    <value>{0}
+
+Allow these changes and export?</value>
+  </data>
+  <data name="PickNewOutput" xml:space="preserve">
+    <value>Choose a new output file name.</value>
+  </data>
+  <data name="ArtworkSizeLimit" xml:space="preserve">
+    <value>The artwork is empty or exceeds the 128 MiB project limit.</value>
   </data>
 </root>

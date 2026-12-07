@@ -528,13 +528,18 @@ class CleanRoomGuardTests(unittest.TestCase):
 
         wheel_sha = digest(mit_wheel.read_bytes())
         out_zip = self.root / "out" / "commercial.zip"
+        runtime_manifest = self.root / "runtime-manifest.json"
+        runtime_lock = {"baseRuntimeSha256": digest(runtime_zip.read_bytes()), "wheels": []}
+        runtime_manifest.write_bytes(json_bytes(runtime_lock))
 
-        with mock.patch.object(pkg, "PYEMBROIDERY_WHEEL_SHA256", wheel_sha):
+        with (mock.patch.object(pkg, "PYEMBROIDERY_WHEEL_SHA256", wheel_sha),
+              mock.patch.object(pkg, "RUNTIME_MANIFEST", runtime_manifest)):
             # 1. Clean commercial package succeeds
             pkg.main([
                 "--publish-dir", str(publish_dir),
                 "--runtime-zip", str(runtime_zip),
                 "--pyembroidery-wheel", str(mit_wheel),
+                "--phase-c-wheel-dir", str(self.root),
                 "--dotnet-root", str(dotnet_dir),
                 "--output", str(out_zip),
                 "--commercial",
@@ -560,6 +565,7 @@ class CleanRoomGuardTests(unittest.TestCase):
                         "--publish-dir", str(publish_dir),
                         "--runtime-zip", str(runtime_zip),
                         "--pyembroidery-wheel", str(mit_wheel),
+                        "--phase-c-wheel-dir", str(self.root),
                         "--dotnet-root", str(dotnet_dir),
                         "--output", str(self.root / "out" / "blocked-legacy.zip"),
                         "--commercial",
@@ -580,6 +586,7 @@ class CleanRoomGuardTests(unittest.TestCase):
                     "--publish-dir", str(publish_dir),
                     "--runtime-zip", str(runtime_zip),
                     "--pyembroidery-wheel", str(mit_wheel),
+                    "--phase-c-wheel-dir", str(self.root),
                     "--dotnet-root", str(dotnet_dir),
                     "--output", str(blocked_zip),
                     "--commercial",
@@ -590,6 +597,11 @@ class CleanRoomGuardTests(unittest.TestCase):
                 ])
             self.assertFalse(blocked_zip.exists())
             smuggled.unlink()
+
+            runtime_lock["wheels"] = [{"commercialPending": "native component license is pending"}]
+            runtime_manifest.write_bytes(json_bytes(runtime_lock))
+            with self.assertRaisesRegex(ValueError, "commercial dependency approval is pending"):
+                pkg.runtime_manifest(runtime_zip, self.root, commercial=True)
 
     def test_corpus_commercial_template_manifest_and_readme_contract(self):
         manifest_path = ROOT / "corpus_commercial" / "manifest.json"

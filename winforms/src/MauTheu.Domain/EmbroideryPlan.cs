@@ -108,10 +108,8 @@ public sealed class PreviewRequest
         ArgumentException.ThrowIfNullOrWhiteSpace(artworkPath);
         if (!Enum.IsDefined(software))
             throw new ArgumentOutOfRangeException(nameof(software));
-        string extension = Path.GetExtension(artworkPath);
-        if (!extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
-            && !extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Hãy chọn ảnh PNG hoặc SVG.", nameof(artworkPath));
+        if (!FormatCapabilities.IsArtwork(artworkPath))
+            throw new ArgumentException("Choose a supported artwork file.", nameof(artworkPath));
         if (widthMm is <= 0 or > 400)
             throw new ArgumentOutOfRangeException(nameof(widthMm), "Chiều rộng phải lớn hơn 0 và tối đa 400 mm.");
         if (stitchOverride is { } stitch && !Enum.IsDefined(stitch))

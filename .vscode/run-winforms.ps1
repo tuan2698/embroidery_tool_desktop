@@ -40,9 +40,10 @@ $debugRunner = Join-Path $debugOutput 'runner'
 Copy-Item -LiteralPath $packagedRunner -Destination $debugOutput -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $workspace 'HUONG_DAN_WINDOWS.md') -Destination $debugOutput -Force
 
-$runnerSources = @('ve_theu.py', 'approved_drawing.py', 'mau_theu.py', 'native_shapes.py', 'stitch_engine.py', 'windows_apps.py', 'pes_export.py')
+$runnerSources = @('ve_theu.py', 'approved_drawing.py', 'mau_theu.py', 'native_shapes.py', 'stitch_engine.py', 'windows_apps.py', 'pes_export.py', 'artwork_import.py', 'embroidery_codec.py')
 foreach ($source in $runnerSources) {
     Copy-Item -LiteralPath (Join-Path $workspace $source) -Destination $debugRunner -Force
 }
+Copy-Item -LiteralPath (Join-Path $workspace 'embroidery_formats') -Destination $debugRunner -Recurse -Force
 $model = Join-Path $workspace 'models\loai-mui.json.gz'
 Copy-Item -LiteralPath $model -Destination (Join-Path $debugRunner 'models') -Force

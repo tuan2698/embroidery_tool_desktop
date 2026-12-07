@@ -47,6 +47,7 @@ internal sealed class SetupPanel : UserControl
     private bool stopping;
     private string? pesStopKey;
     private string? artwork;
+    private FabricPreset? restoredFabric;
 
     internal event Action<string>? ArtworkPicked;
     internal event Action<string>? ArtworkRejected;
@@ -59,7 +60,7 @@ internal sealed class SetupPanel : UserControl
     internal bool TargetChosen { get; private set; }
     internal void ChooseTarget(TargetSoftware software) => target.SelectedIndex = (int)software;
     internal decimal DesignWidth => width.Value;
-    internal FabricPreset? Fabric => fabric.SelectedIndex >= 0 ? FabricCatalog.TrialPresets[fabric.SelectedIndex] : null;
+    internal FabricPreset? Fabric => restoredFabric ?? (fabric.SelectedIndex >= 0 ? FabricCatalog.TrialPresets[fabric.SelectedIndex] : null);
     internal StitchKind? StitchOverride => stitch.SelectedIndex switch
     {
         1 => StitchKind.Tatami, 2 => StitchKind.Satin, 3 => StitchKind.Run, _ => null
@@ -152,7 +153,11 @@ internal sealed class SetupPanel : UserControl
             UpdateContext();
             InputChanged?.Invoke();
         };
-        fabric.SelectedIndexChanged += (_, _) => Changed();
+        fabric.SelectedIndexChanged += (_, _) =>
+        {
+            if (!translating) restoredFabric = null;
+            Changed();
+        };
         width.ValueChanged += (_, _) => Changed();
         stitch.SelectedIndexChanged += (_, _) => Changed();
         customAngle.CheckedChanged += (_, _) => Changed();
@@ -306,13 +311,29 @@ internal sealed class SetupPanel : UserControl
         tips.SetToolTip(analyze, Ui.Text(pesStopKey ?? (busy ? "StopTip" : "AnalyzeTip")));
     }
 
-    private static bool IsArtwork(string path) => Path.GetExtension(path).ToLowerInvariant() is ".png" or ".svg";
+    internal void RestoreSettings(ObjectProjectSettings project)
+    {
+        translating = true;
+        TargetChosen = true;
+        target.SelectedIndex = (int)project.Target;
+        UpdateStitchNames();
+        width.Value = Math.Clamp(project.WidthMm, width.Minimum, width.Maximum);
+        fabric.SelectedIndex = Array.FindIndex(FabricCatalog.TrialPresets.ToArray(), item => item.Id == project.Fabric?.Id);
+        restoredFabric = project.Fabric;
+        stitch.SelectedIndex = project.StitchOverride switch { StitchKind.Tatami => 1, StitchKind.Satin => 2, StitchKind.Run => 3, _ => 0 };
+        customAngle.Checked = project.AngleOverride.HasValue;
+        if (project.AngleOverride is { } fixedAngle) angle.Value = Math.Min(angle.Maximum, fixedAngle);
+        translating = false;
+        UpdateContext();
+    }
+
+    private static bool IsArtwork(string path) => FormatCapabilities.IsArtwork(path);
 
     private void Browse()
     {
         using OpenFileDialog dialog = new()
         {
-            Title = Ui.Text("DialogTitle"), Filter = Ui.Text("DialogFilter"),
+            Title = Ui.Text("DialogTitle"), Filter = $"{Ui.Text("DialogFilter")}|{FormatCapabilities.ArtworkPattern}",
             CheckFileExists = true, Multiselect = false
         };
         if (dialog.ShowDialog(this) == DialogResult.OK)

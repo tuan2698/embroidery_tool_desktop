@@ -49,16 +49,16 @@
     <value>Đổ&amp;i ảnh…</value>
   </data>
   <data name="DropHint" xml:space="preserve">
-    <value>Kéo một ảnh PNG hoặc SVG vào đây.</value>
+    <value>Kéo một tệp ảnh vào đây.</value>
   </data>
   <data name="DropError" xml:space="preserve">
-    <value>Hãy thả một tệp PNG hoặc SVG.</value>
+    <value>Hãy thả một tệp ảnh được hỗ trợ.</value>
   </data>
   <data name="DialogTitle" xml:space="preserve">
     <value>Chọn ảnh gốc</value>
   </data>
   <data name="DialogFilter" xml:space="preserve">
-    <value>Ảnh PNG hoặc SVG (*.png;*.svg)|*.png;*.svg</value>
+    <value>Tệp ảnh</value>
   </data>
   <data name="Target" xml:space="preserve">
     <value>&amp;Phần mềm đích</value>
@@ -331,7 +331,7 @@
     <value>Mũi xem trước</value>
   </data>
   <data name="ImageFormat" xml:space="preserve">
-    <value>Hãy chọn tệp PNG hoặc SVG.</value>
+    <value>Hãy chọn một tệp ảnh được hỗ trợ.</value>
   </data>
   <data name="ImageMissing" xml:space="preserve">
     <value>Không tìm thấy “{0}”. Hãy chọn lại tệp.</value>
@@ -671,5 +671,94 @@
   </data>
   <data name="ExportPeFailure" xml:space="preserve">
     <value>Không lưu được biên dạng PE-DESIGN.</value>
+  </data>
+  <data name="FileMenu" xml:space="preserve">
+    <value>&amp;Tệp</value>
+  </data>
+  <data name="OpenDocument" xml:space="preserve">
+    <value>&amp;Mở ảnh hoặc file thêu…</value>
+  </data>
+  <data name="SaveProjectDocument" xml:space="preserve">
+    <value>Lưu dự án…</value>
+  </data>
+  <data name="OpenGeneratedStitches" xml:space="preserve">
+    <value>Mở mũi thêu đã tạo…</value>
+  </data>
+  <data name="ExportOutlineDocument" xml:space="preserve">
+    <value>Xuất đường bao SVG…</value>
+  </data>
+  <data name="WilcomHandoff" xml:space="preserve">
+    <value>Quy trình Wilcom</value>
+  </data>
+  <data name="WilcomHandoffText" xml:space="preserve">
+    <value>Trong Wilcom, hãy xuất mẫu EMB sang DST hoặc PES trước khi mở ở đây. Để đưa mẫu vào Wilcom, dùng DST kèm EDR hoặc PES v6 cho mũi thêu, và SVG cho đường bao chỉnh sửa.</value>
+  </data>
+  <data name="SupportedDocuments" xml:space="preserve">
+    <value>Tệp được hỗ trợ</value>
+  </data>
+  <data name="AssignThread" xml:space="preserve">
+    <value>Gán màu…</value>
+  </data>
+  <data name="MoveBlockUp" xml:space="preserve">
+    <value>Chuyển lên</value>
+  </data>
+  <data name="MoveBlockDown" xml:space="preserve">
+    <value>Chuyển xuống</value>
+  </data>
+  <data name="RemoveJump" xml:space="preserve">
+    <value>Bỏ mũi nhảy</value>
+  </data>
+  <data name="RedigitizeBlock" xml:space="preserve">
+    <value>Ước tính vùng</value>
+  </data>
+  <data name="ExportMachineDocument" xml:space="preserve">
+    <value>Xuất mũi thêu…</value>
+  </data>
+  <data name="ProductionSheetDocument" xml:space="preserve">
+    <value>Phiếu thêu PDF…</value>
+  </data>
+  <data name="IndustrialMode" xml:space="preserve">
+    <value>Mũi thêu công nghiệp</value>
+  </data>
+  <data name="ColoredMode" xml:space="preserve">
+    <value>Mũi thêu có màu</value>
+  </data>
+  <data name="OrderedBlocks" xml:space="preserve">
+    <value>Khối mũi theo thứ tự thêu</value>
+  </data>
+  <data name="JumpList" xml:space="preserve">
+    <value>Mũi nhảy trong khối đã chọn</value>
+  </data>
+  <data name="RegionEstimate" xml:space="preserve">
+    <value>{0} · {1} đường · {2} vòng</value>
+  </data>
+  <data name="MachineStatistics" xml:space="preserve">
+    <value>{0:N0} mũi · {1:N0} nhảy · {2:N0} cắt chỉ · {3:N0} dừng · {4:0.##} × {5:0.##} mm · Khung {6}</value>
+  </data>
+  <data name="UnknownHoop" xml:space="preserve">
+    <value>chưa rõ</value>
+  </data>
+  <data name="UnknownThread" xml:space="preserve">
+    <value>Chưa gán màu</value>
+  </data>
+  <data name="NeedleNumber" xml:space="preserve">
+    <value>Kim {0}</value>
+  </data>
+  <data name="CompanionFormat" xml:space="preserve">
+    <value>Tệp màu chỉ đi kèm</value>
+  </data>
+  <data name="NoCompanion" xml:space="preserve">
+    <value>Không dùng tệp màu</value>
+  </data>
+  <data name="ConfirmLossy" xml:space="preserve">
+    <value>{0}
+
+Chấp nhận các thay đổi và xuất tệp?</value>
+  </data>
+  <data name="PickNewOutput" xml:space="preserve">
+    <value>Hãy chọn tên tệp xuất mới.</value>
+  </data>
+  <data name="ArtworkSizeLimit" xml:space="preserve">
+    <value>Ảnh trống hoặc vượt giới hạn dự án 128 MiB.</value>
   </data>
 </root>

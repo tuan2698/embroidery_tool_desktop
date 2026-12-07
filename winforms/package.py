@@ -2,9 +2,9 @@
 
 import argparse
 from email.parser import Parser
-from hashlib import sha256
+from hashlib import file_digest
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import struct
 import sys
@@ -19,12 +19,14 @@ from model_bundle import (DEFAULT_QUARANTINE_PATH, RUN, digest, load_quarantine_
 
 RUNNER_FILES = (
     "ve_theu.py", "approved_drawing.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py",
-    "windows_apps.py", "pes_export.py",
+    "windows_apps.py", "pes_export.py", "artwork_import.py", "embroidery_codec.py",
 )
 DOCS = (
     "vi_du.png", "KE_HOACH_WINFORMS.md", "HUONG_DAN_VAI_VA_MUI.md",
     "HUONG_DAN_WINDOWS.md", "HUONG_DAN_RUN_BUILD_DEBUG.md", "CHECKLIST_PHASE_1.md",
     "THIET_KE_GIAO_DIEN_WINFORMS.md", "REVIEWER.md", "docs/THIET_KE_VIEN_VA_VUNG_THEU.md",
+    "docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md", "docs/PHASE_C_RUNTIME_AUDIT.md",
+    "winforms/runtime-windows-x64.json", "winforms/requirements-windows-x64.txt",
 )
 TEST_ARTWORK = ("vi_du.svg", "nhieu-chi-tiet.png", "mau-phang.png", "mau-co-texture.png",
                 "mau-gan-mau.png", "mau-nhieu-mau.png")
@@ -32,6 +34,58 @@ PYEMBROIDERY_VERSION = "1.5.1"
 PYEMBROIDERY_WHEEL_SHA256 = "bdc63706986d42fd80efb3541e0995e452eb071f36bccd9ecb4d07bf33307c79"
 SITE_PACKAGES = "runtime/Lib/site-packages/"
 PYEMBROIDERY_PATHS = ("pyembroidery/", f"pyembroidery-{PYEMBROIDERY_VERSION}.dist-info/")
+RUNTIME_MANIFEST = ROOT / "winforms" / "runtime-windows-x64.json"
+
+
+def checksum(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def runtime_manifest(path, wheel_dir, commercial):
+    manifest = json.loads(RUNTIME_MANIFEST.read_text(encoding="utf-8"))
+    if checksum(path) != manifest["baseRuntimeSha256"]:
+        raise ValueError("Base Windows runtime ZIP does not match the recorded SHA-256.")
+    pending = [wheel["commercialPending"] for wheel in manifest["wheels"] if wheel.get("commercialPending")]
+    if commercial and pending:
+        raise ValueError("Phase C commercial dependency approval is pending: " + "; ".join(pending))
+    for wheel in manifest["wheels"]:
+        path = wheel_dir / wheel["file"]
+        if checksum(path) != wheel["sha256"]:
+            raise ValueError(f"Wheel SHA-256 mismatch: {path.name}.")
+    return manifest["wheels"]
+
+
+def safe_zip_name(name):
+    return (name == PurePosixPath(name).as_posix() and all(part not in {"", ".", ".."} for part in name.split("/"))
+            and not any(char in name for char in ('\\', ':', '\x00')))
+
+
+def copy_wheel(package, path, wheel, quarantine_registry):
+    roots = set(wheel["roots"])
+    with ZipFile(path) as archive:
+        if quarantine_registry is not None:
+            verify_wheel_commercial_license(archive)
+        for entry in archive.infolist():
+            name = entry.filename
+            if entry.is_dir():
+                continue
+            if not safe_zip_name(name):
+                raise ValueError(f"Unsafe wheel entry: {name}.")
+            if name.split("/", 1)[0] in roots:
+                destination = f"runner/{SITE_PACKAGES}{name}"
+            elif wheel.get("dataRoot") and name.startswith(wheel["dataRoot"]):
+                destination = f"runner/runtime/{name.removeprefix(wheel['dataRoot'])}"
+            else:
+                continue
+            write_zip_bytes(package, destination, archive.read(entry), quarantine_registry)
+
+
+def codec_runtime_files():
+    directory = ROOT / "embroidery_formats"
+    # Package executable modules and the curated data/provenance explicitly. Exclude
+    # tests, cached bytecode, and any locally supplied manufacturer catalogs.
+    return sorted((*directory.glob("*.py"), directory / "thread_charts.json", directory / "README.md"))
 
 
 def windows_x64(path):
@@ -90,14 +144,15 @@ def verify_commercial_manifest(manifest_path, model_files, quarantine_path=None)
 
 
 def write_zip_bytes(package, arcname, data, quarantine_registry=None):
+    if not safe_zip_name(arcname) or arcname.casefold() in package.seen_names:
+        raise ValueError(f"Unsafe or duplicate package entry: {arcname}.")
+    package.seen_names.add(arcname.casefold())
     verify_clean_room_bytes(arcname, data, quarantine_registry)
     package.writestr(arcname, data)
 
 
 def write_zip_file(package, source, arcname, quarantine_registry=None):
-    if quarantine_registry is not None:
-        verify_clean_room_bytes(str(arcname), Path(source).read_bytes(), quarantine_registry)
-    package.write(source, arcname)
+    write_zip_bytes(package, Path(arcname).as_posix(), Path(source).read_bytes(), quarantine_registry)
 
 
 def main(argv=None):
@@ -107,6 +162,8 @@ def main(argv=None):
                         default=ROOT / "dist" / "Mau-Theu-Windows-x64-Ve-Truc-Tiep.zip")
     parser.add_argument("--pyembroidery-wheel", type=Path, required=True,
                         help=f"Wheel PyPI pyembroidery {PYEMBROIDERY_VERSION} để đóng gói offline.")
+    parser.add_argument("--phase-c-wheel-dir", type=Path, required=True,
+                        help="Thư mục wheel Windows x64 CPython 3.13 đã khóa SHA-256.")
     parser.add_argument("--output", type=Path, default=ROOT / "dist" / "Mau-Theu-WinForms-x64.zip")
     parser.add_argument("--dotnet-root", type=Path, help="Thư mục SDK .NET với LICENSE.txt và ThirdPartyNotices.txt")
     parser.add_argument("--model-run", type=Path, help="Thư mục lần train có run.json để đóng gói model ứng viên.")
@@ -149,8 +206,13 @@ def main(argv=None):
         parser.error("Chưa có ZIP bộ chạy gốc. Chọn file qua --runtime-zip.")
     if not args.pyembroidery_wheel.is_file():
         parser.error("Chưa có wheel pyembroidery. Chọn file qua --pyembroidery-wheel.")
-    if sha256(args.pyembroidery_wheel.read_bytes()).hexdigest() != PYEMBROIDERY_WHEEL_SHA256:
+    if checksum(args.pyembroidery_wheel) != PYEMBROIDERY_WHEEL_SHA256:
         parser.error(f"Wheel pyembroidery {PYEMBROIDERY_VERSION} sai SHA-256.")
+    try:
+        locked_wheels = runtime_manifest(args.runtime_zip, args.phase_c_wheel_dir, args.commercial)
+    except (OSError, ValueError, KeyError) as error:
+        parser.error(str(error))
+    replaced = {root.casefold() for wheel in locked_wheels for root in wheel.get("replaceBaseRoots", [])}
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_suffix(".zip.tmp")
@@ -158,6 +220,7 @@ def main(argv=None):
         with (ZipFile(args.runtime_zip) as runner,
               ZipFile(args.pyembroidery_wheel) as wheel,
               ZipFile(temporary, "w", ZIP_DEFLATED, compresslevel=5) as package):
+            package.seen_names = set()
             if args.commercial:
                 verify_wheel_commercial_license(wheel)
             runtime = [name for name in runner.namelist() if name.startswith("runtime/") and not name.endswith("/")]
@@ -171,12 +234,18 @@ def main(argv=None):
                 if source.is_file() and source.suffix.lower() != ".pdb":
                     write_zip_file(package, source, source.relative_to(args.publish_dir), quarantine_registry)
             for name in runtime:
+                if name.startswith(SITE_PACKAGES) and name.removeprefix(SITE_PACKAGES).split("/", 1)[0].casefold() in replaced:
+                    continue
                 write_zip_bytes(package, f"runner/{name}", runner.read(name), quarantine_registry)
             for name in wheel.namelist():
                 if name.startswith(PYEMBROIDERY_PATHS) and not name.endswith("/"):
                     write_zip_bytes(package, f"runner/{SITE_PACKAGES}{name}", wheel.read(name), quarantine_registry)
+            for dependency in locked_wheels:
+                copy_wheel(package, args.phase_c_wheel_dir / dependency["file"], dependency, quarantine_registry)
             for name in RUNNER_FILES:
                 write_zip_file(package, ROOT / name, f"runner/{name}", quarantine_registry)
+            for source in codec_runtime_files():
+                write_zip_file(package, source, f"runner/embroidery_formats/{source.name}", quarantine_registry)
             for name, data in model_files.items():
                 write_zip_bytes(package, f"runner/models/{name}", data, quarantine_registry)
             for name in DOCS:
@@ -184,7 +253,7 @@ def main(argv=None):
                     write_zip_file(package, ROOT / name, name, quarantine_registry)
             if not args.commercial:
                 for name in TEST_ARTWORK:
-                    package.write(ROOT / "winforms/tests/MauTheu.Tests/fixtures" / name, name)
+                    write_zip_file(package, ROOT / "winforms/tests/MauTheu.Tests/fixtures" / name, name)
             for name in notices:
                 write_zip_file(package, sdk / name, f"licenses/dotnet/{name}", quarantine_registry)
         temporary.replace(args.output)

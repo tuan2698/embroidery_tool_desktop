@@ -23,7 +23,8 @@ internal static class Program
             Trace.Listeners.Add(log);
             Trace.AutoFlush = true;
         }
-        try { System.Windows.Forms.Application.Run(new MainForm(new PreviewService(engine), engine, preference, drawing)); }
+        var documents = new EmbroideryDocumentService(new PythonEmbroideryCodec(runner), new ZipEmbroideryProjectStore());
+        try { System.Windows.Forms.Application.Run(new MainForm(new PreviewService(engine), engine, preference, drawing, documents)); }
         finally { if (log is not null) Trace.Listeners.Remove(log); }
     }
 

@@ -44,7 +44,8 @@ Trong ngành thêu vi tính, mọi định dạng file đều thuộc một tron
 | **`.dst`** | Tajima & **90% máy thêu công nghiệp VN** | Có | Stitch blocks / Re-object | Có | **Không** (chỉ `STOP`) | **Bắt buộc hỗ trợ đọc/ghi kèm `.EDR` hoặc `.INF`** + xuất **Phiếu sản xuất PDF (Production Sheet)** in thứ tự màu chỉ cho thợ đứng máy! |
 | **`.jef`** | Janome, Elna | Có | Stitch blocks / Re-object | Có | Có | Ánh xạ tự động sang **bảng chỉ Janome** (`pyembroidery` có sẵn palette). |
 | **`.exp`** | Melco, BERNINA | Có | Stitch blocks / Re-object | Có | Không (hoặc qua `.INF`/`.EDR`) | Hỗ trợ kèm `.INF`/`.EDR` để giữ thứ tự màu khi mở lại. |
-| **`.vp3` / `.vip` / `.hus`** | Husqvarna Viking, Pfaff | Có | Stitch blocks / Re-object | Có | Có | Bảng màu Robison-Anton / Sulky / RGB. |
+| **`.vp3`** | Husqvarna Viking, Pfaff | Có | Stitch blocks / Ước tính vùng | Có, có thể cần xác nhận thay đổi cách biểu diễn jump | RGB | Kiểm tra đọc lại phần di chuyển qua khoảng trống. |
+| **`.hus`** | Husqvarna Viking | Có | Stitch blocks / Ước tính vùng | Chuyển sang định dạng khác | Bảng màu gốc | Thư viện upstream cung cấp bộ đọc. |
 | **`.xxx`** | Singer, Compucon | Có | Stitch blocks / Re-object | Có | Có | RGB / Singer palette. |
 | **`.u01`** | Barudan (máy công nghiệp phổ biến VN) | Có | Stitch blocks / Re-object | Có | Chỉ `STOP` / mã kim | Hỗ trợ lệnh máy Barudan, xuất kèm phiếu màu PDF. |
 | **`.pec` / `.sew` / `.pcs`** | Brother cũ / Janome cũ / Pfaff cũ | Có | Stitch blocks | Có (`PEC`) | Có (bảng giới hạn) | Cảnh báo tự động khi số màu vượt giới hạn định dạng cũ. |
@@ -109,7 +110,15 @@ Khi người dùng chọn định dạng xuất đích trước khi bấm Xuất
   - `StitchBlocks` (danh sách khối mũi thực tế đã giải mã/sinh ra: danh sách điểm `(x, y, cmd)`, màu, mã chỉ hãng, thống kê `StitchCount`, `TrimCount`, `JumpCount`, `BoundsMm`)
   - `FormatCapabilities`: đối tượng mô tả quyền chỉnh sửa của định dạng hiện tại (`CanEditRegionParams`, `HasNativeColors`, `RequiresCompanionColorFile`, `SupportedThreadCharts`, `MaxStitchLengthMm`) → **UI bind trực tiếp vào `FormatCapabilities`** để tự ẩn/hiện control chính xác, không viết `if (ext == ".dst")` rải rác khắp UI!
 
-## 6. Tài liệu tham khảo chuẩn
+## 6. Hành vi Phase C trong WinForms
+
+- **Tệp → Mở ảnh hoặc file thêu** mở ảnh, dự án và file điểm kim. Sau khi phân tích ảnh, **Mở mũi thêu đã tạo** đưa kết quả vào cùng bộ chỉnh mũi. Bộ chỉnh mũi giữ thứ tự khối, gán màu, kiểm tra mũi nhảy và xuất phiếu PDF. Các định dạng đích có mất dữ liệu hoặc thay đổi lệnh máy yêu cầu xác nhận ngay trước khi xuất.
+- **Lưu dự án** ghi ZIP gồm `project.json` phiên bản 1 và `assets/original` nếu có ảnh gốc. Manifest giữ kiểu nguồn, hình học, cài đặt và chỉnh sửa theo vùng, thứ tự/lớp hiển thị, khung, bảng chỉ và khối mũi. Tọa độ mũi là mm tuyệt đối, X sang phải, Y xuống dưới. Giới hạn JSON 64 MiB, ảnh 128 MiB. Ứng dụng vẫn đọc JSON kế hoạch phiên bản 1 và JSON kế hoạch .NET cũ.
+- **Wilcom** nhận mũi từ DST kèm EDR hoặc PES v6, và nhận đường bao để số hóa qua SVG. Với bản gốc EMB, xuất qua Wilcom trước.
+- Khung và màu gốc giữ trạng thái chưa rõ khi nguồn thiếu dữ liệu. Bảng màu hãng và tệp màu đi kèm giữ nguồn thông tin riêng. Ước tính vùng từ khối mũi giữ nguyên lệnh mũi gốc.
+- [Kiểm toán runtime Windows x64 và những quyết định còn mở](PHASE_C_RUNTIME_AUDIT.md).
+
+## 7. Tài liệu tham khảo chuẩn
 
 - [EmbroidePy / pyembroidery — Format Support & API Specification](https://github.com/EmbroidePy/pyembroidery) (MIT License)
 - [Embroidermodder / libembroidery — Format Notes](https://github.com/Embroidermodder/libembroidery)

@@ -6,7 +6,7 @@ using MauTheu.Infrastructure;
 
 namespace MauTheu.WinForms;
 
-internal sealed class MainForm : Form
+internal sealed partial class MainForm : Form
 {
     private readonly PreviewService previewService;
     private readonly PythonDrawingEngine drawingEngine;
@@ -47,12 +47,13 @@ internal sealed class MainForm : Form
     private string? selectedArtworkMessage;
 
     public MainForm(PreviewService previewService, IArtworkPreviewEngine artworkEngine,
-        LanguagePreference languagePreference, PythonDrawingEngine drawingEngine)
+        LanguagePreference languagePreference, PythonDrawingEngine drawingEngine, EmbroideryDocumentService documents)
     {
         this.previewService = previewService;
         this.drawingEngine = drawingEngine;
         this.artworkEngine = artworkEngine;
         this.languagePreference = languagePreference;
+        this.documents = documents;
         split = new RegionSplitContainer(splitter)
         {
             Dock = DockStyle.Fill, Margin = Padding.Empty, FixedPanel = FixedPanel.Panel2,
@@ -84,6 +85,7 @@ internal sealed class MainForm : Form
 
         language.DropDownItems.AddRange([english, vietnamese]);
         settings.DropDownItems.Add(language);
+        ConfigureDocumentMenu();
         menu.Items.Add(settings);
         Controls.Add(menu);
         MainMenuStrip = menu;
@@ -202,6 +204,7 @@ internal sealed class MainForm : Form
         try
         {
             Text = Ui.Text("Title");
+            TranslateDocumentMenu();
             settings.Text = Ui.Text("Settings");
             language.Text = Ui.Text("Language");
             english.Text = Ui.Text("English");
@@ -241,6 +244,12 @@ internal sealed class MainForm : Form
     }
 
     private async void SelectArtwork(string path)
+    {
+        ClearObjectProject();
+        await LoadSourceArtworkAsync(path);
+    }
+
+    private async Task LoadSourceArtworkAsync(string path)
     {
         sourceLoad?.Cancel();
         artworkPath = path;
@@ -374,6 +383,10 @@ internal sealed class MainForm : Form
         string? stopKey = pesOperation is null ? null : exporting ? "ExportStop" : "DrawStop";
         setup.SetBusy(busy, cancelling, stopKey);
         setup.SetOutputAvailable(artworkPath is not null);
+        openDocument.Enabled = !busy && projectOperation is null;
+        saveObjectProject.Enabled = !busy && projectOperation is null && reviewedDrawing is not null;
+        exportObjectOutline.Enabled = !busy && projectOperation is null && reviewedDrawing is not null;
+        openGeneratedStitches.Enabled = exportObjectOutline.Enabled;
         regions.AllowEdits(!busy && reviewedDrawing is not null);
         AcceptButton = busy ? null : setup.DrawButton;
     }
@@ -402,7 +415,7 @@ internal sealed class MainForm : Form
         else
             regionSettings.Clear();
         originalDrawing = new ReviewedDrawing(request, plan);
-        reviewedDrawing = originalDrawing with { Plan = plan.ApplyRegionSettings(regionSettings) };
+        reviewedDrawing = originalDrawing with { Plan = ApplyProjectLayers(plan.ApplyRegionSettings(regionSettings)) };
         preview.SetPlan(reviewedDrawing.Plan);
         regions.SetPlan(reviewedDrawing.Plan, request.Software, request.Fabric);
         preview.SelectRegion(null);
@@ -421,7 +434,7 @@ internal sealed class MainForm : Form
             regionSettings.Remove(id);
         else
             regionSettings[id] = settings;
-        EmbroideryPlan plan = original.Plan.ApplyRegionSettings(regionSettings);
+        EmbroideryPlan plan = ApplyProjectLayers(original.Plan.ApplyRegionSettings(regionSettings));
         reviewedDrawing = review with { Plan = plan };
         regions.SetPlan(plan, review.Request.Software, review.Request.Fabric, keepSelection: true);
         preview.SetPlan(plan);
@@ -727,6 +740,7 @@ internal sealed class MainForm : Form
         if (!e.Cancel)
         {
             closing = true;
+            projectOperation?.Cancel();
             analysis?.Cancel();
             sourceLoad?.Cancel();
         }
@@ -736,6 +750,7 @@ internal sealed class MainForm : Form
     {
         if (disposing)
         {
+            ClearObjectProject();
             if (split.Parent is null) split.Dispose();
             if (stacked.Parent is null) stacked.Dispose();
         }
