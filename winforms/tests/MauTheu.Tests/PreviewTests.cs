@@ -32,6 +32,24 @@ public sealed class PreviewTests
         }, arguments.ToArray());
     }
 
+    [Theory]
+    [InlineData("Cotton", "0.45")]
+    [InlineData("Pique", "0.55")]
+    [InlineData("Terry", "0.65")]
+    public void ProcessArgumentsIncludeInvariantSeamOverlapWhenFabricIsSelected(string fabricId, string expectedOverlap)
+    {
+        using CultureChange culture = new("vi-VN");
+        FabricPreset fabric = FabricCatalog.TrialPresets.Single(preset => preset.Id == fabricId);
+        PreviewRequest request = new("Vải thử 01.svg", TargetSoftware.PeDesign, 80.5m, null, null, fabric);
+        var arguments = PythonPreviewEngine.BuildCommand("runner", request).ArgumentList;
+        Assert.Equal(new[]
+        {
+            "-B", "-X", "utf8", Path.Combine("runner", "ve_theu.py"), request.ArtworkPath, "--json-errors",
+            "--app", "pe-design", "--width-mm", "80.5", "--stitch", "auto", "--plan", "--plan-for-pes",
+            "--seam-overlap-mm", expectedOverlap
+        }, arguments.ToArray());
+    }
+
     [Fact]
     public void DecodePreservesOverrideAndHole()
     {

@@ -140,6 +140,12 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             frame_mm = options is null ? null : new[] { options.FrameWidthMm, options.FrameHeightMm },
             wilcom_angle_only = options?.WilcomAngleOnly,
             tatami_row_spacing_mm = options is null ? review.TatamiRowSpacingMm : null,
+            satin_row_spacing_mm = options is null ? review.SatinRowSpacingMm : null,
+            pull_compensation_mm = options is null ? review.DefaultPullCompensationMm : null,
+            underlay_row_spacing_mm = options is null ? review.UnderlayRowSpacingMm : null,
+            underlay_angle_offset_deg = options is null ? review.UnderlayAngleOffsetDegrees : null,
+            satin_underlay = options is null ? review.SatinUnderlay : null,
+            fabric_id = options is null ? review.Request.Fabric?.Id : null,
             regions = review.Plan.Regions.Select(region => new
             {
                 region = region.Region, shapes = region.ShapeCount,

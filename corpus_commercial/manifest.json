@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "purpose": "commercial",
+  "status": "template-awaiting-phase-e-clean-samples",
+  "acceptance_criteria": "0% quarantined or SA/NC/GPL/AGPL assets; Macro F1 >= 0.90 on human-labelled acceptance holdout; SATIN recall >= 0.92 on 1.2-2.5 mm strokes; >= 10 physically stitched swatch confirmations on fabric.",
+  "quarantine_registry": "../corpus_quarantine/legacy_407_sha256.json",
+  "allowed_licenses": [
+    "CC0-1.0",
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "In-House-Original"
+  ],
+  "forbidden_license_tokens": [
+    "SA",
+    "NC",
+    "GPL",
+    "AGPL",
+    "ShareAlike",
+    "Non-Commercial"
+  ],
+  "samples": []
+}

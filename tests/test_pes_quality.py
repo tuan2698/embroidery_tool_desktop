@@ -1,10 +1,20 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import cv2
 import numpy as np
 
 from native_shapes import Shape, overlap_pes_fills, smooth_fill_seams
-from pes_export import _shape_stitch_paths, _tatami_blocks_mm, _tatami_underlay_paths
+from pes_export import (
+    FABRIC_PRESETS,
+    StitchSettings,
+    _shape_stitch_paths,
+    _tatami_blocks_mm,
+    _tatami_underlay_paths,
+    export_pes,
+    inspect_pes,
+)
 from stitch_engine import visible_pixels
 
 
@@ -93,6 +103,116 @@ class PesQualityTests(unittest.TestCase):
         strip = Shape(2, "TATAMI", "#86A443", ((0, 0), (30, 0), (30, 3), (0, 3)))
         self.assertEqual([], _tatami_underlay_paths(strip))
         self.assertTrue(_shape_stitch_paths(strip, 0.40))
+
+    def test_v2_fabric_presets_and_small_underlay_threshold(self):
+        self.assertEqual({"Cotton", "Pique", "Jersey", "Denim", "Fleece", "Terry"}, set(FABRIC_PRESETS))
+        small_square = Shape(10, "TATAMI", "#2DA44E", ((0, 0), (5.5, 0), (5.5, 5.5), (0, 5.5)), (), angle=0)
+        underlay = _tatami_underlay_paths(small_square)
+        self.assertTrue(underlay)
+
+        rect = Shape(11, "TATAMI", "#0969DA", ((0, 0), (20, 0), (20, 20), (0, 20)), (), angle=0)
+        with tempfile.TemporaryDirectory() as tmp:
+            pes_path = Path(tmp) / "preset.pes"
+            for name, profile in FABRIC_PRESETS.items():
+                with self.subTest(fabric=name):
+                    export_pes([rect], pes_path, fabric_profile=name,
+                               region_settings={11: StitchSettings(underlay=False)})
+                    info = inspect_pes(pes_path)
+                    ys = sorted({a[1] for _, a, b in info["segments"]
+                                 if a[1] == b[1] and abs(a[0] - b[0]) > 1.0})
+                    measured = (ys[-1] - ys[0]) / (len(ys) - 1)
+                    self.assertAlmostEqual(profile.tatami_spacing_mm, measured, delta=0.02)
+                    self.assertEqual(0, info["trims"])
+                    self.assertEqual(0, info["zero_len_stitches"])
+                    self.assertLessEqual(info["max_stitch_mm"], 6.8)
+
+    def test_qa01_edge_travel_zero_trims_around_hole_and_concave_notch(self):
+        sq_hole = Shape(
+            20, "TATAMI", "#1F6FEB",
+            ((0, 0), (30, 0), (30, 30), (0, 30)),
+            (((10, 10), (20, 10), (20, 20), (10, 20)),),
+            angle=0,
+        )
+        c_shape = Shape(
+            21, "TATAMI", "#E5534B",
+            ((0, 0), (26, 0), (26, 8), (8, 8), (8, 18), (26, 18), (26, 26), (0, 26)),
+            (),
+            angle=0,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for label, shape, forbidden in (
+                ("hole", sq_hole, (10.05, 19.95, 10.05, 19.95)),
+                ("c_notch", c_shape, (8.5, 26.0, 8.1, 17.9)),
+            ):
+                with self.subTest(shape=label):
+                    pes_path = Path(tmp) / f"{label}.pes"
+                    export_pes([shape], pes_path, fabric_profile="Cotton")
+                    info = inspect_pes(pes_path)
+                    self.assertEqual(0, info["trims"])
+                    self.assertEqual(0, info["zero_len_stitches"])
+                    self.assertLessEqual(info["max_stitch_mm"], 6.8)
+                    x0, x1, y0, y1 = forbidden
+                    for _, a, b in info["segments"]:
+                        x, y = np.linspace(a, b, 21).T
+                        self.assertFalse(((x > x0) & (x < x1) & (y > y0) & (y < y1)).any())
+
+    def test_qa03_pull_compensation_protects_real_holes(self):
+        sq_hole = Shape(
+            30, "TATAMI", "#1F6FEB",
+            ((0, 0), (30, 0), (30, 30), (0, 30)),
+            (((10, 10), (20, 10), (20, 20), (10, 20)),),
+            angle=0,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            pes_path = Path(tmp) / "terry_hole.pes"
+            export_pes([sq_hole], pes_path, fabric_profile="Terry")
+            info = inspect_pes(pes_path)
+            self.assertEqual(0, info["trims"])
+            self.assertLessEqual(info["bounds_mm"][0], -0.4)
+            self.assertGreaterEqual(info["bounds_mm"][2], 30.4)
+            for _, a, b in info["segments"]:
+                x, y = np.linspace(a, b, 21).T
+                self.assertFalse(((x > 10.05) & (x < 19.95) & (y > 10.05) & (y < 19.95)).any())
+
+    def test_satin_underlay_by_width_and_staggered_auto_split(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for width_mm, mode, min_rails, expect_diag in (
+                (2.2, "auto", 1, False),
+                (3.6, "auto", 2, False),
+                (5.5, "auto", 2, True),
+                (3.6, "double_zigzag", 2, True),
+            ):
+                with self.subTest(width_mm=width_mm, mode=mode):
+                    col = Shape(40, "SATIN", "#112233", ((0, 0), (width_mm, 0), (width_mm, 16), (0, 16)), (), angle=0)
+                    pes_path = Path(tmp) / f"satin_{width_mm}_{mode}.pes"
+                    export_pes([col], pes_path, satin_underlay=mode)
+                    info = inspect_pes(pes_path)
+                    self.assertEqual(0, info["trims"])
+                    self.assertEqual(0, info["zero_len_stitches"])
+                    self.assertLessEqual(info["max_stitch_mm"], 6.8)
+                    first_cover = next(
+                        i for i, (_, a, b) in enumerate(info["segments"])
+                        if a[1] == b[1] and abs(a[0] - b[0]) >= width_mm - 0.2
+                    )
+                    u_segs = info["segments"][:first_cover]
+                    rail_xs = {round(a[0], 1) for _, a, b in u_segs
+                               if abs(a[0] - b[0]) < 0.2 and abs(a[1] - b[1]) >= 0.8}
+                    self.assertGreaterEqual(len(rail_xs), min_rails)
+                    has_diag = any(abs(a[0] - b[0]) >= 0.5 and abs(a[1] - b[1]) >= 0.8 for _, a, b in u_segs)
+                    self.assertEqual(expect_diag, has_diag)
+
+            wide_satin = Shape(41, "SATIN", "#8250DF", ((0, 0), (8.0, 0), (8.0, 20.0), (0, 20.0)), (), angle=0)
+            pes_path = Path(tmp) / "satin_split_8mm.pes"
+            export_pes([wide_satin], pes_path, fabric_profile="Cotton")
+            info = inspect_pes(pes_path)
+            self.assertEqual(0, info["trims"])
+            self.assertEqual(0, info["zero_len_stitches"])
+            self.assertLessEqual(info["max_stitch_mm"], 6.8)
+            split_xs = sorted({
+                round(a[0], 1) for _, a, b in info["segments"]
+                if abs(a[1] - b[1]) <= 0.1 and 2.0 <= a[1] <= 18.0 and 1.0 < a[0] < 7.0
+            })
+            self.assertGreaterEqual(len(split_xs), 3)
 
 
 if __name__ == "__main__":

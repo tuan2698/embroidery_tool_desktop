@@ -58,7 +58,7 @@ def pe_polygons(mask, min_hole_area):
         stack.append((part[:middle + 1, :], dy))
 
 
-def trace_loop(contour, scale, hole=False):
+def trace_loop(contour, scale, hole=False, *, pes=False):
     contour = contour.reshape(-1, 2)
     area_px = cv2.contourArea(contour) if len(contour) >= 3 else 0.0
     if len(contour) < 3 or area_px * scale ** 2 < (MIN_HOLE_AREA_MM2 if hole else 0.04):
@@ -67,7 +67,10 @@ def trace_loop(contour, scale, hole=False):
         return None
     perimeter = cv2.arcLength(contour, True)
     # Cap pixel-space simplification so shrinking to small mm widths does not turn smooth curves blocky.
-    tolerance = min(max(0.6, 0.13 / scale), 1.25, max(0.6, 0.013 * perimeter))
+    if pes:
+        tolerance = min(max(0.45, 0.08 / scale), 0.95, max(0.45, 0.008 * perimeter))
+    else:
+        tolerance = min(max(0.6, 0.13 / scale), 1.25, max(0.6, 0.013 * perimeter))
     simplified = cv2.approxPolyDP(contour, tolerance, True).reshape(-1, 2)
     if len(simplified) < 3:
         simplified = contour
@@ -240,7 +243,8 @@ def _shorten_crowded_stitches(points, scale, min_bank_gap_mm=0.22):
     return out
 
 
-def satin_rails(path, scale, field, radius, *, occupied=None, offset=(0, 0), bounds=None, min_width_mm=1.25):
+def satin_rails(path, scale, field, radius, *, occupied=None, offset=(0, 0), bounds=None,
+                min_width_mm=1.25, step_mm=0.18):
     closed = bool(np.allclose(path[0], path[-1]))
     raw_arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
     total_px = float(raw_arc[-1])
@@ -270,7 +274,7 @@ def satin_rails(path, scale, field, radius, *, occupied=None, offset=(0, 0), bou
     local_r = _gauss_1d(local_r, 0.60 / max(ds_mm, 1e-3), closed=closed)
     width_limit = local_r + 0.25 / scale
 
-    offsets = np.linspace(0, 3.25 / scale, max(3, min(128, math.ceil(13 / scale))))
+    offsets = np.linspace(0, 3.6 / scale, max(3, min(144, math.ceil(14.4 / scale))))
     probe_extra = np.linspace(0.0, 3.0 / scale, 32)
     bx, by = offset
     occupied_f = occupied.astype(np.float32) if occupied is not None else None
@@ -349,7 +353,7 @@ def satin_rails(path, scale, field, radius, *, occupied=None, offset=(0, 0), bou
     u = np.r_[0.0, np.cumsum(step_arc)]
     if u[-1] < 1e-4:
         return np.vstack((r0[:1], r1[:1]))
-    count = max(2, math.ceil(u[-1] * scale / 0.20))
+    count = max(2, math.ceil(u[-1] * scale / step_mm))
     u_new = np.linspace(0.0, u[-1], count + 1)
     r0_s = np.column_stack([np.interp(u_new, u, r0[:, dim]) for dim in range(2)])
     r1_s = np.column_stack([np.interp(u_new, u, r1[:, dim]) for dim in range(2)])
@@ -357,7 +361,7 @@ def satin_rails(path, scale, field, radius, *, occupied=None, offset=(0, 0), bou
     return _shorten_crowded_stitches(stitches, scale)
 
 
-def satin_route(mask, scale, *, occupied=None, offset=(0, 0), bounds=None, min_width_mm=1.25):
+def satin_route(mask, scale, *, occupied=None, offset=(0, 0), bounds=None, min_width_mm=1.25, step_mm=0.18):
     """Walk each branch down its center, then cover the return journey with satin."""
     terminal = terminal_satin(mask, scale)
     cap, stroke = terminal if terminal is not None else ((), mask)
@@ -398,14 +402,15 @@ def satin_route(mask, scale, *, occupied=None, offset=(0, 0), bounds=None, min_w
             continue
         path = incoming[::-1]
         route.extend(satin_rails(path, scale, field, radius,
-                                 occupied=occupied, offset=offset, bounds=bounds, min_width_mm=min_width_mm))
+                                 occupied=occupied, offset=offset, bounds=bounds,
+                                 min_width_mm=min_width_mm, step_mm=step_mm))
         route.append(path[-1])
     return route if not any(graph.values()) else ()
 
 
 def join_covered_fills(regions, size, scale, border, model, border_owner=None):
     """Join broad fills through short corridors that the final satin will cover."""
-    maximum_gap = 2.0 / scale
+    maximum_gap = 4.0 / scale
     for base in sorted(regions.copy(), key=lambda r: -r["features"][0]):
         if ("route" in base or base.get("absorbed") or
                 classify(model, base["features"])[0] != "TATAMI"):
@@ -456,7 +461,7 @@ def join_covered_fills(regions, size, scale, border, model, border_owner=None):
     regions[:] = [r for r in regions if not r.get("absorbed")]
 
 
-def prepare_borders(regions, size, scale, model, *, small=False, pes=False):
+def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam_overlap_mm=0.45):
     candidates = []
     occupied = np.zeros(size, np.uint8)
     minimum_typical = 0.22 if small and pes else 0.35
@@ -496,7 +501,8 @@ def prepare_borders(regions, size, scale, model, *, small=False, pes=False):
     if not border.any():
         return
     # Grow fills only beneath a planned satin border, preserving the exterior and holes.
-    radius = max(1, round(0.22 / scale)) + 1
+    tuck_mm = max(0.45, float(seam_overlap_mm or 0.0))
+    radius = min(40, max(1, math.ceil(tuck_mm / scale - 1e-6)))
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
     for region in regions:
         if "route" in region:
@@ -513,8 +519,10 @@ def prepare_borders(regions, size, scale, model, *, small=False, pes=False):
             if under:
                 region["under_borders"] = region.get("under_borders", set()) | under
         mask |= grown
-        region.update(mask=mask, box=(left, top, right-left, bottom-top))
-    if any(r.get("compact") for r in regions):
+        dx, dy, nw, nh = cv2.boundingRect(mask)
+        if nw > 0 and nh > 0:
+            region.update(mask=mask[dy:dy+nh, dx:dx+nw], box=(left+dx, top+dy, nw, nh))
+    if pes or any(r.get("compact") for r in regions):
         join_covered_fills(regions, size, scale, border, model, border_owner=border_owner)
 
 
@@ -563,35 +571,152 @@ def smooth_fill_seams(regions, size, scale):
     regions[:] = kept
 
 
-def overlap_pes_fills(regions, size, scale, model, override):
-    """Extend fill edges into adjacent stitched colors without entering unstitched space."""
-    palette = np.full(size, -1, np.int32)
-    small_details = np.zeros(size, bool)
+def _estimate_color_ranks(regions, region_stitches):
+    """Estimate color sewing order matching create_shapes (fills -> runs -> borders, larger fills first)."""
+    color_indices = []
+    seen = set()
+    color_key = {}
+    color_fill_area = {}
+    fill_counts = {}
+    run_counts = {}
+    border_colors = set()
+    before_edges = {}
+
+    for region, stitch in zip(regions, region_stitches):
+        ci = region["color_index"]
+        if ci not in seen:
+            seen.add(ci)
+            color_indices.append(ci)
+            if "bgr" in region:
+                b, g, r = region["bgr"]
+                color_key[ci] = f"#{r:02X}{g:02X}{b:02X}"
+            else:
+                color_key[ci] = f"{ci:06d}"
+            before_edges[ci] = set()
+        if "route" in region:
+            border_colors.add(ci)
+        else:
+            color_fill_area[ci] = color_fill_area.get(ci, 0.0) + float(region["features"][0])
+            if stitch == "RUN":
+                run_counts[ci] = run_counts.get(ci, 0) + 1
+            else:
+                fill_counts[ci] = fill_counts.get(ci, 0) + 1
+        for border_idx in region.get("under_borders", ()):
+            if border_idx != ci:
+                before_edges[ci].add(border_idx)
+
+    run_colors = {
+        ci for ci, rc in run_counts.items()
+        if rc >= fill_counts.get(ci, 0) and color_fill_area.get(ci, 0.0) < 120.0
+    } - border_colors
+
+    def _tier(ci):
+        if ci in border_colors:
+            return 3
+        if ci in run_colors:
+            return 1
+        return 0
+
+    is_compact = any(r.get("compact") for r in regions)
+    if is_compact:
+        ordered = _order_colors(color_indices, lambda ci: (_tier(ci), color_key[ci]), before_edges)
+    else:
+        ordered = _order_colors(
+            color_indices,
+            lambda ci: (_tier(ci), -color_fill_area.get(ci, 0.0), color_key[ci]),
+            before_edges,
+        )
+    return {ci: rank for rank, ci in enumerate(ordered)}
+
+
+def overlap_pes_fills(regions, size, scale, model, override, seam_overlap_mm=0.45):
+    """Extend earlier-sewn fill edges under adjacent later-sewn colors without entering unstitched space."""
+    if seam_overlap_mm is None or seam_overlap_mm <= 0:
+        return
+    # Add 1 px to compensate for the 1-px center-to-center distance between adjacent raster boundaries.
+    base_radius = min(40, max(1, math.ceil(float(seam_overlap_mm) / scale - 1e-6)) + 1)
+    # When two broad fills meet along a seam parallel to their stitch angle, scanline phasing + 0.1 mm
+    # PES quantization can inset stitch centers by up to ~0.60 mm across the pair; add a compensating
+    # margin strictly under broad later-sewn fills (never exterior or holes).
+    broad_extra_mm = 0.60 if float(seam_overlap_mm) >= 0.35 else 0.0
+    broad_radius = min(40, max(base_radius, math.ceil((float(seam_overlap_mm) + broad_extra_mm) / scale - 1e-6) + 1))
+    if base_radius < 1 or not regions:
+        return
+
+    region_stitches = []
     for region in regions:
+        if "route" in region:
+            region_stitches.append("SATIN")
+        elif region.get("fine_line"):
+            region_stitches.append("RUN")
+        else:
+            region_stitches.append(classify(model, region["features"])[0] if override == "auto" else override)
+
+    color_rank = _estimate_color_ranks(regions, region_stitches)
+
+    palette = np.full(size, -1, np.int32)
+    rank_map = np.full(size, -1, np.int32)
+    small_details = np.zeros(size, bool)
+    small_solid_area = np.zeros(size, np.float32)
+    broad_fills = np.zeros(size, bool)
+
+    for region, stitch in zip(regions, region_stitches):
         x, y, w, h = region["box"]
         local = region["mask"] != 0
-        palette[y:y+h, x:x+w][local] = region["color_index"]
-        if region["features"][0] <= 8 and region["features"][1] >= 0.65:
+        ci = region["color_index"]
+        palette[y:y+h, x:x+w][local] = ci
+        rank_map[y:y+h, x:x+w][local] = color_rank[ci]
+        area = float(region["features"][0])
+        typical = float(region["features"][1]) if len(region["features"]) > 1 else 0.0
+        if area <= 8.0 and typical >= 0.65:
             small_details[y:y+h, x:x+w] |= local
-    radius = min(32, round(0.38 / scale))
-    if radius < 1:
-        return
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
-    for region in regions:
-        if "route" in region or region.get("fine_line"):
+        if (area < 30.0 and stitch != "RUN" and "route" not in region and not region.get("fine_line")):
+            small_solid_area[y:y+h, x:x+w][local] = area
+        if (area >= 20.0 and stitch != "RUN" and "route" not in region and not region.get("fine_line")):
+            broad_fills[y:y+h, x:x+w] |= local
+
+    base_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * base_radius + 1,) * 2)
+    broad_kernel = (cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * broad_radius + 1,) * 2)
+                    if broad_radius > base_radius else base_kernel)
+
+    for region, stitch in zip(regions, region_stitches):
+        if "route" in region or region.get("fine_line") or stitch == "RUN":
             continue
-        stitch = classify(model, region["features"])[0] if override == "auto" else override
-        if stitch == "RUN":
-            continue
+        ci = region["color_index"]
+        my_rank = color_rank[ci]
+        my_area = float(region["features"][0])
+        use_broad = broad_radius > base_radius and my_area >= 20.0
+        radius = broad_radius if use_broad else base_radius
         x, y, w, h = region["box"]
         left, top = max(0, x-radius), max(0, y-radius)
         right, bottom = min(size[1], x+w+radius), min(size[0], y+h+radius)
         mask = np.zeros((bottom-top, right-left), np.uint8)
         mask[y-top:y-top+h, x-left:x-left+w] = region["mask"]
         neighbours = palette[top:bottom, left:right]
-        grow = (cv2.dilate(mask, kernel) & (neighbours >= 0) & (neighbours != region["color_index"])
-                & ~small_details[top:bottom, left:right])
-        region.update(mask=mask | grow, box=(left, top, right-left, bottom-top))
+        n_ranks = rank_map[top:bottom, left:right]
+        later_neighbor = (neighbours >= 0) & (neighbours != ci) & (n_ranks > my_rank)
+        # Smart Keep-Under: a much larger earlier-sewn base fill extends under later-sewn small
+        # solid details (< 30 mm^2) without ever entering transparent background or holes (palette < 0).
+        small_win = small_details[top:bottom, left:right]
+        if my_area >= 30.0:
+            solid_win = small_solid_area[top:bottom, left:right]
+            smart_allow = (solid_win > 0.0) & (my_area >= 2.5 * solid_win)
+            protected = small_win & ~smart_allow
+        else:
+            protected = small_win
+        dilated_base = cv2.dilate(mask, base_kernel) != 0
+        if use_broad:
+            dilated_broad = (cv2.dilate(mask, broad_kernel) != 0) & broad_fills[top:bottom, left:right]
+            dilated = dilated_base | dilated_broad
+        else:
+            dilated = dilated_base
+        grow = dilated & (mask == 0) & later_neighbor & ~protected
+        if not grow.any():
+            continue
+        merged = mask | grow.astype(np.uint8)
+        dx, dy, nw, nh = cv2.boundingRect(merged)
+        if nw > 0 and nh > 0:
+            region.update(mask=merged[dy:dy+nh, dx:dx+nw], box=(left+dx, top+dy, nw, nh))
 
 
 def _order_colors(colors, priority_key, before_edges):
@@ -645,13 +770,18 @@ def create_shapes(args, model):
     fill_angle = getattr(args, "fill_angle", None)
     small_auto = args.width_mm < NORMAL_DESIGN_WIDTH_MM and override == "auto" and fill_angle is None
     pes = bool(getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None))
+    seam_overlap_mm = getattr(args, "seam_overlap_mm", None)
+    if seam_overlap_mm is None:
+        seam_overlap_mm = 0.45
 
     if pes and args.image.suffix.lower() == ".png":
         smooth_fill_seams(regions, (height, width), scale)
     if override == "auto" and fill_angle is None:
-        prepare_borders(regions, (height, width), scale, model, small=small_auto, pes=pes)
+        prepare_borders(regions, (height, width), scale, model, small=small_auto, pes=pes,
+                        seam_overlap_mm=seam_overlap_mm)
     if pes:
-        overlap_pes_fills(regions, (height, width), scale, model, override)
+        overlap_pes_fills(regions, (height, width), scale, model, override,
+                          seam_overlap_mm=seam_overlap_mm)
 
     ordered = sorted(enumerate(regions, 1), key=lambda item: -item[1]["features"][0])
     for region_id, region in ordered:
@@ -684,11 +814,11 @@ def create_shapes(args, model):
         if "route" in region:
             families = contours_of(mask)
             contour, holes = max(families, key=lambda family: cv2.contourArea(family[0])) if families else (None, [])
-            loop = trace_loop(contour, scale) if contour is not None else None
+            loop = trace_loop(contour, scale, pes=pes) if contour is not None else None
             if loop is not None:
                 stitch = "SATIN"
                 prepared_border_colors.add(color)
-                inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+                inner = [trace_loop(hole, scale, hole=True, pes=pes) for hole in holes]
                 pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                     tuple(to_mm(h) for h in inner if h is not None),
                                     angle=round(angle_of(mask, True), 3) % 180,
@@ -701,12 +831,12 @@ def create_shapes(args, model):
             if "route" not in region and override == "auto" and fill_angle is None and typical >= 0.70 and wide >= 1.15:
                 families = contours_of(mask)
                 contour, holes = max(families, key=lambda family: cv2.contourArea(family[0])) if families else (None, [])
-                loop = trace_loop(contour, scale) if contour is not None else None
+                loop = trace_loop(contour, scale, pes=pes) if contour is not None else None
                 if loop is not None:
                     letter_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
                     if letter_route:
                         stitch = "SATIN"
-                        inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+                        inner = [trace_loop(hole, scale, hole=True, pes=pes) for hole in holes]
                         pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                             tuple(to_mm(h) for h in inner if h is not None),
                                             angle=round(angle_of(mask, True), 3) % 180,
@@ -724,35 +854,53 @@ def create_shapes(args, model):
 
         if stitch != "RUN" and not pieces:
             families = contours_of(mask)
-            if stitch == "SATIN" and (region["features"][2] > 6.5 or any(holes for _, holes in families)):
-                stitch = "TATAMI"
-            angle = angle_of(mask, stitch == "SATIN") if fill_angle is None else fill_angle
-            if (region.get("compact") and override == "auto" and stitch == "SATIN"
-                    and longest_satin_span(mask, angle, scale) > 7.0):
-                stitch = "TATAMI"
-                angle = angle_of(mask, False) if fill_angle is None else fill_angle
-            # A value just below 180 can round to 180 in the C# preview's float.
-            angle = round(angle, 3) % 180
-            non_gui = bool(args.plan or getattr(args, "export_pes", None))
-            preserve_holes = getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None)
-            if args.app == "pe-design" and not preserve_holes and any(holes for _, holes in families):
-                min_hole_area = (max(MIN_HOLE_CONTOUR_PX, MIN_HOLE_AREA_MM2 / scale ** 2)
-                                 if non_gui or region.get("compact") else MIN_HOLE_CONTOUR_PX)
-                families = list(pe_polygons(mask, min_hole_area))
+            if (pes and override == "auto" and fill_angle is None and "route" not in region
+                    and stitch == "SATIN" and len(families) == 1 and not families[0][1]
+                    and 1.2 <= wide <= 6.5 and length >= 8.0):
+                contour_c = families[0][0]
+                area_px = cv2.contourArea(contour_c)
+                hull_area_px = cv2.contourArea(cv2.convexHull(contour_c))
+                solidity = (area_px / hull_area_px) if hull_area_px > 1e-6 else 1.0
+                pca_angle = angle_of(mask, True)
+                if solidity < 0.84 or longest_satin_span(mask, pca_angle, scale) > max(wide * 1.45, 5.5):
+                    loop = trace_loop(contour_c, scale, pes=pes)
+                    if loop is not None:
+                        curved_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
+                        if curved_route:
+                            pieces.append(Shape(region_id, "SATIN", color, to_mm(loop), (),
+                                                angle=round(pca_angle, 3) % 180,
+                                                needle_path=to_mm(curved_route)))
+            if not pieces:
+                max_satin_wide = 10.0 if override == "SATIN" else 6.5
+                if stitch == "SATIN" and (region["features"][2] > max_satin_wide or any(holes for _, holes in families)):
+                    stitch = "TATAMI"
+                angle = angle_of(mask, stitch == "SATIN") if fill_angle is None else fill_angle
+                if (region.get("compact") and override == "auto" and stitch == "SATIN"
+                        and longest_satin_span(mask, angle, scale) > 7.0):
+                    stitch = "TATAMI"
+                    angle = angle_of(mask, False) if fill_angle is None else fill_angle
+                # A value just below 180 can round to 180 in the C# preview's float.
+                angle = round(angle, 3) % 180
+                non_gui = bool(args.plan or getattr(args, "export_pes", None))
+                preserve_holes = getattr(args, "plan_for_pes", False) or getattr(args, "export_pes", None)
+                if args.app == "pe-design" and not preserve_holes and any(holes for _, holes in families):
+                    min_hole_area = (max(MIN_HOLE_CONTOUR_PX, MIN_HOLE_AREA_MM2 / scale ** 2)
+                                     if non_gui or region.get("compact") else MIN_HOLE_CONTOUR_PX)
+                    families = list(pe_polygons(mask, min_hole_area))
 
-            for contour, holes in families:
-                loop = trace_loop(contour, scale)
-                if loop is None:
-                    continue
-                inner = [trace_loop(hole, scale, hole=True) for hole in holes]
-                if args.app == "wilcom" and any(
-                    points is None and cv2.contourArea(hole) > MIN_HOLE_CONTOUR_PX
-                    and cv2.contourArea(hole) * scale ** 2 >= MIN_HOLE_AREA_MM2
-                    for hole, points in zip(holes, inner)
-                ):
-                    raise ValueError(f"Vùng {region_id} có lỗ không thể chuyển thành biên dạng.")
-                pieces.append(Shape(region_id, stitch, color, to_mm(loop),
-                                    tuple(to_mm(points) for points in inner if points is not None), angle))
+                for contour, holes in families:
+                    loop = trace_loop(contour, scale, pes=pes)
+                    if loop is None:
+                        continue
+                    inner = [trace_loop(hole, scale, hole=True, pes=pes) for hole in holes]
+                    if args.app == "wilcom" and any(
+                        points is None and cv2.contourArea(hole) > MIN_HOLE_CONTOUR_PX
+                        and cv2.contourArea(hole) * scale ** 2 >= MIN_HOLE_AREA_MM2
+                        for hole, points in zip(holes, inner)
+                    ):
+                        raise ValueError(f"Vùng {region_id} có lỗ không thể chuyển thành biên dạng.")
+                    pieces.append(Shape(region_id, stitch, color, to_mm(loop),
+                                        tuple(to_mm(points) for points in inner if points is not None), angle))
 
         if stitch == "RUN" or "route" in region or any(p.needle_path for p in pieces):
             outline_shapes.extend(pieces)
@@ -764,9 +912,9 @@ def create_shapes(args, model):
             angle = round(angle_of(mask, False), 3) % 180
             outlines = []
             for contour, holes in contours_of(mask):
-                loop = trace_loop(contour, scale)
+                loop = trace_loop(contour, scale, pes=pes)
                 if loop is not None:
-                    inner = [trace_loop(hole, scale, hole=True) for hole in holes]
+                    inner = [trace_loop(hole, scale, hole=True, pes=pes) for hole in holes]
                     outlines.append({"outline": to_mm(loop), "angle": angle,
                                      "holes": [to_mm(points) for points in inner if points is not None]})
             if outlines:
@@ -807,22 +955,65 @@ def create_shapes(args, model):
     for s in all_shapes:
         by_color.setdefault(s.color, []).append(s)
 
-    def _shape_center(s):
-        pts = np.asarray(s.needle_path or s.outline, dtype=np.float64)
-        return float(pts[:, 0].mean()), float(pts[:, 1].mean())
+    def _shape_entry_exit(s):
+        if s.needle_path:
+            return ((float(s.needle_path[0][0]), float(s.needle_path[0][1])),
+                    (float(s.needle_path[-1][0]), float(s.needle_path[-1][1])))
+        if s.stitch == "RUN":
+            return ((float(s.outline[0][0]), float(s.outline[0][1])),
+                    (float(s.outline[-1][0]), float(s.outline[-1][1])))
+        pts = np.asarray(s.outline, dtype=np.float64)
+        rad = math.radians(s.angle)
+        cos_a, sin_a = math.cos(rad), math.sin(rad)
+        # Rotate outline by -s.angle so stitch rows are along rotated X and progression is along rotated Y.
+        rx = pts[:, 0] * cos_a + pts[:, 1] * sin_a
+        ry = -pts[:, 0] * sin_a + pts[:, 1] * cos_a
+        if abs(cos_a) >= abs(sin_a):
+            proj = ry if cos_a >= 0 else -ry
+        else:
+            proj = -ry if sin_a >= 0 else ry
+        # Deterministic entry (min progression, tie-break min rx) and exit (max progression, tie-break max rx).
+        i_min = min(range(len(pts)), key=lambda i: (round(float(proj[i]), 3), float(rx[i])))
+        i_max = max(range(len(pts)), key=lambda i: (round(float(proj[i]), 3), float(rx[i])))
+        return ((float(pts[i_min, 0]), float(pts[i_min, 1])),
+                (float(pts[i_max, 0]), float(pts[i_max, 1])))
 
-    def _order_nearest(group):
-        if len(group) <= 2:
-            return group
-        remaining = list(group)
-        ordered_group = [remaining.pop(0)]
-        while remaining:
-            cx, cy = _shape_center(ordered_group[-1])
-            best_i = min(range(len(remaining)),
-                         key=lambda idx: math.hypot(_shape_center(remaining[idx])[0] - cx,
-                                                    _shape_center(remaining[idx])[1] - cy))
-            ordered_group.append(remaining.pop(best_i))
-        return ordered_group
+    def _order_by_entry_exit(group, start_from=None):
+        if not group:
+            return [], start_from
+        items = [(s, *_shape_entry_exit(s)) for s in group]
+        ordered_group = []
+        cur_exit = start_from
+        if cur_exit is None:
+            start_i = min(range(len(items)),
+                          key=lambda idx: (round(items[idx][1][1], 3), round(items[idx][1][0], 3)))
+            first_s, _, first_out = items.pop(start_i)
+            ordered_group.append(first_s)
+            cur_exit = first_out
+        while items:
+            best_i = 0
+            best_dist = float("inf")
+            best_rev = False
+            for idx, (s, entry_pt, exit_pt) in enumerate(items):
+                d_fwd = math.hypot(entry_pt[0] - cur_exit[0], entry_pt[1] - cur_exit[1])
+                if d_fwd < best_dist:
+                    best_dist = d_fwd
+                    best_i = idx
+                    best_rev = False
+                if s.stitch == "RUN" and not s.needle_path:
+                    d_rev = math.hypot(exit_pt[0] - cur_exit[0], exit_pt[1] - cur_exit[1])
+                    if d_rev < best_dist:
+                        best_dist = d_rev
+                        best_i = idx
+                        best_rev = True
+            s, entry_pt, exit_pt = items.pop(best_i)
+            if best_rev:
+                s = replace(s, outline=s.outline[::-1])
+                cur_exit = entry_pt
+            else:
+                cur_exit = exit_pt
+            ordered_group.append(s)
+        return ordered_group, cur_exit
 
     index_to_hex = {}
     before_edges = {c: set() for c in by_color}
@@ -848,9 +1039,10 @@ def create_shapes(args, model):
     shapes = []
     for c in color_order:
         group = by_color[c]
-        fills = _order_nearest([s for s in group if not s.needle_path and s.stitch != "RUN"])
-        runs = _order_nearest([s for s in group if not s.needle_path and s.stitch == "RUN"])
-        borders = [s for s in group if s.needle_path]
+        fills, last_exit = _order_by_entry_exit([s for s in group if not s.needle_path and s.stitch != "RUN"])
+        runs, last_exit = _order_by_entry_exit([s for s in group if not s.needle_path and s.stitch == "RUN"],
+                                               start_from=last_exit)
+        borders, _ = _order_by_entry_exit([s for s in group if s.needle_path], start_from=last_exit)
         shapes.extend(fills)
         shapes.extend(runs)
         shapes.extend(borders)

@@ -176,6 +176,85 @@ class ReviewedDrawingTests(unittest.TestCase):
             self.assertEqual("invalid_plan", json.loads(result.stdout)["code"])
             self.assertFalse(output.exists())
 
+    def test_v2_fabric_spacings_and_pull_compensation_propagate_through_export(self):
+        from pes_export import inspect_pes
+
+        worker = Path(__file__).resolve().parents[2] / "approved_drawing.py"
+        review = deepcopy(PLAN)
+        review["target"] = "pe-design"
+        del review["frame_mm"]
+        del review["wilcom_angle_only"]
+        review["regions"] = [{"region": 7, "shapes": 1}]
+        review["shapes"] = [dict(review["shapes"][0], angle=0, holes=[],
+                                 outline=[[-10, -9], [10, -9], [10, 9], [-10, 9]])]
+
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "v2.pes"
+            command = [sys.executable, "-B", str(worker), "--app", "pe-design", "--export-pes", str(output)]
+            for spacing in (0.35, 0.36, 0.38):
+                with self.subTest(spacing=spacing):
+                    payload = deepcopy(review)
+                    payload["tatami_row_spacing_mm"] = spacing
+                    result = subprocess.run(command, input=json.dumps(payload) + "\n", text=True,
+                                            capture_output=True, check=True, timeout=30)
+                    self.assertEqual(spacing, json.loads(result.stdout)["tatami_row_spacing_mm"])
+                    segments = inspect_pes(output)["segments"]
+                    first_cover = next(i for i, (_, start, end) in enumerate(segments)
+                                       if start[1] == end[1] and abs(start[0]) == 10)
+                    rows = sorted({start[1] for _, start, end in segments[first_cover:]
+                                   if start[1] == end[1] and abs(start[0] - end[0]) >= 1})
+                    self.assertGreater(len(rows), 40)
+                    self.assertAlmostEqual(spacing, (rows[-1] - rows[0]) / (len(rows) - 1), places=2)
+
+            # Fabric-level pull compensation propagates when region settings are absent or pull is None.
+            for region_settings in (None, {"pull_compensation_mm": None, "underlay": False}):
+                with self.subTest(region_settings=region_settings):
+                    payload = deepcopy(review)
+                    payload["tatami_row_spacing_mm"] = 0.38
+                    payload["satin_row_spacing_mm"] = 0.38
+                    payload["pull_compensation_mm"] = 0.40
+                    payload["underlay_row_spacing_mm"] = 1.8
+                    payload["underlay_angle_offset_deg"] = 45
+                    payload["satin_underlay"] = "edge_zigzag"
+                    payload["regions"][0]["settings"] = region_settings
+                    subprocess.run(command, input=json.dumps(payload) + "\n", text=True,
+                                   capture_output=True, check=True, timeout=30)
+                    segments = inspect_pes(output)["segments"]
+                    xs = [pt[0] for _, a, b in segments for pt in (a, b)]
+                    self.assertAlmostEqual(-10.4, min(xs), places=1)
+                    self.assertAlmostEqual(10.4, max(xs), places=1)
+
+            # Explicit region pull_compensation_mm=0.0 overrides fabric-level default.
+            payload = deepcopy(review)
+            payload["tatami_row_spacing_mm"] = 0.38
+            payload["pull_compensation_mm"] = 0.40
+            payload["regions"][0]["settings"] = {"pull_compensation_mm": 0.0, "underlay": False}
+            subprocess.run(command, input=json.dumps(payload) + "\n", text=True,
+                           capture_output=True, check=True, timeout=30)
+            xs = [pt[0] for _, a, b in inspect_pes(output)["segments"] for pt in (a, b)]
+            self.assertAlmostEqual(-10.0, min(xs), places=1)
+            self.assertAlmostEqual(10.0, max(xs), places=1)
+
+            # Invalid V2 fabric settings must fail cleanly without writing output.
+            for field, bad_value in (
+                ("tatami_row_spacing_mm", 0.20),
+                ("satin_row_spacing_mm", 0.70),
+                ("pull_compensation_mm", 1.5),
+                ("underlay_row_spacing_mm", 0.8),
+                ("underlay_angle_offset_deg", 60),
+                ("satin_underlay", "invalid"),
+            ):
+                with self.subTest(invalid_field=field):
+                    if output.exists():
+                        output.unlink()
+                    bad = deepcopy(review)
+                    bad[field] = bad_value
+                    result = subprocess.run(command, input=json.dumps(bad) + "\n", text=True,
+                                            capture_output=True, timeout=30)
+                    self.assertEqual(1, result.returncode)
+                    self.assertEqual("invalid_plan", json.loads(result.stdout)["code"])
+                    self.assertFalse(output.exists())
+
     def test_preset_preserves_narrow_tatami_or_refuses_incomplete_export(self):
         from pes_export import inspect_pes
 

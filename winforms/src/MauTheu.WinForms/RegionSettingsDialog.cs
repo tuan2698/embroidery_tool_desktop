@@ -14,17 +14,21 @@ internal sealed class RegionSettingsDialog : Form
     private readonly ComboBox progression = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly StitchKind[] choices;
     private readonly StitchKind original;
+    private readonly FabricPreset? fabric;
     private StitchKind Stitch => choices[stitchChoice.SelectedIndex];
     private bool Fill => Stitch != StitchKind.Run;
+    private decimal DefaultPull => StitchSettings.DefaultPullCompensation(Stitch, fabric);
 
     internal StitchSettings Settings => new(customSpacing.Checked ? spacing.Value : null,
-        Fill ? pull.Value : 0, Fill ? underlay.SelectedIndex switch { 1 => true, 2 => false, _ => null } : null,
+        Fill && pull.Value != DefaultPull ? pull.Value : null,
+        Fill ? underlay.SelectedIndex switch { 1 => true, 2 => false, _ => null } : null,
         Fill && progression.SelectedIndex == 0 && customAngle.Checked ? angle.Value : null, Stitch == original ? null : Stitch,
         Fill ? (FillProgression)progression.SelectedIndex : FillProgression.Automatic);
 
     public RegionSettingsDialog(RegionAdvice region, StitchKind stitch, FabricPreset? fabric,
         decimal? plannedAngle, bool curved, TargetSoftware target)
     {
+        this.fabric = fabric;
         Text = Ui.Format("RegionSettingsTitle", Ui.Format("RegionId", region.Region), region.ThreadColor);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -60,7 +64,7 @@ internal sealed class RegionSettingsDialog : Form
         AddRow(customSpacing, spacing);
 
         pull.Maximum = 1;
-        pull.Value = settings.PullCompensationMm;
+        pull.Value = settings.PullCompensationMm ?? StitchSettings.DefaultPullCompensation(stitch, fabric);
         Label pullCaption = Label("RegionPull");
         Label underlayCaption = Label("RegionUnderlay");
         Label progressionCaption = Label("RegionProgression");
@@ -78,7 +82,7 @@ internal sealed class RegionSettingsDialog : Form
         angle.AccessibleName = Ui.Text("RegionDirection");
         customAngle.CheckedChanged += (_, _) => UpdateAngle();
         AddRow(customAngle, angle);
-        UpdateType(settings.SpacingMm);
+        UpdateType(settings.SpacingMm, settings.PullCompensationMm);
         stitchChoice.SelectedIndexChanged += (_, _) =>
         {
             customSpacing.Checked = false;
@@ -94,7 +98,7 @@ internal sealed class RegionSettingsDialog : Form
             customSpacing.Checked = customAngle.Checked = false;
             stitchChoice.SelectedIndex = Array.IndexOf(choices, original);
             UpdateType();
-            pull.Value = 0;
+            pull.Value = DefaultPull;
             underlay.SelectedIndex = 0;
             progression.SelectedIndex = 0;
             angle.Value = Math.Min(179.9m, plannedAngle ?? 45);
@@ -111,12 +115,13 @@ internal sealed class RegionSettingsDialog : Form
         CancelButton = cancel;
         Style.Primary(apply);
 
-        void UpdateType(decimal? value = null)
+        void UpdateType(decimal? value = null, decimal? pullValue = null)
         {
             var (minimum, maximum) = StitchSettings.SpacingRange(Stitch);
             spacing.Minimum = minimum;
             spacing.Maximum = maximum;
             spacing.Value = value ?? StitchSettings.DefaultSpacing(Stitch, fabric, curved && Stitch == stitch);
+            pull.Value = pullValue ?? StitchSettings.DefaultPullCompensation(Stitch, fabric);
             customSpacing.Text = Ui.Text(Fill ? "RegionSpacing" : "RegionRunLength");
             spacing.AccessibleName = customSpacing.Text;
             foreach (Control control in new Control[] { pullCaption, pull, underlayCaption, underlay,

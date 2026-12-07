@@ -10,7 +10,7 @@ public sealed record EmbroideryShape(int Region, StitchKind Stitch, string Threa
 {
     public IReadOnlyList<DesignPoint> NeedlePath { get; init; } = [];
 }
-public sealed record StitchSettings(decimal? SpacingMm = null, decimal PullCompensationMm = 0,
+public sealed record StitchSettings(decimal? SpacingMm = null, decimal? PullCompensationMm = null,
     bool? Underlay = null, decimal? AngleDegrees = null, StitchKind? StitchOverride = null,
     FillProgression Progression = FillProgression.Automatic)
 {
@@ -19,9 +19,12 @@ public sealed record StitchSettings(decimal? SpacingMm = null, decimal PullCompe
     public static decimal DefaultSpacing(StitchKind stitch, FabricPreset? fabric, bool followsCurve) => stitch switch
     {
         StitchKind.Run => 1.90m,
-        StitchKind.Tatami => fabric?.TrialTatamiSpacingMm ?? 0.38m,
-        _ => followsCurve ? 0.40m : 0.38m
+        StitchKind.Tatami => fabric?.TrialTatamiSpacingMm ?? 0.35m,
+        _ => fabric?.SatinSpacingMm ?? (followsCurve ? 0.38m : 0.36m)
     };
+
+    public static decimal DefaultPullCompensation(StitchKind stitch, FabricPreset? fabric) =>
+        stitch == StitchKind.Run ? 0m : (fabric?.DefaultPullCompensationMm ?? 0.25m);
 
     public static (decimal Min, decimal Max) SpacingRange(StitchKind stitch) =>
         stitch == StitchKind.Run ? (0.40m, 6m) : (0.20m, 2m);
@@ -30,10 +33,10 @@ public sealed record StitchSettings(decimal? SpacingMm = null, decimal PullCompe
     {
         var (minimum, maximum) = SpacingRange(stitch);
         return Enum.IsDefined(stitch) && (SpacingMm is not { } spacing || spacing >= minimum && spacing <= maximum)
-            && PullCompensationMm is >= 0 and <= 1 && AngleDegrees is null or (>= 0 and < 180)
+            && PullCompensationMm is null or (>= 0 and <= 1) && AngleDegrees is null or (>= 0 and < 180)
             && Enum.IsDefined(Progression) && (StitchOverride is null || StitchOverride == stitch)
             && (Progression == FillProgression.Automatic || AngleDegrees is null)
-            && (stitch != StitchKind.Run || (PullCompensationMm == 0 && Underlay is null && AngleDegrees is null
+            && (stitch != StitchKind.Run || (PullCompensationMm is null or 0 && Underlay is null && AngleDegrees is null
                 && Progression == FillProgression.Automatic));
     }
 }
@@ -134,4 +137,12 @@ public sealed class PreviewRequest
     public FabricPreset? Fabric { get; }
 }
 
-public sealed record FabricPreset(string Id, decimal TrialTatamiSpacingMm);
+public sealed record FabricPreset(
+    string Id,
+    decimal TrialTatamiSpacingMm,
+    decimal SatinSpacingMm = 0.36m,
+    decimal DefaultPullCompensationMm = 0.25m,
+    decimal SeamOverlapMm = 0.45m,
+    decimal UnderlayRowSpacingMm = 2.00m,
+    int UnderlayAngleOffsetDegrees = 90,
+    string SatinUnderlay = "auto");

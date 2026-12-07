@@ -122,7 +122,9 @@ def pes_region_settings(shapes, regions):
         if not isinstance(settings, dict) or stitch is None:
             raise DrawError("invalid_plan")
         spacing = settings.get("spacing_mm")
-        pull = number(settings.get("pull_compensation_mm", 0), 0, 1)
+        pull = settings.get("pull_compensation_mm")
+        if pull is not None:
+            number(pull, 0, 1)
         underlay = settings.get("underlay")
         angle = settings.get("angle_degrees")
         progression = settings.get("progression", "auto")
@@ -133,7 +135,8 @@ def pes_region_settings(shapes, regions):
                 or angle is not None and number(angle, 0, 180) == 180
                 or progression not in ("auto", "left_to_right", "top_to_bottom")
                 or progression != "auto" and angle is not None
-                or stitch == "RUN" and (pull != 0 or underlay is not None or angle is not None or progression != "auto")):
+                or stitch == "RUN" and (pull not in (None, 0) or underlay is not None
+                                        or angle is not None or progression != "auto")):
             raise DrawError("invalid_plan")
         overrides[region] = StitchSettings(spacing, pull, underlay, angle, progression)
     return overrides
@@ -304,18 +307,52 @@ def main():
 
         if args.export_pes is not None:
             try:
-                from pes_export import DEFAULT_ROW_STEP_MM, EmptyEditedRegion, EmptyTatamiRegion, export_pes
+                from pes_export import (
+                    DEFAULT_ROW_STEP_MM,
+                    DEFAULT_SATIN_STEP_MM,
+                    UNDERLAY_ROW_MM,
+                    EmptyEditedRegion,
+                    EmptyTatamiRegion,
+                    export_pes,
+                )
             except ModuleNotFoundError as error:
                 raise DrawError("pes_export_unavailable") from error
             shapes = prepared[0]
             spacing = review.get("tatami_row_spacing_mm")
             if spacing is not None:
-                number(spacing, 0.40, 0.50)
+                number(spacing, 0.25, 0.60)
+            satin_spacing = review.get("satin_row_spacing_mm")
+            if satin_spacing is not None:
+                number(satin_spacing, 0.25, 0.60)
+            pull_comp = review.get("pull_compensation_mm")
+            if pull_comp is not None:
+                number(pull_comp, 0.0, 1.0)
+            underlay_spacing = review.get("underlay_row_spacing_mm")
+            if underlay_spacing is not None:
+                number(underlay_spacing, 1.2, 3.0)
+            underlay_angle_offset = review.get("underlay_angle_offset_deg")
+            if underlay_angle_offset is not None:
+                if type(underlay_angle_offset) not in (int, float) or underlay_angle_offset not in (45, 90):
+                    raise DrawError("invalid_plan")
+            satin_underlay = review.get("satin_underlay")
+            if satin_underlay is not None:
+                if (not isinstance(satin_underlay, str)
+                        or satin_underlay not in ("auto", "center", "edge", "edge_zigzag", "double_zigzag")):
+                    raise DrawError("invalid_plan")
             settings = pes_region_settings(shapes, review["regions"])
             try:
-                export_pes(shapes, args.export_pes, require_stitches=True,
-                           tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM if spacing is None else spacing,
-                           region_settings=settings)
+                export_pes(
+                    shapes,
+                    args.export_pes,
+                    require_stitches=True,
+                    tatami_row_spacing_mm=DEFAULT_ROW_STEP_MM if spacing is None else spacing,
+                    satin_row_spacing_mm=DEFAULT_SATIN_STEP_MM if satin_spacing is None else satin_spacing,
+                    default_pull_compensation_mm=0.0 if pull_comp is None else pull_comp,
+                    underlay_row_spacing_mm=UNDERLAY_ROW_MM if underlay_spacing is None else underlay_spacing,
+                    underlay_angle_offset_deg=90.0 if underlay_angle_offset is None else float(underlay_angle_offset),
+                    satin_underlay="auto" if satin_underlay is None else satin_underlay,
+                    region_settings=settings,
+                )
             except EmptyTatamiRegion as error:
                 raise DrawError("pes_empty_tatami", str(error), region=error.region) from error
             except EmptyEditedRegion as error:

@@ -4,6 +4,7 @@ import gzip
 from hashlib import sha256
 import json
 from math import isclose
+from pathlib import Path
 import re
 
 
@@ -14,6 +15,18 @@ RUN = "run.json"
 LEGACY = "legacy-pair.json"
 PACKAGE = "model-package.json"
 STITCH_TYPES = ("RUN", "SATIN", "TATAMI")
+DEFAULT_QUARANTINE_PATH = Path(__file__).resolve().parent / "corpus_quarantine" / "legacy_407_sha256.json"
+FORBIDDEN_LICENSE_TOKENS = ("SA", "NC", "GPL", "LGPL", "AGPL", "ShareAlike", "Non-Commercial")
+_FORBIDDEN_LICENSE_PATTERNS = (
+    ("AGPL", re.compile(r"(?<![A-Za-z0-9])agpl(?:v?\d+(?:\.\d+)*)?(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("LGPL", re.compile(r"(?<![A-Za-z0-9])lgpl(?:v?\d+(?:\.\d+)*)?(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("GPL", re.compile(r"(?<![A-Za-z0-9])gpl(?:v?\d+(?:\.\d+)*)?(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("GNU General Public License", re.compile(r"(?<![A-Za-z0-9])general[\s_-]+public[\s_-]+license(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("ShareAlike", re.compile(r"(?<![A-Za-z0-9])share[\s_-]*alike(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("Non-Commercial", re.compile(r"(?<![A-Za-z0-9])non[\s_-]*commercial(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("SA", re.compile(r"(?<![A-Za-z0-9])sa(?![A-Za-z0-9])", re.IGNORECASE)),
+    ("NC", re.compile(r"(?<![A-Za-z0-9])nc(?![A-Za-z0-9])", re.IGNORECASE)),
+)
 
 
 def digest(data):
@@ -145,9 +158,91 @@ def check_model_scores(metrics, classes, role):
         raise ValueError(f"Invalid aggregate {role} model scores.")
 
 
-def commercial_approval(record, files, acceptance_path, approval_path):
+def load_quarantine_registry(path=DEFAULT_QUARANTINE_PATH):
+    registry_path = Path(path)
+    record, data = read_record(registry_path)
+    if record.get("kind") != "legacy-quarantine":
+        raise ValueError(f"Unsupported quarantine registry kind in {registry_path.name}.")
+    hashes = record.get("sha256_hashes")
+    expected_count = record.get("unique_sha256_count")
+    if (not isinstance(hashes, list) or not hashes or not all(is_checksum(item) for item in hashes)
+            or len(set(hashes)) != len(hashes)
+            or type(expected_count) is not int or len(hashes) != expected_count):
+        raise ValueError(f"Invalid SHA-256 list in quarantine registry {registry_path.name}.")
+    raw_models = record.get("quarantined_models", [])
+    if not isinstance(raw_models, list):
+        raise ValueError(f"Invalid quarantined_models in {registry_path.name}.")
+    model_hashes = set()
+    for entry in raw_models:
+        if (not isinstance(entry, dict) or not has_text(entry.get("path"))
+                or not is_checksum(entry.get("sha256"))):
+            raise ValueError(f"Invalid quarantined model record in {registry_path.name}.")
+        model_hashes.add(entry["sha256"])
+    return {
+        "path": str(registry_path),
+        "registry_sha256": digest(data),
+        "pes_sha256s": frozenset(hashes),
+        "model_sha256s": frozenset(model_hashes),
+        "unique_sha256_count": len(hashes),
+    }
+
+
+def validate_commercial_license(license_text, context=""):
+    label = f" for {context}" if context else ""
+    if not has_text(license_text):
+        raise ValueError(f"Missing or empty commercial license{label}.")
+    for token, pattern in _FORBIDDEN_LICENSE_PATTERNS:
+        if pattern.search(license_text):
+            raise ValueError(
+                f"Forbidden commercial license token '{token}'{label}: {license_text!r}."
+            )
+
+
+def validate_clean_room_asset(checksum, license_text, *, registry=None, context=""):
+    label = f" for {context}" if context else ""
+    if not is_checksum(checksum):
+        raise ValueError(f"Invalid SHA-256 checksum{label}.")
+    active = load_quarantine_registry() if registry is None else registry
+    if checksum in active["pes_sha256s"] or checksum in active["model_sha256s"]:
+        raise ValueError(f"Quarantined legacy SHA-256 rejected{label}: {checksum}.")
+    validate_commercial_license(license_text, context=context)
+
+
+def validate_clean_room_metadata(clean_room, *, registry=None):
+    if not isinstance(clean_room, dict):
+        raise ValueError("Commercial run requires clean_room audit metadata in training identity.")
+    if not is_checksum(clean_room.get("quarantine_sha256")):
+        raise ValueError("Commercial clean_room metadata requires a valid quarantine_sha256.")
+    asset_sha256s = clean_room.get("asset_sha256s")
+    if not isinstance(asset_sha256s, list) or not asset_sha256s or not all(is_checksum(h) for h in asset_sha256s):
+        raise ValueError("Commercial clean_room metadata requires a non-empty list of valid asset_sha256s.")
+    asset_licenses = clean_room.get("asset_licenses")
+    if not isinstance(asset_licenses, list) or not asset_licenses:
+        raise ValueError("Commercial clean_room metadata requires a non-empty list of asset_licenses.")
+    active = load_quarantine_registry() if registry is None else registry
+    quarantined = active["pes_sha256s"] | active["model_sha256s"]
+    for checksum in asset_sha256s:
+        if checksum in quarantined:
+            raise ValueError(f"Quarantined legacy SHA-256 found in run clean_room metadata: {checksum}.")
+    for license_text in asset_licenses:
+        validate_commercial_license(license_text, context="run.training.clean_room")
+
+
+def commercial_approval(record, files, acceptance_path, approval_path, *,
+                        quarantine_path=None, enforce_clean_room=False):
     if record["training"]["purpose"] != "commercial":
         raise ValueError("Commercial packaging requires a run with commercial data permissions.")
+    registry = load_quarantine_registry(DEFAULT_QUARANTINE_PATH if quarantine_path is None else quarantine_path)
+    quarantined = registry["pes_sha256s"] | registry["model_sha256s"]
+    for artifact_name in (MODEL, BASELINE):
+        if artifact_name in files:
+            artifact_sha = digest(files[artifact_name])
+            if artifact_sha in quarantined:
+                raise ValueError(
+                    f"Quarantined legacy artifact '{artifact_name}' rejected for commercial release: {artifact_sha}."
+                )
+    if "clean_room" in record["training"] or MODEL in files or enforce_clean_room:
+        validate_clean_room_metadata(record["training"].get("clean_room"), registry=registry)
     acceptance, acceptance_bytes = read_record(acceptance_path)
     run_sha = digest(files[RUN])
     if (acceptance.get("split") != "acceptance" or acceptance.get("run_sha256") != run_sha
@@ -179,16 +274,36 @@ def commercial_approval(record, files, acceptance_path, approval_path):
     return {"acceptance_sha256": digest(acceptance_bytes), "approval_sha256": digest(approval_bytes)}
 
 
-def package_model_files(directory, *, experimental_default=False, acceptance=None, approval=None):
+def package_model_files(directory, *, experimental_default=False, acceptance=None, approval=None,
+                        commercial=False, quarantine_path=None):
+    if commercial and experimental_default:
+        raise ValueError("Commercial packaging forbids the experimental legacy default model.")
+    if commercial and (acceptance is None or approval is None):
+        raise ValueError("A commercial package requires a trained run, acceptance evaluation and release approval.")
     if (acceptance is None) != (approval is None) or (experimental_default and approval is not None):
         raise ValueError("A commercial package requires a trained run, acceptance evaluation and release approval.")
     evidence = {}
     if experimental_default:
         files = legacy_bundle(directory)
     else:
+        if commercial or approval is not None:
+            registry = load_quarantine_registry(
+                DEFAULT_QUARANTINE_PATH if quarantine_path is None else quarantine_path
+            )
+            quarantined = registry["pes_sha256s"] | registry["model_sha256s"]
+            candidate_path = Path(directory) / MODEL
+            if candidate_path.is_file():
+                candidate_sha = digest(candidate_path.read_bytes())
+                if candidate_sha in quarantined:
+                    raise ValueError(
+                        f"Quarantined legacy model cannot be packaged for commercial release: {candidate_sha}."
+                    )
         record, files = run_bundle(directory)
-        if approval is not None:
-            evidence = commercial_approval(record, files, acceptance, approval)
+        if commercial or approval is not None:
+            evidence = commercial_approval(
+                record, files, acceptance, approval,
+                quarantine_path=quarantine_path, enforce_clean_room=True,
+            )
         del files[BASELINE]
     # The package carries hashes for the approval evidence kept by the maintainer.
     package = {"schema_version": 1, "kind": "commercial-approved" if evidence else "experimental",

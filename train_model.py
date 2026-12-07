@@ -19,8 +19,9 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
 from mau_theu import FORMAT_VERSION, STITCH_TYPES, read_labels
-from model_bundle import (BASELINE, MODEL, REPORT, RUN, digest, has_text, is_checksum, json_bytes,
-                          read_object, read_record, run_bundle)
+from model_bundle import (BASELINE, DEFAULT_QUARANTINE_PATH, MODEL, REPORT, RUN, digest, has_text, is_checksum,
+                          json_bytes, load_quarantine_registry, read_object, read_record, run_bundle,
+                          validate_clean_room_asset)
 from stitch_engine import artwork_regions, classify, load_model
 from train_pes import FOREST_OPTIONS, group_designs, portable_forest, sample_regions
 
@@ -45,14 +46,19 @@ def asset_path(root, name):
     return path
 
 
-def load_manifest(path):
+def load_manifest(path, *, commercial=False, quarantine_path=None):
     corpus, raw = read_record(path)
     purpose = corpus.get("purpose")
     samples = corpus.get("samples")
+    if commercial and purpose != "commercial":
+        raise ValueError("Commercial mode requires a manifest with purpose='commercial'.")
     if purpose not in ("internal", "commercial") or not isinstance(samples, list) or not samples:
         raise ValueError("Manifest requires a purpose and a non-empty sample list.")
     if purpose == "commercial" and not has_text(corpus.get("acceptance_criteria")):
         raise ValueError("Record the commercial acceptance criteria before training.")
+    clean_room = bool(commercial or purpose == "commercial")
+    registry = (load_quarantine_registry(DEFAULT_QUARANTINE_PATH if quarantine_path is None else quarantine_path)
+                if clean_room else None)
     ids, families, asset_splits, primary_assets = set(), {}, {}, set()
     for sample in samples:
         if not isinstance(sample, dict) or not all(has_text(sample.get(key)) for key in ("id", "family")):
@@ -96,6 +102,8 @@ def load_manifest(path):
                     or not permissions.issubset(permitted)):
                 raise ValueError(f"Missing permission for {name}/{role} and {purpose} {split} use.")
             checksum = asset["sha256"]
+            if clean_room:
+                validate_clean_room_asset(checksum, asset["license"], registry=registry, context=f"{name}/{role}")
             if role != "labels" and asset_splits.setdefault(checksum, split) != split:
                 raise ValueError(f"Identical design asset crosses splits at {name}/{role}.")
             if role == primary:
@@ -107,10 +115,13 @@ def load_manifest(path):
     return corpus, digest(raw)
 
 
-def verified_asset(root, asset):
+def verified_asset(root, asset, *, registry=None):
     data = asset_path(root, asset["path"]).read_bytes()
-    if digest(data) != asset["sha256"]:
+    actual = digest(data)
+    if actual != asset["sha256"]:
         raise ValueError(f"Asset SHA-256 mismatch for {asset['path']}.")
+    if registry is not None and (actual in registry["pes_sha256s"] or actual in registry["model_sha256s"]):
+        raise ValueError(f"Quarantined legacy SHA-256 rejected for {asset['path']}: {actual}.")
     return data
 
 
@@ -126,7 +137,7 @@ def prepared_rows(features, labels_path):
     return [(row, labels[index]) for index, row in enumerate(regions, 1) if labels[index] != "SKIP"]
 
 
-def load_rows(root, samples, splits):
+def load_rows(root, samples, splits, *, registry=None):
     rows, pes_designs, pes_splits = defaultdict(list), [], []
     with TemporaryDirectory(prefix="mau-theu-manifest-") as temporary:
         for sample in sorted(samples, key=lambda item: item["id"]):
@@ -138,15 +149,15 @@ def load_rows(root, samples, splits):
                 asset = assets["pes"]
                 source = asset_path(root, asset["path"])
                 snapshot = Path(temporary) / "source.pes"
-                snapshot.write_bytes(verified_asset(root, asset))
+                snapshot.write_bytes(verified_asset(root, asset, registry=registry))
                 regions, silhouette = sample_regions(snapshot)
                 pes_designs.append(([source], regions, silhouette))
                 pes_splits.append(sample["split"])
             else:
-                verified_asset(root, assets["artwork"])
+                verified_asset(root, assets["artwork"], registry=registry)
                 labels = Path(temporary) / "nhan.csv"
-                labels.write_bytes(verified_asset(root, assets["labels"]))
-                regions = prepared_rows(verified_asset(root, assets["features"]), labels)
+                labels.write_bytes(verified_asset(root, assets["labels"], registry=registry))
+                regions = prepared_rows(verified_asset(root, assets["features"], registry=registry), labels)
             if not regions:
                 raise ValueError(f"No usable labelled regions for {sample['id']}.")
             rows[sample["split"]].extend((sample, vector, label) for vector, label in regions)
@@ -212,9 +223,9 @@ def fit(rows, weights, run_id, role):
     return model
 
 
-def training_identity(corpus, manifest_sha, weight):
+def training_identity(corpus, manifest_sha, weight, *, quarantine_path=None):
     root = Path(__file__).resolve().parent
-    return {
+    identity = {
         "manifest_sha256": manifest_sha,
         "purpose": corpus["purpose"],
         "forest": FOREST_OPTIONS,
@@ -226,19 +237,39 @@ def training_identity(corpus, manifest_sha, weight):
                      "scikit-learn": sklearn.__version__, "pyembroidery": version("pyembroidery"),
                      **{name: version(name) for name in ("scipy", "joblib", "threadpoolctl")}},
     }
+    if corpus["purpose"] == "commercial":
+        registry = load_quarantine_registry(DEFAULT_QUARANTINE_PATH if quarantine_path is None else quarantine_path)
+        identity["clean_room"] = {
+            "quarantine_sha256": registry["registry_sha256"],
+            "asset_sha256s": sorted({
+                asset["sha256"]
+                for sample in corpus["samples"]
+                for asset in sample["assets"].values()
+            }),
+            "asset_licenses": sorted({
+                asset["license"].strip()
+                for sample in corpus["samples"]
+                for asset in sample["assets"].values()
+            }),
+        }
+    return identity
 
 
 def train(args):
-    corpus, manifest_sha = load_manifest(args.manifest)
+    commercial = bool(getattr(args, "commercial", False))
+    quarantine_path = getattr(args, "quarantine", None)
+    corpus, manifest_sha = load_manifest(args.manifest, commercial=commercial, quarantine_path=quarantine_path)
     weight = args.new_data_weight
     if not 0 < weight <= 1:
         raise ValueError("--new-data-weight must be greater than 0 and at most 1.")
-    rows = load_rows(args.manifest.parent.resolve(), corpus["samples"], {"train", "dev"})
+    registry = (load_quarantine_registry(DEFAULT_QUARANTINE_PATH if quarantine_path is None else quarantine_path)
+                if (commercial or corpus["purpose"] == "commercial") else None)
+    rows = load_rows(args.manifest.parent.resolve(), corpus["samples"], {"train", "dev"}, registry=registry)
     baseline_rows = [row for row in rows["train"] if row[0].get("baseline")]
     for name, selection in (("baseline train", baseline_rows), ("candidate train", rows["train"]), ("dev", rows["dev"])):
         check_classes(selection, name)
 
-    identity = training_identity(corpus, manifest_sha, weight)
+    identity = training_identity(corpus, manifest_sha, weight, quarantine_path=quarantine_path)
     run_id = digest(json_bytes(identity))
     baseline = fit(baseline_rows, None, run_id, "baseline")
     weights = [1.0 if sample.get("baseline") else weight for sample, _, _ in rows["train"]]
@@ -260,13 +291,18 @@ def train(args):
 
 
 def evaluate(args):
+    commercial = bool(getattr(args, "commercial", False))
+    quarantine_path = getattr(args, "quarantine", None)
     record, files = run_bundle(args.run)
-    corpus, manifest_sha = load_manifest(args.manifest)
+    corpus, manifest_sha = load_manifest(args.manifest, commercial=commercial, quarantine_path=quarantine_path)
     identity = record["training"]
-    if identity != training_identity(corpus, manifest_sha, identity["new_data_weight"]):
+    if identity != training_identity(corpus, manifest_sha, identity["new_data_weight"],
+                                     quarantine_path=quarantine_path):
         raise ValueError("Evaluation requires the original manifest, training code and dependency versions.")
     # Recheck PES similarity across all partitions without fitting either selected model again.
-    rows = load_rows(args.manifest.parent.resolve(), corpus["samples"], set(SPLITS))["acceptance"]
+    registry = (load_quarantine_registry(DEFAULT_QUARANTINE_PATH if quarantine_path is None else quarantine_path)
+                if (commercial or corpus["purpose"] == "commercial") else None)
+    rows = load_rows(args.manifest.parent.resolve(), corpus["samples"], set(SPLITS), registry=registry)["acceptance"]
     check_classes(rows, "acceptance")
     baseline, candidate = (read_object(gzip.decompress(files[name]), name) for name in (BASELINE, MODEL))
     results = comparison(rows, baseline, candidate)
@@ -317,11 +353,19 @@ def main():
     train_parser.add_argument("--manifest", type=Path, required=True)
     train_parser.add_argument("--out", type=Path, required=True)
     train_parser.add_argument("--new-data-weight", type=float, default=1.0)
+    train_parser.add_argument("--commercial", action="store_true",
+                              help="Enforce commercial Clean-Room Guard against quarantined hashes and forbidden licenses")
+    train_parser.add_argument("--quarantine", type=Path, default=None,
+                              help="Optional path to legacy quarantine SHA-256 registry JSON")
     train_parser.set_defaults(handler=train)
     eval_parser = commands.add_parser("evaluate", help="Evaluate a selected saved run on fixed acceptance")
     eval_parser.add_argument("--manifest", type=Path, required=True)
     eval_parser.add_argument("--run", type=Path, required=True)
     eval_parser.add_argument("--out", type=Path, required=True)
+    eval_parser.add_argument("--commercial", action="store_true",
+                             help="Enforce commercial Clean-Room Guard against quarantined hashes and forbidden licenses")
+    eval_parser.add_argument("--quarantine", type=Path, default=None,
+                             help="Optional path to legacy quarantine SHA-256 registry JSON")
     eval_parser.set_defaults(handler=evaluate)
     sample_parser = commands.add_parser("adapt-sample", help="Fit a forest only for one labelled artwork and size")
     sample_parser.add_argument("--artwork", type=Path, required=True)

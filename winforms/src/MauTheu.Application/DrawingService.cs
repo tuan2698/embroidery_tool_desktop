@@ -6,6 +6,12 @@ public sealed record ReviewedDrawing(PreviewRequest Request, EmbroideryPlan Plan
 {
     public decimal? TatamiRowSpacingMm => Plan.Shapes.Any(shape => shape.Stitch == StitchKind.Tatami)
         ? Request.Fabric?.TrialTatamiSpacingMm : null;
+    public decimal? SatinRowSpacingMm => Plan.Shapes.Any(shape => shape.Stitch == StitchKind.Satin)
+        ? Request.Fabric?.SatinSpacingMm : null;
+    public decimal? DefaultPullCompensationMm => Request.Fabric?.DefaultPullCompensationMm;
+    public decimal? UnderlayRowSpacingMm => Request.Fabric?.UnderlayRowSpacingMm;
+    public int? UnderlayAngleOffsetDegrees => Request.Fabric?.UnderlayAngleOffsetDegrees;
+    public string? SatinUnderlay => Request.Fabric?.SatinUnderlay;
     public int EditedRegionCount => Plan.Regions.Count(region => region.Settings != StitchSettings.Default);
 
     public bool Matches(PreviewRequest current) =>

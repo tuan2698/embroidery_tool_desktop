@@ -115,9 +115,17 @@ public sealed class DrawingTests
         FabricPreset cotton = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Cotton");
         FabricPreset pique = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Pique");
         FabricPreset jersey = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Jersey");
-        Assert.Equal(0.40m, cotton.TrialTatamiSpacingMm);
-        Assert.Equal(0.45m, pique.TrialTatamiSpacingMm);
-        Assert.Equal(pique.TrialTatamiSpacingMm, jersey.TrialTatamiSpacingMm);
+        FabricPreset denim = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Denim");
+        FabricPreset fleece = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Fleece");
+        FabricPreset terry = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Terry");
+
+        Assert.Equal(new FabricPreset("Cotton", 0.35m, 0.36m, 0.25m, 0.45m, 2.00m, 90, "auto"), cotton);
+        Assert.Equal(new FabricPreset("Pique", 0.36m, 0.38m, 0.35m, 0.55m, 1.80m, 90, "edge_zigzag"), pique);
+        Assert.Equal(new FabricPreset("Jersey", 0.38m, 0.38m, 0.40m, 0.60m, 1.80m, 45, "edge_zigzag"), jersey);
+        Assert.Equal(new FabricPreset("Denim", 0.36m, 0.38m, 0.20m, 0.45m, 2.20m, 90, "auto"), denim);
+        Assert.Equal(new FabricPreset("Fleece", 0.38m, 0.38m, 0.40m, 0.60m, 1.60m, 90, "double_zigzag"), fleece);
+        Assert.Equal(new FabricPreset("Terry", 0.38m, 0.38m, 0.45m, 0.65m, 1.50m, 90, "double_zigzag"), terry);
+
         PreviewRequest Request(FabricPreset fabric) => new("approved.svg", target, 80.5m, null, null, fabric);
         ReviewedDrawing review = original with { Request = Request(pique) };
 
@@ -125,7 +133,13 @@ public sealed class DrawingTests
         Assert.Equal(DrawIssue.Stale, DrawingService.CheckPlan(review, Request(jersey), forTransfer: true));
         Assert.Equal(PythonDrawingEngine.Encode(original, Options), PythonDrawingEngine.Encode(review, Options));
         using JsonDocument payload = JsonDocument.Parse(PythonDrawingEngine.Encode(review, options: null));
-        Assert.Equal(0.45m, payload.RootElement.GetProperty("tatami_row_spacing_mm").GetDecimal());
+        Assert.Equal(0.36m, payload.RootElement.GetProperty("tatami_row_spacing_mm").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, payload.RootElement.GetProperty("satin_row_spacing_mm").ValueKind);
+        Assert.Equal(0.35m, payload.RootElement.GetProperty("pull_compensation_mm").GetDecimal());
+        Assert.Equal(1.80m, payload.RootElement.GetProperty("underlay_row_spacing_mm").GetDecimal());
+        Assert.Equal(90, payload.RootElement.GetProperty("underlay_angle_offset_deg").GetInt32());
+        Assert.Equal("edge_zigzag", payload.RootElement.GetProperty("satin_underlay").GetString());
+        Assert.Equal("Pique", payload.RootElement.GetProperty("fabric_id").GetString());
 
         ReviewedDrawing noFill = review with
         {
@@ -133,6 +147,70 @@ public sealed class DrawingTests
         };
         using JsonDocument satinOnly = JsonDocument.Parse(PythonDrawingEngine.Encode(noFill, options: null));
         Assert.Equal(JsonValueKind.Null, satinOnly.RootElement.GetProperty("tatami_row_spacing_mm").ValueKind);
+        Assert.Equal(0.38m, satinOnly.RootElement.GetProperty("satin_row_spacing_mm").GetDecimal());
+        Assert.Equal(0.35m, satinOnly.RootElement.GetProperty("pull_compensation_mm").GetDecimal());
+        Assert.Equal(1.80m, satinOnly.RootElement.GetProperty("underlay_row_spacing_mm").GetDecimal());
+        Assert.Equal(90, satinOnly.RootElement.GetProperty("underlay_angle_offset_deg").GetInt32());
+        Assert.Equal("edge_zigzag", satinOnly.RootElement.GetProperty("satin_underlay").GetString());
+        Assert.Equal("Pique", satinOnly.RootElement.GetProperty("fabric_id").GetString());
+
+        ReviewedDrawing jerseyReview = original with { Request = Request(jersey) };
+        using JsonDocument jerseyPayload = JsonDocument.Parse(PythonDrawingEngine.Encode(jerseyReview, options: null));
+        Assert.Equal(0.38m, jerseyPayload.RootElement.GetProperty("tatami_row_spacing_mm").GetDecimal());
+        Assert.Equal(0.40m, jerseyPayload.RootElement.GetProperty("pull_compensation_mm").GetDecimal());
+        Assert.Equal(1.80m, jerseyPayload.RootElement.GetProperty("underlay_row_spacing_mm").GetDecimal());
+        Assert.Equal(45, jerseyPayload.RootElement.GetProperty("underlay_angle_offset_deg").GetInt32());
+        Assert.Equal("edge_zigzag", jerseyPayload.RootElement.GetProperty("satin_underlay").GetString());
+        Assert.Equal("Jersey", jerseyPayload.RootElement.GetProperty("fabric_id").GetString());
+    }
+
+    [Fact]
+    public void StitchSettingsDefaultsAndNullablePullCompensationValidateAndSerialize()
+    {
+        FabricPreset jersey = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Jersey");
+        Assert.Null(StitchSettings.Default.PullCompensationMm);
+        Assert.Equal(1.90m, StitchSettings.DefaultSpacing(StitchKind.Run, jersey, followsCurve: false));
+        Assert.Equal(0.35m, StitchSettings.DefaultSpacing(StitchKind.Tatami, null, followsCurve: false));
+        Assert.Equal(0.38m, StitchSettings.DefaultSpacing(StitchKind.Tatami, jersey, followsCurve: false));
+        Assert.Equal(0.36m, StitchSettings.DefaultSpacing(StitchKind.Satin, null, followsCurve: false));
+        Assert.Equal(0.38m, StitchSettings.DefaultSpacing(StitchKind.Satin, null, followsCurve: true));
+        Assert.Equal(0.38m, StitchSettings.DefaultSpacing(StitchKind.Satin, jersey, followsCurve: false));
+        Assert.Equal(0m, StitchSettings.DefaultPullCompensation(StitchKind.Run, jersey));
+        Assert.Equal(0.25m, StitchSettings.DefaultPullCompensation(StitchKind.Tatami, null));
+        Assert.Equal(0.40m, StitchSettings.DefaultPullCompensation(StitchKind.Tatami, jersey));
+
+        Assert.True(new StitchSettings(PullCompensationMm: null).IsValidFor(StitchKind.Run));
+        Assert.True(new StitchSettings(PullCompensationMm: 0m).IsValidFor(StitchKind.Run));
+        Assert.False(new StitchSettings(PullCompensationMm: 0.25m).IsValidFor(StitchKind.Run));
+        Assert.True(new StitchSettings(PullCompensationMm: null).IsValidFor(StitchKind.Tatami));
+        Assert.True(new StitchSettings(PullCompensationMm: 0.45m).IsValidFor(StitchKind.Tatami));
+        Assert.False(new StitchSettings(PullCompensationMm: -0.05m).IsValidFor(StitchKind.Tatami));
+        Assert.False(new StitchSettings(PullCompensationMm: 1.05m).IsValidFor(StitchKind.Tatami));
+
+        ReviewedDrawing inheritedPull = Review(TargetSoftware.Wilcom);
+        inheritedPull = inheritedPull with
+        {
+            Plan = inheritedPull.Plan.ApplyRegionSettings(new Dictionary<int, StitchSettings>
+            {
+                [7] = new(SpacingMm: 0.34m)
+            })
+        };
+        using JsonDocument inheritedJson = JsonDocument.Parse(PythonDrawingEngine.Encode(inheritedPull, options: null));
+        JsonElement inheritedSettings = inheritedJson.RootElement.GetProperty("regions")[0].GetProperty("settings");
+        Assert.Equal(0.34m, inheritedSettings.GetProperty("spacing_mm").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, inheritedSettings.GetProperty("pull_compensation_mm").ValueKind);
+
+        ReviewedDrawing explicitPull = Review(TargetSoftware.Wilcom);
+        explicitPull = explicitPull with
+        {
+            Plan = explicitPull.Plan.ApplyRegionSettings(new Dictionary<int, StitchSettings>
+            {
+                [7] = new(PullCompensationMm: 0.45m)
+            })
+        };
+        using JsonDocument explicitJson = JsonDocument.Parse(PythonDrawingEngine.Encode(explicitPull, options: null));
+        JsonElement explicitSettings = explicitJson.RootElement.GetProperty("regions")[0].GetProperty("settings");
+        Assert.Equal(0.45m, explicitSettings.GetProperty("pull_compensation_mm").GetDecimal());
     }
 
     [Fact]
@@ -186,8 +264,8 @@ public sealed class DrawingTests
     }
 
     [DrawingPythonTheory]
-    [InlineData("0.45", DrawIssue.None)]
-    [InlineData("0.40", DrawIssue.PesPresetMismatch)]
+    [InlineData("0.38", DrawIssue.None)]
+    [InlineData("0.35", DrawIssue.PesPresetMismatch)]
     [InlineData(null, DrawIssue.PesPresetMismatch)]
     public async Task PesTransferRequiresConfirmationOfTheSelectedTatamiSpacing(string? receipt, DrawIssue issue)
     {
@@ -201,7 +279,7 @@ public sealed class DrawingTests
                 import sys
 
                 assert sys.argv[1:4] == ["--app", "pe-design", "--export-pes"]
-                assert json.loads(sys.stdin.readline())["tatami_row_spacing_mm"] == 0.45
+                assert json.loads(sys.stdin.readline())["tatami_row_spacing_mm"] == 0.38
                 print('{"stage":"completed","completed":1,"partial":false{{spacing}}}')
                 """);
             ReviewedDrawing review = Review(TargetSoftware.PeDesign) with

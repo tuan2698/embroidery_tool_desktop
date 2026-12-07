@@ -167,6 +167,7 @@ internal sealed class RegionList : UserControl
             details.Text = Ui.Format("RegionRunSummary", spacing);
             return;
         }
+        decimal pull = settings.PullCompensationMm ?? StitchSettings.DefaultPullCompensation(stitch, fabric);
         decimal? effectiveAngle = settings.AngleDegrees ?? (settings.Progression switch
         {
             FillProgression.LeftToRight => 90m, FillProgression.TopToBottom => 0m, _ => plannedAngle
@@ -178,7 +179,7 @@ internal sealed class RegionList : UserControl
         {
             true => "RegionUnderlayOn", false => "RegionUnderlayOff", null => "RegionAutomatic"
         });
-        details.Text = Ui.Format("RegionFillSummary", spacing, settings.PullCompensationMm, underlay, direction);
+        details.Text = Ui.Format("RegionFillSummary", spacing, pull, underlay, direction);
         if (settings.Progression != FillProgression.Automatic)
             details.Text += Environment.NewLine + Ui.Text("Fill" + settings.Progression);
     }

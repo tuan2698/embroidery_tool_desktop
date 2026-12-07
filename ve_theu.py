@@ -17,6 +17,21 @@ from windows_apps import APPS, AutomationError, bind_color, calibrate, run_drawi
 
 
 ROOT = Path(__file__).resolve().parent
+FABRIC_SEAM_OVERLAP_MM = {
+    "Cotton": 0.45,
+    "Pique": 0.55,
+    "Jersey": 0.60,
+    "Denim": 0.45,
+    "Fleece": 0.60,
+    "Terry": 0.65,
+}
+
+
+def seam_overlap(value):
+    overlap = float(value)
+    if not math.isfinite(overlap) or not 0.0 <= overlap <= 1.5:
+        raise argparse.ArgumentTypeError("Nhập độ chồng mép từ 0.0 đến 1.5 mm.")
+    return overlap
 
 
 def dimensions(value):
@@ -63,6 +78,10 @@ def main():
     parser.add_argument("--stitch", choices=("auto", "RUN", "SATIN", "TATAMI"), default="auto",
                         help="Loại mũi toàn mẫu, mặc định AI chọn theo vùng")
     parser.add_argument("--fill-angle", type=fill_angle, help="Hướng mũi phủ cố định, tính bằng độ")
+    parser.add_argument("--fabric", choices=tuple(FABRIC_SEAM_OVERLAP_MM), default=None,
+                        help="Loại vải chuẩn V2 khi xuất PES (Cotton, Pique, Jersey, Denim, Fleece, Terry)")
+    parser.add_argument("--seam-overlap-mm", type=seam_overlap, default=None,
+                        help="Độ chồng mép tiếp giáp (0.0..1.5 mm), mặc định theo loại vải hoặc 0.45 mm")
     parser.add_argument("--background", default="auto", help="auto, keep hoặc #RRGGBB")
     parser.add_argument("--min-area-mm2", type=positive_number, default=0.24)
     parser.add_argument("--window-title", help="Biểu thức nhận diện tiêu đề cửa sổ tùy bản cài")
@@ -74,6 +93,8 @@ def main():
 
     if args.plan_for_pes and not args.plan:
         parser.error("--plan-for-pes cần --plan.")
+    if args.seam_overlap_mm is None:
+        args.seam_overlap_mm = FABRIC_SEAM_OVERLAP_MM[args.fabric] if args.fabric else 0.45
 
     if args.source_preview:
         if args.image is None:
@@ -111,7 +132,7 @@ def main():
                 print(json.dumps(plan_as_dict(shapes, plan), ensure_ascii=False, indent=2))
             elif args.export_pes:
                 try:
-                    from pes_export import export_pes, inspect_pes
+                    from pes_export import FABRIC_PRESETS, export_pes, inspect_pes
                 except ModuleNotFoundError as error:
                     if error.name == "pes_export":
                         raise ArtworkError(
@@ -124,7 +145,8 @@ def main():
                             "Thiếu pyembroidery. Dùng ZIP WinForms mới hoặc cài pyembroidery==1.5.1 vào Python đang chạy.",
                         ) from error
                     raise
-                export_pes(shapes, args.export_pes)
+                profile = FABRIC_PRESETS[args.fabric or "Cotton"]
+                export_pes(shapes, args.export_pes, fabric_profile=profile)
                 summary = {k: v for k, v in inspect_pes(args.export_pes).items() if k != "segments"}
                 print(json.dumps({"plan": plan, "pes": summary}, ensure_ascii=False, indent=2))
             else:

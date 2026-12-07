@@ -167,6 +167,11 @@ public sealed class PythonPreviewEngine(string runnerDirectory) : IPreviewEngine
             start.ArgumentList.Add("--fill-angle");
             start.ArgumentList.Add(angle.ToString(CultureInfo.InvariantCulture));
         }
+        if (request.Fabric is { } fabric)
+        {
+            start.ArgumentList.Add("--seam-overlap-mm");
+            start.ArgumentList.Add(fabric.SeamOverlapMm.ToString(CultureInfo.InvariantCulture));
+        }
         return start;
     }
 }

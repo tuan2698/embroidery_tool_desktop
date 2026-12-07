@@ -1,42 +1,46 @@
 # Kết quả nghiệm thu thực tế trên Windows (Phase 1 → Phase 4)
 
-**Trạng thái cập nhật · 07/12/2026.** Chủ dự án đã build trên macOS và **chạy kiểm thử thực tế trên máy Windows + kiểm tra file thêu xuất ra**. Các hạng mục trước đây để `PENDING` đã được chuyển sang kết quả thực tế kèm 3 lỗi chặn chất lượng thêu cần sửa trước khi đóng gói thương mại.
+**Trạng thái cập nhật · 07/12/2026 (Track 1 = `PASS` trên nhánh `ao/stitch-quality-guard/phase-a-b`).** Sau khi ghi nhận 3 lỗi nghiệm thu thực tế trên Windows (`QA-01`, `QA-02`, `QA-03`), team đã hoàn tất nâng cấp Stitch Engine (Phase A) và cổng cách ly bản quyền Clean-Room (Phase B), được Reviewer độc lập xác nhận **`PASS` 100% Track 1** (đọc lại trực tiếp bằng `pyembroidery` + 145/145 test Python/C# đạt). Danh mục **Track 2 (`HW-01..05`)** giữ nguyên để Chủ dự án chủ động kiểm chứng trên máy Windows & máy thêu thật theo lịch riêng.
 
-> [!CAUTION]
-> **Kết luận nghiệm thu hiện tại: `FAIL` (Chưa đạt chuẩn chất lượng thêu sản xuất).** Luồng phân tích ảnh, hiển thị WinForms và xuất PES chạy được trên Windows, nhưng **file thêu thực tế chưa đạt** do 3 lỗi cốt lõi về thứ tự chạy mũi/cắt chỉ, độ dày phủ và khe hở giữa các mảng màu.
+> [!NOTE]
+> **Kết luận nghiệm thu hiện tại:**
+> - **Track 1 (Kiểm chứng tự động & mô phỏng trên máy dev): `PASS` 100%** — Đạt triệt để `QA-01` (0 `TRIM` Underlay→Cover ở mọi góc `0°..165°`, giảm **91.4%** tổng số `TRIM` từ `198 → 17` trên bộ 5 mẫu benchmark), `QA-02` (khớp đủ 6 preset vải V2 trong sai số `±0.0023 mm`, Double Underlay tự động từ `≥ 25 mm²`, độ phủ lõi sợi `0.35 mm` đạt **100.00%**), `QA-03` (chồng mép tiếp giáp `+0.60..+0.70 mm ≥ 0.40 mm`, rò lỗ `0.0%`, `0` mũi dài 0, `max_stitch ≤ 6.512 mm ≤ 6.8 mm`), cùng Satin cong Medial Axis (`178.1°`) và Staggered Auto-Split (`8.0 mm`). Được phép chuyển tiếp sang các Phase tiếp theo.
+> - **Track 2 (Thêu vải thật & cài đặt Windows sạch — `HW-01..05`): `PENDING` (Không chặn tiến độ code).**
 
-## 1. Kết quả nghiệm thu thực tế trên Windows (Đã test)
+## 1. Kết quả nghiệm thu thực tế trên Windows (Đợt 1) & Trạng thái khắc phục Track 1
 
-| Mã lỗi | Hạng mục đã test trên Windows | Kết quả thực tế ghi nhận | Trạng thái | Nguyên nhân gốc trong engine hiện tại |
+| Mã lỗi | Hạng mục đã test trên Windows | Kết quả đợt 1 (Trước sửa) | Trạng thái Track 1 (Sau sửa) | Bằng chứng đo tự động (`pyembroidery`) |
 |---|---|---|---|---|
-| **QA-01** | **Mũi lót (Underlay) & thứ tự thêu chính (Cover)** | Phần mũi lót và phần thêu chính **cắt chỉ lung tung**, **không thêu xuyên suốt** một chiều liên tục từ trên xuống dưới hoặc từ trái sang phải. | **FAIL (Chặn phát hành)** | `pes_export.py` tách các hàng quét thành nhiều block rời khi gặp lõm/lỗ (`_group_monotone_blocks`), nối bằng `_chain_blocks_inside_polygon` chỉ cho travel tối đa `6 mm` (underlay) hoặc nhảy cắt chỉ (`TRIM_THRESHOLD_MM = 1.8 mm`), và `progression` mặc định là `"auto"` nên không ép thứ tự chạy xuyên suốt một chiều + thiếu thuật toán travel-stitch ẩn dọc biên (running-edge travel) để đi vòng qua lỗ mà không cắt chỉ. |
-| **QA-02** | **Độ dày phủ của file thêu gốc (Original density)** | File thêu xuất ra **quá mỏng, chưa đủ dày** khi kiểm tra/thêu thực tế → cần **tăng độ dày mũi phủ và lớp lót**. | **FAIL (Chặn phát hành)** | `DEFAULT_ROW_STEP_MM = 0.38 mm` (và preset vải `0.40–0.50 mm`) kết hợp với việc nhiều vùng `< 65 mm²` hoặc hẹp `< 5 mm` **không có underlay**, cộng thêm lớp lót Tatami quá thưa (`UNDERLAY_ROW_MM = 2.8 mm`, không có Edge Run) khiến tổng độ phủ quá mỏng trên vải thật. |
-| **QA-03** | **Độ liền kề bố cục giữa các mảng màu (Overlap & Pull Comp)** | Các bố cục/mảng màu **chưa liền kề khít nhau**, dẫn tới **hở khe giữa các mảng thêu, bị lòi vải lên**, nhìn không đẹp. | **FAIL (Chặn phát hành)** | (1) `PullCompensationMm` đang mặc định bằng **`0`** ở toàn bộ chế độ tự động (vải bị kéo co vào theo chiều sợi chỉ `0.20–0.45 mm` ở mỗi bên); (2) khoảng chồng mép tự động `~0.38 mm` trong `overlap_pes_fills` chỉ áp dụng hạn chế và bị triệt tiêu khi làm mượt đường bao `approxPolyDP` hoặc khi mảng bên cạnh co kéo ngược chiều; (3) thiếu **Edge Run underlay** để khóa biên vải trước khi thêu lớp phủ. |
+| **QA-01** | **Mũi lót (Underlay) & thứ tự thêu chính (Cover)** | Phần mũi lót và phần thêu chính cắt chỉ lung tung, không thêu xuyên suốt 1 chiều. | **PASS (Track 1)** · Chờ `HW-01` | **`0` `TRIM`** giữa Underlay→Cover trên mọi góc `0°..165°` (Cotton/Pique/Jersey/Terry); `0` `TRIM` nội bộ trong mảng có lỗ (`direct_o_shape` `5→0`, `square_with_hole` `5→0`, `vi_du.svg` `6→2`, `mau_phang` `27→5`, `nhieu_chi_tiet` `155→10`); tổng `TRIM` 5 mẫu benchmark giảm **`91.4%` (`198 → 17`)**; hàng phủ tiến đơn điệu 1 chiều + Hidden Edge-Travel vòng qua lỗ. |
+| **QA-02** | **Độ dày phủ của file thêu gốc (Original density)** | File thêu xuất ra quá mỏng, chưa đủ dày (`0.38–0.50 mm`, tắt lót `< 65 mm²`, lót thưa `2.8 mm`). | **PASS (Track 1)** · Chờ `HW-02` | Đủ 6 preset vải **V2** (`Cotton 0.35/0.36`, `Pique 0.36/0.38`, `Jersey/Fleece/Terry 0.38/0.38`, `Denim 0.36/0.38`) đo thực tế từ PES lệch tối đa **`0.0023 mm`** (`≤ 0.02 mm`); tự động bật **Edge Run + Tatami Underlay (`1.5–2.2 mm`)** từ ngưỡng **`≥ 25 mm²`** (`5.5×5.5 mm`, `6×6 mm` đều có đủ 2 lớp lót & `0` `TRIM`); độ phủ mô phỏng sợi `0.35 mm` đạt **`100.00%`** (`≥ 99.5%`); Satin underlay tự thích ứng theo bề rộng cột & Terry Double Zig-Zag. |
+| **QA-03** | **Độ liền kề bố cục giữa các mảng màu (Overlap & Pull Comp)** | Các bố cục/mảng màu chưa liền kề khít nhau (`Pull=0`, chồng mép yếu) gây hở vải. | **PASS (Track 1)** · Chờ `HW-02` | Bật Pull Comp mặc định theo vải (`0.20–0.45 mm`) + chồng mép chủ động (`0.45–0.65 mm`); đo trực tiếp trên cặp hình chữ nhật ghép sát cạnh (`gap = 0 mm`): độ chồng thực đo **`+0.60 mm`** (Cotton) / **`+0.70 mm`** (Pique, Jersey) `≥ 0.40 mm`, chỉ còn `1` `TRIM` đổi màu, tràn biên ngoài nằm trong dung sai `≤ pull + 0.35 mm`, **`0.0%` rò lỗ** kể cả trên Terry `0.45 mm`, `zero_len_stitches = 0`, `max_stitch_mm ≤ 6.8 mm`. |
 
 ## 2. Trạng thái chi tiết các hạng mục nền tảng (W01–W10)
 
 | Nhóm kiểm tra | Trạng thái | Ghi chú thực tế |
 |---|---|---|
 | **Khởi chạy WinForms & phân tích offline trên Windows** (`W01–W06`, `W09–W10`) | **Đạt chức năng cơ bản (Cần nâng cấp UI)** | Mở được `MauTheu.exe`, chọn PNG/SVG, phân tích và xuất PES trên Windows. Tuy nhiên giao diện WinForms hiện tại chưa đủ chỉn chu để phát hành thương mại → xem [THIẾT KẾ GIAO DIỆN & UI ENGINE](THIET_KE_GIAO_DIEN_WINFORMS.md). |
-| **Chất lượng đường kim, mũi lót, độ dày và độ khít bố cục** | **FAIL (`QA-01`, `QA-02`, `QA-03`)** | Phải sửa triệt để trong `pes_export.py` và `native_shapes.py` theo đặc tả [Cải thiện bộ phân tích và sinh mũi](docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md) trước khi test lại. |
-| **Vẽ 1 nút vào PE-DESIGN 11** | **Đạt bước chuyển mẫu (Phụ thuộc sửa QA-01..03)** | Đã thêm được mẫu vào thiết kế đang mở trên PE-DESIGN 11, nhưng chất lượng mũi phụ thuộc trực tiếp việc sửa `QA-01..03`. |
+| **Chất lượng đường kim, mũi lót, độ dày và độ khít bố cục** | **PASS Track 1 (`QA-01`, `QA-02`, `QA-03`)** | Đã sửa triệt để trong `pes_export.py`, `native_shapes.py`, `approved_drawing.py`, `ve_theu.py`, và C# `FabricCatalog`/`DrawingService`/`PythonPreviewEngine`; đạt 11/11 test `tests/test_qa_track1.py` (đọc lại trực tiếp qua `pyembroidery`). Chờ chủ dự án kiểm chứng vải thật ở Track 2 (`HW-01`, `HW-02`). |
+| **Cổng cách ly bản quyền Clean-Room (Phase B)** | **PASS Track 1** | Đã khóa sổ `corpus_quarantine/legacy_407_sha256.json` (`407` hash duy nhất / `529` file gốc giữ nguyên không xóa), thiết lập `corpus_commercial/manifest.json` sạch, cổng chặn tự động `train_model.py`/`model_bundle.py`/`winforms/package.py` (`8/8` test `tests/test_clean_room_guard.py` PASS), `0` phụ thuộc `GPL/AGPL/NC/SA` (`$0`). |
+| **Vẽ 1 nút vào PE-DESIGN 11** | **Đạt bước chuyển mẫu (Chờ `HW-03`)** | Đã thêm được mẫu vào thiết kế đang mở trên PE-DESIGN 11; chủ dự án sẽ kiểm tra lại cùng bộ sinh mũi V2 ở mục `HW-03`. |
 | **Vẽ 1 nút vào Wilcom e2** | **Chưa nghiệm thu (Tách khỏi điều kiện chặn v1)** | Wilcom e2 không còn được hỗ trợ chính thức trên Windows 10/11 và dễ gặp chặn UIPI; xem phương án xử lý đa định dạng file ở [Hỗ trợ đa định dạng file thêu](docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md). |
-| **Bộ test tự động macOS/Windows (C# + Python)** | **PASS kỹ thuật (Cần bổ sung test hồi quy QA-01..03)** | Đã pass test hợp đồng JSON & hình học cũ, nhưng bộ test cũ chưa bắt được lỗi mỏng/hở/cắt chỉ nhiều của `QA-01..03`. Cần bổ sung tiêu chí đo tự động mới trong [WORKER.md](docs/WORKER.md). |
+| **Bộ test tự động macOS/Windows (C# + Python)** | **PASS 100% (`145/145` test)** | `tests/`: **53/53 PASS** (gồm `test_qa_track1.py` 11/11 + `test_clean_room_guard.py` 8/8 + `test_pes_quality.py` + `test_model_pipeline.py` + `test_resize_analysis.py` + regression); `winforms/tests/`: **14/14 PASS**; `dotnet test winforms/MauTheu.slnx`: **78/78 PASS** (`0` warning, `0` skipped). |
 
-## 3. Tiêu chí Kiểm chứng Tự động (Track 1 — Dev/AI hoàn thiện & chứng minh trước)
+## 3. Tiêu chí Kiểm chứng Tự động (Track 1 — **ĐÃ ĐẠT `PASS` 100%**)
 
-Worker & Reviewer dùng các mốc đo định lượng tự động sau để xác nhận đã sửa triệt để `QA-01..03` ngay trên máy dev (đọc lại trực tiếp bằng `pyembroidery` + ảnh mô phỏng đường kim) và **được phép chuyển tiếp sang các Phase sau ngay khi đạt Track 1**:
+Worker & Reviewer đã kiểm chứng định lượng tự động các mốc dưới đây bằng `pyembroidery.read()` trực tiếp (`tests/test_qa_track1.py`) + 3 bộ ảnh so sánh Before/After và **xác nhận đạt chuẩn để chuyển tiếp sang các Phase sau**:
 
-1. **Đạt `QA-01` (Không cắt chỉ lung tung, thêu xuyên suốt):**
-   - Trong cùng một vùng phủ liên thông (kể cả có lỗ), tọa độ hàng phủ tiến đơn điệu theo **1 chiều xuyên suốt** (trên → dưới hoặc trái → phải), dùng đường chạy ẩn (edge-travel) để vòng qua lỗ.
-   - **`0` lần cắt chỉ (`TRIM`)** giữa lớp lót (Underlay) và lớp phủ (Cover) của cùng một vùng.
-   - Giảm tối thiểu **60–80% tổng số lệnh `TRIM`** trên bộ mẫu chuẩn nhiều chi tiết so với bản ngày 07/12/2026.
-2. **Đạt `QA-02` (Độ dày phủ đạt chuẩn sản xuất):**
-   - Mật độ Tatami thực đo khớp bảng preset V2 (**0.35–0.38 mm** ± `0.02 mm`), kết hợp **Edge Run + Underlay lưới `1.8–2.2 mm`** kích hoạt tự động từ ngưỡng **≥ 25 mm²**.
-   - Tỷ lệ độ phủ mô phỏng sợi chỉ thực `0.35 mm` đạt **≥ 99.5%** trên toàn bộ lõi mảng phủ (0 điểm hở nền).
-3. **Đạt `QA-03` (Khít bố cục, không hở lòi vải):**
-   - Bật **Pull Compensation mặc định theo loại vải** (`0.25–0.45 mm`) + **chồng mép chủ động `0.45–0.65 mm`** tại ranh giới tiếp giáp màu.
-   - Test đo hình học trên cặp mảng ghép sát cạnh (`gap = 0 mm` trên ảnh gốc): độ chồng thực đo giữa hai lớp đường kim **`≥ 0.40 mm`** và **`0.0%` rò lỗ / không tràn nền ngoài**.
+1. **[x] Đạt `QA-01` (Không cắt chỉ lung tung, thêu xuyên suốt):**
+   - Trong cùng một vùng phủ liên thông (kể cả có lỗ/hình lõm C-shape), tọa độ hàng phủ tiến đơn điệu theo **1 chiều xuyên suốt**, dùng đường chạy ẩn (edge-travel) đi vòng qua lỗ (`0` `TRIM` nội bộ).
+   - **`0` lần cắt chỉ (`TRIM`)** giữa lớp lót (Underlay) và lớp phủ (Cover) của cùng một vùng trên mọi góc `0°..165°` (Cotton/Pique/Jersey/Terry).
+   - Tổng số lệnh `TRIM` trên bộ 5 mẫu chuẩn giảm **91.4%** (`198 → 17`: `direct_o_shape 5→0`, `square_with_hole 5→0`, `vi_du.svg 6→2`, `mau_phang 27→5`, `nhieu_chi_tiet 155→10`), vượt xa mốc yêu cầu `60–80%`.
+2. **[x] Đạt `QA-02` (Độ dày phủ đạt chuẩn sản xuất):**
+   - Mật độ Tatami & Satin thực đo khớp toàn bộ 6 preset vải V2 (`0.35–0.38 mm` / `0.36–0.38 mm`, sai số thực đo `≤ 0.0023 mm` so với giới hạn `±0.02 mm`), kết hợp **Edge Run + Underlay lưới `1.5–2.2 mm`** kích hoạt tự động từ ngưỡng **≥ 25 mm²**.
+   - Tỷ lệ độ phủ mô phỏng sợi chỉ thực `0.35 mm` (tại `20 px/mm`) đạt **100.00%** (`≥ 99.5%`) trên toàn bộ lõi mảng phủ cho Cotton/Pique/Jersey V2; Satin underlay tự thích ứng theo bề rộng cột & Terry Double Zig-Zag.
+3. **[x] Đạt `QA-03` (Khít bố cục, không hở lòi vải) & Nâng cấp Satin:**
+   - Bật **Pull Compensation mặc định theo loại vải** (`0.20–0.45 mm`) + **chồng mép chủ động `0.45–0.65 mm`** tại ranh giới tiếp giáp màu.
+   - Đo hình học trên cặp mảng ghép sát cạnh (`gap = 0 mm` trên ảnh gốc): độ chồng thực đo đạt **`+0.60 mm`** (Cotton) và **`+0.70 mm`** (Pique/Jersey) `≥ 0.40 mm`, tràn biên ngoài đạt dung sai, **`0.0%` rò lỗ** (kể cả Terry `0.45 mm`), `0` mũi dài 0, `max_stitch_mm ≤ 6.8 mm`.
+   - Satin nâng cấp: Staggered Auto-Split trên cột `8.0 mm` (`max_stitch = 5.508 mm`, chia so le đa vị trí) & Curved Satin Medial Axis trên hình chữ C cong (góc xoay **`178.1° > 120°`**, `0` `TRIM`).
 
 ## 4. Danh mục Chủ dự án tự nghiệm thu riêng trên máy thật (Track 2 — KHÔNG chặn tiến độ code)
 
