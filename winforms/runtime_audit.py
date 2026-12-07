@@ -59,6 +59,7 @@ WINDOWS_SYSTEM_DLLS = frozenset({
     "shlwapi.dll",
     "ucrtbase.dll",
     "user32.dll",
+    "usp10.dll",
     "version.dll",
     "winmm.dll",
     "ws2_32.dll",

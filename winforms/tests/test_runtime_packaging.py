@@ -240,10 +240,15 @@ with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(req_hashes[pkg_name][1], wheel["sha256"], wheel["file"])
 
         self.assertEqual(set(req_hashes), wheel_keys)
+        self.assertIn("skia_pathops", wheel_keys)
+        self.assertIn("artwork_svg.py", pkg.RUNNER_FILES)
+        self.assertIn("svg_geometry.py", pkg.RUNNER_FILES)
 
     def test_pe_parser_and_runtime_zip_audit_enforce_forbidden_and_closure(self):
         cv2_pe = make_pe64_with_imports(imports=("python3.dll", "KERNEL32.dll", "ole32.dll"))
         py3_pe = make_pe64_with_imports(imports=("KERNEL32.dll",))
+        skia_dll_pe = make_pe64_with_imports(imports=("KERNEL32.dll", "GDI32.dll", "USER32.dll", "USP10.dll", "ole32.dll"))
+        pathops_pe = make_pe64_with_imports(imports=("skia.dll", "python3.dll", "KERNEL32.dll"))
         parsed = parse_pe_dependencies(cv2_pe)
         self.assertTrue(parsed["is_x64"])
         self.assertEqual(("python3.dll", "KERNEL32.dll", "ole32.dll"), parsed["imports"])
@@ -253,9 +258,11 @@ with tempfile.TemporaryDirectory() as tmp:
         with ZipFile(clean_zip, "w") as zf:
             zf.writestr("runner/runtime/python3.dll", py3_pe)
             zf.writestr("runner/runtime/Lib/site-packages/cv2/cv2.pyd", cv2_pe)
+            zf.writestr("runner/runtime/Lib/site-packages/pathops/skia.dll", skia_dll_pe)
+            zf.writestr("runner/runtime/Lib/site-packages/pathops/_pathops.pyd", pathops_pe)
         report = audit_runtime_zip(clean_zip, require_pe=True)
-        self.assertEqual(2, report["binary_count"])
-        self.assertEqual(2, report["pe_checked_count"])
+        self.assertEqual(4, report["binary_count"])
+        self.assertEqual(4, report["pe_checked_count"])
 
         # Rejects shipped FFmpeg or GEOS binary directly
         for bad_path in (

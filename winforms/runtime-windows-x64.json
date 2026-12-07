@@ -55,6 +55,12 @@
       "file": "svgelements-1.9.6-py2.py3-none-any.whl",
       "sha256": "8a5cf2cc066d98e713d5b875b1d6e5eeb9b92e855e835ebd7caab2713ae1dcad",
       "roots": ["svgelements", "svgelements-1.9.6.dist-info"]
+    },
+    {
+      "file": "skia_pathops-0.9.2-cp310-abi3-win_amd64.whl",
+      "sha256": "9ae72d801b5f4c5dbb937fb25476a12fa2da70860f28dd637da2b529dbd8271c",
+      "roots": ["pathops", "skia_pathops-0.9.2.dist-info"],
+      "commercialPending": "New BSD-3-Clause dependency skia-pathops 0.9.2 (Skia core + PathOps + skcms, zero LGPL/GPL/codec deps) replaces Shapely/GEOS; pending written allowlist addition in docs/WORKER.md"
     }
   ]
 }
