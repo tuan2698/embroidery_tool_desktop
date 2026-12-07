@@ -1,109 +1,67 @@
-# Lộ trình Mẫu thêu từ WinForms đến Microsoft Store
+# Lộ trình Sản phẩm Mẫu Thêu (Phiên bản Làm sạch · Thương mại `.EXE` Đa định dạng)
 
-Mục tiêu thương mại v1 là ứng dụng C# WinForms Windows x64 trên Microsoft Store. Người dùng chọn PNG/SVG rồi bấm **Vẽ vào bản thiết kế đang mở** để thêm mẫu bằng model local. Có thể chỉnh khổ và xem trước khi vẽ. Người dùng kiểm tra và tự lưu `.EMB` hoặc `.PES` trong phần mềm đích. App mặc định tiếng Anh và có tiếng Việt. Phạm vi v1 công bố theo các bản Windows, edition/build và tính năng đã nghiệm thu.
+**Cập nhật · 07/12/2026.** Đây là tài liệu kế hoạch tổng thể duy nhất (Single Source of Truth) đã được làm sạch toàn bộ lỗ hổng cũ, **loại bỏ hoàn toàn kênh Microsoft Store / MSIX**, cập nhật **kết quả nghiệm thu thực tế trên Windows**, và bổ sung các trụ cột sản phẩm mới để đủ chuẩn thương mại hóa cho xưởng thêu Việt Nam và quốc tế.
 
-**Hiện tại · 04/12/2026.** WinForms có bản xem trước và luồng vẽ một nút dùng dữ liệu mũi thêu PES. Đã thử trên PE-DESIGN 11, gồm thêm mẫu vào thiết kế đã có nội dung. Wilcom e2 chờ thử trên bản cài thực tế. CLI số hóa gốc vẫn có hướng dẫn hiệu chuẩn riêng. Các ca W01–W09 dùng để xác nhận phần xem trước trên Windows. Model đang dùng có dữ liệu xưởng và Geneva. Cặp model–report và quyền sử dụng dữ liệu cần được xác nhận trước khi đóng gói thương mại. [Hướng dẫn vẽ](HUONG_DAN_WINDOWS.md) · [Checklist Phase 1](CHECKLIST_PHASE_1.md) · [Đối chiếu model và báo cáo](docs/HUONG_DAN_TRAIN_AI_LOCAL.md#đọc-báo-cáo-và-chọn-model-phát-hành)
+## 1. Định vị sản phẩm Thương mại v1.0 (ĐÃ CHỐT · 07/12/2026)
 
-## Lộ trình và tiêu chí nghiệm thu
+> [!IMPORTANT]
+> **Quyết định đã chốt cho v1.0:**
+> - **Chi phí phần mềm tối ưu nhất = 0 đồng ($0):** 100% công nghệ mã nguồn mở sạch thương mại (`MIT` / `Apache-2.0` / `BSD`), train/chạy CPU offline, phân phối `.EXE` + cập nhật Velopack qua Free Tier (Cloudflare R2 / GitHub Releases), License offline Ed25519. *(Chưa phát sinh chi phí Code Signing, Domain hay Wilcom API trong v1.0 — để dành cho giai đoạn mở bán đại trà sau này.)*
+> - **Trọng tâm số 1 của v1.0:** **Bộ phân tích ảnh** (đa định dạng + SVG gốc + AI tối giản ảnh khó/chân dung) **và Bộ xuất/đọc/chỉnh sửa file thêu** (sửa triệt để `QA-01..03`: chạy xuyên suốt ít cắt chỉ, dày kín chuẩn xưởng, khít bố cục không lòi vải + hỗ trợ đa định dạng máy thêu).
 
-| Phase | Đầu ra | Điều kiện chốt | Trạng thái |
+**Mẫu Thêu** là ứng dụng desktop chạy **100% offline trên Windows x64** (phát hành trực tiếp dạng bộ cài **`.EXE`**), giúp xưởng thêu và người thiết kế:
+1. **Chuyển mọi loại ảnh đầu vào** (`PNG`, `JPG/JPEG`, `WebP`, `BMP`, `TIFF`, `SVG` vector gốc, `PDF/AI`, `DXF`) thành mẫu thêu dày dặn, liền khít, chạy xuyên suốt ít cắt chỉ.
+2. **Tự phát hiện ảnh khó/mờ/nhiều màu/ảnh chân dung** và cung cấp nút **1-Click "Tối giản sang mẫu thêu"** (offline AI/CV sạch bản quyền).
+3. **Đọc, Chỉnh sửa & Xuất đa định dạng file thêu (Tính năng KEY):** mở, sửa, xem mô phỏng 3D sợi chỉ, chuyển đổi và xuất ra các định dạng máy phổ biến nhất (`.PES`, `.DST` + `.EDR`/`.INF` + Phiếu thêu PDF, `.JEF`, `.EXP`, `.VP3`, `.HUS`, `.XXX`, `.U01`, `.SVG` đường bao và dự án gốc `.mtheu`), với **giao diện tự động thích ứng theo định dạng đang chọn**.
+4. **Tích hợp tiện ích vẽ trực tiếp** vào phần mềm đích đang mở (PE-DESIGN 11 đã kiểm thử; Wilcom tích hợp qua luồng chuẩn `.DST`+`.EDR` / `.PES` / `.SVG` thay vì bị chặn bởi Wilcom e2 đời cũ).
+5. Hỗ trợ song ngữ **Tiếng Việt & Tiếng Anh**, giao diện hiện đại chuyên nghiệp (**Avalonia UI + SkiaSharp GPU**).
+
+---
+
+## 2. Hiện trạng & Kết quả nghiệm thu thực tế trên Windows (07/12/2026)
+
+| Hạng mục | Trạng thái hiện tại | Kết luận & Hành động |
+|---|---|---|
+| **Kiến trúc nền C# Clean Architecture + Python worker** | Đã hoạt động trên macOS & Windows | Giữ nguyên ranh giới `Domain` / `Application` / `Infrastructure` khi nâng cấp UI Engine & mở rộng định dạng. |
+| **Chất lượng mũi thêu thực tế trên Windows** ([CHECKLIST_PHASE_1.md](CHECKLIST_PHASE_1.md)) | **FAIL (3 lỗi chặn: `QA-01`, `QA-02`, `QA-03`)** | **(1)** Underlay & Cover cắt chỉ lung tung, chưa chạy xuyên suốt 1 chiều; **(2)** File thêu gốc quá mỏng; **(3)** Các mảng màu chưa liền kề khít nhau, hở lòi vải → **Ưu tiên sửa số 1 ở Phase A**. |
+| **Bản quyền dữ liệu Model hiện tại** ([BAN_QUYEN_VA_DU_LIEU_TRAIN.md](docs/BAN_QUYEN_VA_DU_LIEU_TRAIN.md)) | **CHẶN THƯƠNG MẠI (Experimental Only)** | Model cũ (`models/loai-mui.json.gz`, 407 PES) chứa mẫu thương hiệu (`doreamon`, `pikachu`, `coca`, `pepsi`, `kirby`...) và Geneva (`CC BY-SA 4.0`). Đã lập sổ cách ly → bắt buộc xây corpus sạch & train lại ở Phase E. |
+| **Giao diện WinForms hiện tại** ([THIET_KE_GIAO_DIEN_WINFORMS.md](THIET_KE_GIAO_DIEN_WINFORMS.md)) | Chưa đủ chỉn chu để bán thương mại | Lên kế hoạch chuyển tầng UI sang **Avalonia UI + SkiaSharp** (render 3D sợi chỉ 60fps + dev & debug UI trực tiếp trên MacBook M3!). |
+| **Kênh phát hành Microsoft Store** | **ĐÃ LOẠI BỎ** | Chuyển hoàn toàn sang **`.EXE` trực tiếp (Velopack + Code Signing + Ed25519 Offline License)** ([PHAT_HANH_VA_VAN_HANH_EXE.md](docs/PHAT_HANH_VA_VAN_HANH_EXE.md)). |
+
+---
+
+## 3. Cơ chế Nghiệm thu 2 Luồng Tách biệt (Không làm nghẽn tiến độ Code)
+
+Để việc phát triển phần mềm diễn ra liên tục, nhanh và đạt chất lượng kỹ thuật cao nhất trên máy dev (macOS + test tự động) mà **không bị treo chờ test máy Windows/thêu vải thật**, mọi Phase áp dụng **2 luồng nghiệm thu độc lập**:
+
+- **Luồng 1 · Cổng Dev & Tự động (Bắt buộc `PASS` trước khi qua Phase tiếp theo):**
+  - Toàn bộ kiểm chứng bằng mã nguồn, đọc lại file thêu qua `pyembroidery`, đo định lượng chính xác (`TRIM == 0` giữa Underlay và Cover, mật độ hàng thực đo khớp preset V2, độ chồng mép `>= 0.40 mm`, `0%` rò lỗ, ảnh mô phỏng đường kim/3D, test round-trip đa định dạng, kiểm toán bản quyền 0% file cách ly, UI/unit tests).
+  - **Đạt Luồng 1 là đủ điều kiện chuyển sang Phase tiếp theo ngay lập tức.**
+- **Luồng 2 · Danh mục Chủ dự án tự nghiệm thu máy thật (Track riêng, KHÔNG chặn tiến độ code):**
+  - Các bài test trên máy tính Windows xưởng, mở trong PE-DESIGN 11 / Wilcom và **thêu thử thực tế trên vải** (Cotton, Polo, Jersey) được gom gọn thành danh mục riêng tại [CHECKLIST_PHASE_1.md](CHECKLIST_PHASE_1.md#3-danh-mục-chủ-dự-án-tự-nghiệm-thu-riêng-trên-máy-thật-track-2--không-chặn-tiến-độ-code) để chủ dự án chủ động test theo thời gian của mình rồi phản hồi lại nếu cần tinh chỉnh thêm.
+
+## 4. Lộ trình triển khai chuẩn (Đã sắp xếp theo đúng thứ tự phụ thuộc)
+
+| Phase | Mục tiêu & Đầu ra chính | Điều kiện chốt Luồng 1 (Dev/Tự động — đủ để qua Phase) | Tài liệu đặc tả |
 |---|---|---|---|
-| **0 · Khả thi thương mại và Store** | Thử MSIX tối thiểu với runner local, ghi edition/build của hai phần mềm và xác minh khả năng điều khiển khi chạy quyền chuẩn. Lập danh mục dữ liệu, giấy phép, bên đứng tên, các đích thử và phương án bộ cài. | Có bằng chứng trên Windows x64 cho khởi động gói, PNG/SVG, quyền ghi cấu hình và thao tác thử ở từng đích. Chốt MSIX hoặc ghi rõ giới hạn cần đánh giá với MSI/EXE. Xác định nguồn có quyền sử dụng và người duyệt cho từng nhóm. | Tài liệu đã có. Chờ thử trên Windows. |
-| **1 · Nền tảng preview và AI local** | WinForms gọi `--plan`, hiển thị vùng, lỗ, màu và hướng. Có huỷ, lỗi ảnh chi tiết và gói test Windows. | Chạy checklist W01–W09 theo phạm vi từng mục. Ghi bản build, model hash, nền tảng và kết quả. | Có mã nguồn, kiểm thử Mac và ZIP. Chờ nghiệm thu Windows. |
-| **2 · Giao diện và localization** | **2A** thử prototype rộng/hẹp bằng artwork thật. **2B** làm khung xem lớn, chọn vùng hai chiều, mục Nâng cao, lỗi rõ và `.resx` cho EN/VI. Tách UI và biên ứng dụng theo kiến trúc C#. | Người mới hoàn thành phân tích và rà vùng. Test bàn phím, 100%/125%/150% DPI, PNG/SVG có lỗ và ảnh nhiều chi tiết. Tiếng Anh mặc định, ghi nhớ lựa chọn, đổi ngôn ngữ giữ dữ liệu làm việc. | Có đặc tả. Chờ prototype và triển khai. |
-| **3 · Vẽ vào Wilcom và PE-DESIGN** | Nút Vẽ tự phân tích khi cần, tạo PES và thêm mũi thêu vào cửa sổ thiết kế đích. | Xác nhận khổ, màu, lỗ và thứ tự thêu. Thử chọn cửa sổ, thêm vào thiết kế có nội dung, hủy, mất tiêu điểm và lưu mở lại trên các bản định phát hành. | Đã thử luồng một nút trên PE-DESIGN 11. Chờ kiểm tra Wilcom e2. |
-| **4 · Preset theo vải** | Dùng khoảng cách hàng Tatami theo vải khi tạo mũi PES. Hiển thị giá trị đã dùng và hướng dẫn thử lớp lót, lớp ổn định, bù co. | Đối chiếu hướng, khoảng cách hàng và lỗ từ mũi đã nhập. Thêu thử cotton dệt thoi, polo piqué và jersey để chốt độ phủ, độ phẳng và độ khớp viền. | Đã nối preset với luồng vẽ một nút. Chờ nghiệm thu trên máy đích và thêu mẫu theo [checklist](HUONG_DAN_VAI_VA_MUI.md#nghiệm-thu-phase-4-trên-wilcom-e2-và-pe-design-11). |
-| **5 · Chất lượng dữ liệu và model v1** | Chốt bộ dữ liệu thương mại cùng quyền sử dụng, bổ sung nhãn người số hóa, nhóm kiểm tra riêng, baseline và manifest tái lập. | Model–report đúng cặp. Chạy đối chiếu trên cùng tập giữ ngoài train, có số theo lớp, tỉ lệ vùng phải sửa, thời gian sửa và thêu thử. Duyệt model bằng kết quả nghiệp vụ. | Có pipeline manifest, đối chiếu và kiểm tra đóng gói. Giữ model thử nghiệm. Chờ bộ chuẩn được phép dùng, nhãn người số hóa và nghiệm thu nghiệp vụ. |
-| **6 · Bộ cài sản xuất và dung lượng** | Pipeline build Windows, lock phụ thuộc, staging release, SBOM/notices, đo dung lượng và startup. Tạo MSIX nếu Phase 0 đạt. | Cài, cập nhật và gỡ được trên Windows sạch. Preview offline sau khi cài. Kiểm tra nội dung gói, nghiệm thu trên các bản đích và chạy WACK nếu dùng MSIX. Có số đo A/B và quyết định dung lượng. | Đã đo ZIP. Chờ build thương mại. |
-| **7 · Beta và commerce** | Thiết lập phương án bán, giá, vùng, hỗ trợ/privacy và phân phối giới hạn. Tạo build beta có bản dịch và model đã duyệt. | Test mua/trial nếu áp dụng, cài lại, trạng thái offline và cập nhật. Người dùng thử trên hai đích xác nhận quy trình. Rà lỗi chặn, đóng hồ sơ beta. | Dự kiến. |
-| **8 · Chứng nhận và phát hành v1** | Gửi release candidate, listing EN/VI, rating, privacy, Notes for certification và giải trình capability trong Partner Center. | Đạt chứng nhận Store, chủ sản phẩm duyệt ngày công bố, cài từ listing và chạy thử cả hai đích sau khi công bố. | Dự kiến. |
-| **9 · Bảo trì và mở rộng** | Bản sửa, cập nhật SDK/model có kiểm soát, mở thêm bản Wilcom/Brother hoặc adapter khác theo ma trận. | Bản cập nhật giữ cài đặt và kết quả kỳ vọng, có ghi chú phát hành và kiểm thử tập hồi quy. Bản đích mới có bằng chứng trước khi công bố hỗ trợ. | Sau v1. |
+| **Phase A · Sửa triệt để chất lượng mũi thêu (`QA-01..03`)** *(Ưu tiên số 1)* | Sửa `pes_export.py` & `native_shapes.py`: (1) Edge-Travel ẩn + ép hướng chạy xuyên suốt 1 chiều, `0` TRIM giữa Underlay & Cover; (2) Nâng mật độ V2 (`0.35–0.38 mm`) + Double Underlay (`Edge Run` + lót lưới `1.8–2.2 mm`, hạ ngưỡng `≥ 25 mm²`); (3) Bật Pull Comp mặc định theo vải (`0.25–0.45 mm`) + Overlap vector `0.45–0.65 mm`; (4) Satin cong Medial Axis + Auto-Split so le. | **PASS 100%** bộ test đọc lại `pyembroidery` & ảnh mô phỏng `QA-01..03` (TRIM underlay→cover `== 0`, mật độ thực đo khớp V2, overlap `≥ 0.40 mm`, rò lỗ `0%`). *(Thêu vải thật `SW-01..03` đưa vào Danh mục Chủ dự án test riêng).* | [CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md](docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md) · [HUONG_DAN_VAI_VA_MUI.md](HUONG_DAN_VAI_VA_MUI.md) |
+| **Phase B · Dọn sạch bản quyền dữ liệu (Clean-Room)** *(Chạy song song Phase A)* | Khóa sổ SHA-256 407 file cũ vào kho cách ly nội bộ; lập `corpus_commercial/` sạch 100% (mẫu xưởng tự sáng tác có giấy xác nhận + SVG nguồn mở không ShareAlike `CC0`/`MIT`/`Apache-2.0` + Synthetic SVG). Kiểm tra 0 thư viện GPL/AGPL/Non-Commercial. | `train_model.py` và `package.py --commercial` chặn tự động mọi file trùng sổ cách ly hoặc giấy phép `SA`/`NC`/`GPL`. | [BAN_QUYEN_VA_DU_LIEU_TRAIN.md](docs/BAN_QUYEN_VA_DU_LIEU_TRAIN.md) |
+| **Phase C · Đa định dạng Ảnh đầu vào & Đa định dạng File thêu (KEY)** | **Ảnh:** Hỗ trợ `PNG`, `JPG/JPEG`, `WebP`, `BMP`, `TIFF`, `AVIF`, đọc **SVG vector gốc không rasterize**, `PDF/AI` (`pypdfium2` Apache-2.0), `DXF` + khử nhiễu JPEG + EXIF/CMYK.<br>**File thêu:** Hỗ trợ **Đọc → Chỉnh sửa → Xuất lại** đầy đủ `.mtheu`, `.PES`, `.DST` (+`.EDR`/`.INF` + Phiếu thêu PDF), `.JEF`, `.EXP`, `.VP3`, `.HUS`, `.XXX`, `.U01`, `.SVG`; xây dựng `EmbroideryDocument` + `FormatCapabilities` + Bảng mã chỉ (Madeira, Isacord, Brother, Janome) + Re-digitize Stitch-to-Object. | PASS test tự động round-trip **Đọc → Sửa → Xuất → Đọc lại** trên tất cả định dạng `PES ↔ DST (+EDR) ↔ JEF ↔ EXP ↔ VP3 ↔ U01 ↔ MTHEU`; SVG vector giữ nguyên đường cong mượt không qua raster. | [HO_TRO_DA_DINH_DANG_FILE_THEU.md](docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md) · [CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md](docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md) |
+| **Phase D · Nâng cấp UI Engine thương mại (Avalonia UI + SkiaSharp)** | Chuyển tầng giao diện sang **Avalonia UI + SkiaSharp GPU** (giữ nguyên `Domain`/`Application`/`Infrastructure`): chế độ Sáng/Tối, mô phỏng sợi chỉ 3D (TrueView) 60fps, **Stitch Simulator** chạy tua ngay trong app, giao diện tự động thích ứng theo `FormatCapabilities`, công cụ Click ẩn vùng nền thừa, Persistent Python worker giảm thời gian chờ. | Chạy mượt & kiểm chứng trực tiếp trên macOS (Light/Dark, EN/VI, 30.000+ mũi 60fps, đủ mọi chế độ `FormatCapabilities`), build & publish sạch `win-x64`. *(Test trên màn hình Windows DPI thực đưa vào Danh mục Chủ dự án).* | [THIET_KE_GIAO_DIEN_WINFORMS.md](THIET_KE_GIAO_DIEN_WINFORMS.md) |
+| **Phase E · AI Tối giản ảnh khó/chân dung & Train lại Model thương mại v1.0** | (1) Xây dựng & train **Model Quality Gate** nhận diện ảnh mờ/nhiều màu/nhiễu/chân dung (`READY_FLAT` / `NEEDS_CLEANUP` / `PORTRAIT_OR_PHOTO`).<br>(2) Triển khai nút **1-Click "Tối giản sang mẫu thêu"** (Flat Simplifier + Portrait Line-Art/Posterized) dùng `U²-Netp` (Apache-2.0) / `BiRefNet-lite` (MIT) + Mean-Shift + `VTracer` (MIT).<br>(3) Nâng cấp **Stitch Classifier v2** lên 14 feature hình thái và train sạch trên `corpus_commercial/` (Assisted Human Labeling + Controlled Synthetic SVG — tránh Model Collapse). | Quality Gate Recall ảnh lỗi `≥ 95%` (`≤ 150 ms` CPU); Stitch Classifier v2 đạt **Macro F1 ≥ 0.90** trên tập Acceptance sạch bản quyền (0% rò rỉ họ thiết kế, 0% file cách ly), kiểm chứng ảnh Trước/Sau tối giản đạt chuẩn sinh mũi. | [AI_TOI_GIAN_ANH_SANG_THEU.md](docs/AI_TOI_GIAN_ANH_SANG_THEU.md) · [BAN_QUYEN_VA_DU_LIEU_TRAIN.md](docs/BAN_QUYEN_VA_DU_LIEU_TRAIN.md) · [HUONG_DAN_TRAIN_AI_LOCAL.md](docs/HUONG_DAN_TRAIN_AI_LOCAL.md) |
+| **Phase F · Đóng gói `.EXE`, License Key, Auto-Update & Vận hành Khách hàng** | Đóng gói `MauTheu-Setup-x64.exe` bằng **Velopack** (kèm Delta Auto-Update `2–8 MiB`), cấu hình ký số **Code Signing** (tùy chọn khi bán đại trà), tích hợp **License Key Ed25519** (chạy offline hoàn toàn + kích hoạt mã máy qua Zalo/Online), nút **Export Support Bundle 1-Click**, kênh `Beta` / `Stable`, và quy trình bàn giao source sạch + SBOM. | Build tái lập `MauTheu-Setup-x64.exe` + gói Delta `.nupkg` sạch 0 file cách ly, PASS test mã hóa/xác minh Ed25519 offline và xuất `Support Bundle`. *(Test cài đặt thực tế trên máy Windows sạch đưa vào Danh mục Chủ dự án).* | [PHAT_HANH_VA_VAN_HANH_EXE.md](docs/PHAT_HANH_VA_VAN_HANH_EXE.md) · [TOI_UU_GOI_WINDOWS.md](docs/TOI_UU_GOI_WINDOWS.md) |
 
-Phase 0 và 1 có thể chạy song song với prototype 2A. Kết quả 0/1 mở đường nghiệm thu 3, còn xây dựng giao diện 2B tiếp tục theo thiết kế. Thu thập dữ liệu Phase 5 và chuẩn bị swatch Phase 4 có thể bắt đầu sớm. Chốt model và preset với kết quả thực tế của Phase 3 trước khi làm release candidate. Phase 6, 7 và 8 lần lượt chốt bộ cài, beta và phát hành. Dùng [REVIEWER.md](REVIEWER.md) ghi người kiểm tra, ngày, bản build và bằng chứng ở mỗi mốc.
+**Chi phí dự kiến toàn quy trình:** Toàn bộ Phase A → E và đóng gói bản Pilot ở Phase F có **chi phí phần mềm = 0 đồng ($0)**. Chi phí tùy chọn duy nhất khi bán thương mại đại trà là tên miền (~$10–$25/năm) và chứng chỉ ký số Windows Code Signing (~$99–$130/năm cho Certum OV Cloud) — xem bảng chi tiết tại [PHAT_HANH_VA_VAN_HANH_EXE.md](docs/PHAT_HANH_VA_VAN_HANH_EXE.md#6-dự-toán-chi-phí-phát-sinh-minh-bạch-0-đồng-vs-tùy-chọn-thương-mại).
 
-## Tài liệu triển khai
+## 5. Bản đồ tài liệu dự án (Documentation Map)
 
-| Công việc | Tài liệu |
+| Chủ đề | Tài liệu chuẩn |
 |---|---|
-| Ranh giới C# và luồng preview/vẽ | [Clean Architecture](docs/KIEN_TRUC_CLEAN_WINFORMS.md) |
-| Bố cục, UI EN/VI và nghiên cứu phần mềm thêu | [Thiết kế WinForms](THIET_KE_GIAO_DIEN_WINFORMS.md) |
-| Dữ liệu, lệnh train, đánh giá và phát hành model | [Huấn luyện AI local](docs/HUONG_DAN_TRAIN_AI_LOCAL.md) |
-| Dung lượng gói, phụ thuộc và kiểm thử hiệu năng | [Tối ưu gói Windows](docs/TOI_UU_GOI_WINDOWS.md) |
-| Bộ cài, quyền, giá, beta và chứng nhận | [Phát hành Microsoft Store](docs/PHAT_HANH_MICROSOFT_STORE.md) |
-| Review code và nghiệm thu bản build | [REVIEWER.md](REVIEWER.md) |
-
-## Giao diện Phase 1
-
-Khối bên trái có **Chọn ảnh PNG/SVG**, **Phần mềm thêu**, **Chiều rộng (mm)** và **Loại vải**. Chuỗi thao tác mặc định là chọn ảnh, chọn vải rồi bấm **Phân tích ảnh**.
-
-- **Loại mũi** mặc định là tự động theo từng vùng. Có thể yêu cầu Tatami/Fill, Satin hoặc mũi chạy cho bản xem trước. Bảng kết quả ghi cả loại AI đề xuất lẫn loại thực sự dùng trong bản xem trước.
-- **Hướng phủ** mặc định chọn từ hình dáng. Có thể nhập góc cố định 0–179°. Mũi chạy đi theo đường nét nên ô góc bị tắt khi chọn loại này.
-- **Loại vải** hiện khoảng cách hàng Tatami dùng khi tạo mũi PES và gợi ý lớp lót để thử theo vải.
-- Khối xem trước hiển thị biên vùng, màu, lỗ và hướng mũi dự kiến. Bản xem trước xử lý offline và có nút dừng phân tích. Phase 3 bổ sung nút **Vẽ vào bản thiết kế đang mở**.
-
-## Kiến trúc solution C#
-
-Mở `winforms/MauTheu.slnx`. Bốn project có trách nhiệm và hướng phụ thuộc rõ ràng.
-
-| Project | Trách nhiệm |
-|---|---|
-| `MauTheu.Domain` | Kiểu mũi, kiểu ứng dụng, tọa độ, kế hoạch thêu và quy tắc hợp lệ của yêu cầu. Không phụ thuộc WinForms hay Python. |
-| `MauTheu.Application` | Luồng phân tích, danh mục preset thử và giao diện `IPreviewEngine`. |
-| `MauTheu.Infrastructure` | Khởi chạy model Python local, xử lý hủy, chuẩn hóa tham số và đọc hợp đồng JSON có phiên bản. |
-| `MauTheu.WinForms` | Màn hình nhập, xem trước và hiển thị kết quả. `Program.cs` ghép các lớp khi khởi động. |
-| `MauTheu.Tests` | Kiểm thử hợp đồng, tọa độ lỗ, tham số theo vùng, lỗi dữ liệu và hủy. Chạy được trên Mac. |
-
-`WinForms → Application → Domain`. `Infrastructure` triển khai adapter Python. Nút Vẽ dùng `DrawingService` để kiểm tra kế hoạch, `PythonDrawingEngine` để xuất PES và `EmbroideryTransfer` trong WinForms để chuyển mẫu. [Kiến trúc và luồng dữ liệu](docs/KIEN_TRUC_CLEAN_WINFORMS.md)
-
-Hợp đồng hiện dùng JSON `schema_version = 1`, tọa độ mm với tâm artwork làm gốc, góc theo độ và mã mũi `RUN`, `SATIN`, `TATAMI`. Khi đổi schema, bổ sung bộ đọc hoặc tăng phiên bản và kiểm thử tương thích trước khi phát hành. Giữ model, preset, mã giao diện và bộ điều khiển thay đổi độc lập.
-
-## Thiết kế giao diện và nghiên cứu phiên bản
-
-Phase 2 ưu tiên khung xem lớn, so sánh ảnh gốc với kế hoạch vùng và liên kết danh sách vùng với hình. Chốt bố cục qua prototype bằng mẫu thật, sau đó triển khai bằng C# WinForms cùng localization. Bố cục, quy chuẩn giao diện và tiêu chí nghiệm thu chi tiết nằm trong [thiết kế giao diện WinForms](THIET_KE_GIAO_DIEN_WINFORMS.md).
-
-Nghiên cứu có thể tiếp tục ở mọi phase và phiên làm việc. Ưu tiên nghiệm thu Wilcom e2 và PE-DESIGN 11 trên chính máy đích. Các bản Wilcom và Brother khác được đối chiếu theo edition/build. Hatch, Ink/Stitch, Embird và BERNINA cung cấp workflow tham chiếu. Khi chọn thêm phiên bản để tích hợp, ghi kết quả thử cho từng khả năng trong ma trận phiên bản. [Bảng đối chiếu và cách ghi bằng chứng](THIET_KE_GIAO_DIEN_WINFORMS.md#nghiên-cứu-theo-phiên-bản-và-từng-phase)
-
-## Thiết kế localization
-
-- **Resource và fallback.** Đặt tiếng Anh `en` trong `Strings.resx` làm resource gốc và tiếng Việt `vi` trong `Strings.vi.resx`. Khởi tạo `CurrentUICulture` từ lựa chọn đã lưu, mặc định `en` khi thiếu hoặc gặp ngôn ngữ chưa hỗ trợ. `vi-VN` dùng bản dịch `vi`. Một chuỗi tiếng Việt bị thiếu lấy giá trị tiếng Anh. [Resource và fallback trong .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/resources)
-- **Phạm vi bản dịch.** Dùng mã resource có tên ổn định cho nhãn, nút, tooltip, phím truy cập, hộp thoại do app tạo, trạng thái, lỗi hiển thị, tên vải và hướng dẫn preset. Duy trì bảng thuật ngữ Anh–Việt cho Tatami/Fill, Satin, Run, Underlay và Pull Compensation. Lỗi Python đi qua mã lỗi và tham số có cấu trúc để WinForms chọn thông báo theo ngôn ngữ. Log kỹ thuật lưu chi tiết gốc để debug.
-- **Dữ liệu và định dạng.** Giao diện nhập và hiển thị số theo định dạng vùng Windows. Biên giao tiếp Python dùng `InvariantCulture` cho CLI và JSON. Model, mã preset, mã ứng dụng và mã mũi dùng định danh ổn định, còn giao diện lấy tên từ resource. Ví dụ `80,5` mm trên máy dùng dấu phẩy được gửi tới Python là `80.5`.
-- **Đổi ngôn ngữ.** Cung cấp mục **Settings → Language** với hai lựa chọn **English** và **Tiếng Việt** ngay trong app. Cập nhật Form từ resource, giữ ảnh và thông số đang nhập, rồi lưu lựa chọn theo tài khoản Windows. Khi bổ sung ngôn ngữ, thêm bộ resource, mục chọn ngôn ngữ và bài kiểm tra tương ứng.
-- **Kiểm thử phát hành.** Kiểm tra đủ khóa và tham số định dạng giữa hai bản dịch. Thử lần chạy đầu, đổi qua lại, mở lại, thiếu khóa, mã ngôn ngữ chưa hỗ trợ, số thập phân và tiếng Việt có dấu. Kiểm tra cắt chữ và phím truy cập ở cả hai ngôn ngữ tại 100%, 125% và 150% DPI. Kiểm tra resource tiếng Việt trong bản publish Windows x64.
-
-| English | Tiếng Việt |
-|---|---|
-| Tatami (Wilcom) / Fill Stitch (PE-DESIGN) | Tatami (Wilcom) / Mũi phủ (PE-DESIGN) |
-| Satin / Satin Stitch | Satin / Mũi Satin |
-| Run / Running Stitch | Mũi chạy |
-| Underlay | Lớp lót |
-| Pull Compensation | Bù co |
-
-## Phân công giữa model, preset và ứng dụng
-
-- **Model** dự đoán loại mũi theo vùng dựa trên hình dạng và kích thước. Model hiện học chủ yếu từ nhãn suy ra bằng đường kim PES, nên học các thuộc tính sâu hơn cần nhãn theo đối tượng.
-- **Preset** chứa những giá trị đã thêu thử cho một tổ hợp vải, chỉ, lớp lót và nhóm hình. Khi mới có số tham khảo, hiển thị trạng thái **Thử nghiệm**.
-- **Bộ chạy Python** sinh mũi theo kế hoạch WinForms. Phần mềm đích nhận mẫu dạng mũi thêu để kiểm tra và lưu. Các giá trị preset thử nghiệm tiếp tục hiển thị dưới dạng tham khảo.
-- **Người dùng** mở thiết kế đích, chọn ảnh, bấm Vẽ và lưu sau khi kiểm tra. File nguồn PNG/SVG và model được xử lý tại máy.
-
-## Resource cần chuẩn bị
-
-| Resource | Dùng cho |
-|---|---|
-| MacBook M3, .NET 10 SDK macOS Arm64, VS Code hoặc trình soạn thảo C# | Viết WinForms bằng code, chạy kiểm tra Python và build/publish `win-x64`. |
-| Windows 11 x64 hoặc bản Windows 10 còn được .NET hỗ trợ, có Wilcom e2 và PE-DESIGN 11 đang chạy | Thử nhập mẫu bằng nút Vẽ, kiểm tra thiết kế đích và lưu mở lại. Ưu tiên chính máy sẽ sản xuất. |
-| Bộ chạy Python, model `loai-mui.json.gz` và bộ PNG/SVG thử | Tái sử dụng suy luận local và định dạng kế hoạch JSON của dự án. Bộ thử gồm hình kín, chữ có lỗ, viền RUN, satin cong và mảng rộng. |
-| Mỗi loại vải thật, chỉ, kim, lớp ổn định và máy thêu dùng trong xưởng | Chạy swatch cùng điều kiện. Ghi lại kiểu vải, chỉ, backing, topping, hướng, mật độ, lớp lót và ảnh mặt trước. |
-| Người có kinh nghiệm số hóa và một người mới | Người thứ nhất duyệt vùng và thông số. Người thứ hai thử quy trình từ giao diện tới bản lưu. |
-| Máy Windows x64 sạch và máy xưởng có giấy phép phần mềm đích | Chạy WACK, cài/gỡ/cập nhật và test bộ điều khiển thật theo từng bản. |
-| Chủ tài khoản phát hành và người phụ trách dữ liệu | Xác nhận hồ sơ Partner Center, quyền dùng mẫu, tài sản listing, giá và phạm vi phát hành. |
-
-Microsoft hỗ trợ build đích Windows trên Mac bằng `EnableWindowsTargeting`. WinForms và Designer trực quan dùng Windows. .NET 10 là bản LTS. Hãy đối chiếu phiên bản Windows cụ thể bằng `winver` trước khi chọn máy nghiệm thu. [Build đích Windows từ Mac](https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/netsdk1100) · [SDK macOS Arm64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) · [Hỗ trợ .NET trên Windows](https://learn.microsoft.com/en-us/dotnet/core/install/windows)
-
-## Chạy, build và debug
-
-Xem [hướng dẫn macOS và Windows](HUONG_DAN_RUN_BUILD_DEBUG.md) để chạy model, đặt breakpoint, chạy test C#, publish và nạp bộ chạy local cho cấu hình Debug.
-
-Xem [hướng dẫn train AI local](docs/HUONG_DAN_TRAIN_AI_LOCAL.md) để chọn rõ dữ liệu, tạo thư mục theo lần train, so sánh baseline và xác minh model–report trước khi staging.
-
-Xem [hướng dẫn vẽ trong WinForms và CLI](HUONG_DAN_WINDOWS.md). Các lựa chọn mũi, hướng và mật độ thử nằm trong [hướng dẫn vải và mũi thêu](HUONG_DAN_VAI_VA_MUI.md).
+| **Điều phối cho Team & AI Agents** | [PLANNER.md](docs/PLANNER.md) · [WORKER.md](docs/WORKER.md) · [REVIEWER.md](REVIEWER.md) |
+| **Nghiệm thu thực tế Windows & Thông số vải/mũi** | [CHECKLIST_PHASE_1.md](CHECKLIST_PHASE_1.md) · [HUONG_DAN_VAI_VA_MUI.md](HUONG_DAN_VAI_VA_MUI.md) |
+| **Sửa lỗi sinh mũi (`QA-01..03`) & Đa định dạng ảnh** | [docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md](docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md) · [docs/THIET_KE_VIEN_VA_VUNG_THEU.md](docs/THIET_KE_VIEN_VA_VUNG_THEU.md) |
+| **Tính năng KEY: Đọc/Sửa/Xuất đa định dạng file thêu & `.EMB`** | [docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md](docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md) |
+| **Giao diện thương mại & Đánh giá UI Engine** | [THIET_KE_GIAO_DIEN_WINFORMS.md](THIET_KE_GIAO_DIEN_WINFORMS.md) · [docs/KIEN_TRUC_CLEAN_WINFORMS.md](docs/KIEN_TRUC_CLEAN_WINFORMS.md) |
+| **Bản quyền dữ liệu, Chiến lược Train lại & AI Tối giản ảnh** | [docs/BAN_QUYEN_VA_DU_LIEU_TRAIN.md](docs/BAN_QUYEN_VA_DU_LIEU_TRAIN.md) · [docs/AI_TOI_GIAN_ANH_SANG_THEU.md](docs/AI_TOI_GIAN_ANH_SANG_THEU.md) · [docs/HUONG_DAN_TRAIN_AI_LOCAL.md](docs/HUONG_DAN_TRAIN_AI_LOCAL.md) |
+| **Phát hành `.EXE`, Auto-Update, License, Bàn giao & Support** | [docs/PHAT_HANH_VA_VAN_HANH_EXE.md](docs/PHAT_HANH_VA_VAN_HANH_EXE.md) · [docs/TOI_UU_GOI_WINDOWS.md](docs/TOI_UU_GOI_WINDOWS.md) |
+| **Hướng dẫn chạy, build, debug & sử dụng** | [HUONG_DAN_RUN_BUILD_DEBUG.md](HUONG_DAN_RUN_BUILD_DEBUG.md) · [HUONG_DAN_WINDOWS.md](HUONG_DAN_WINDOWS.md) |

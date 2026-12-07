@@ -1,74 +1,66 @@
-# Chọn mũi và thông số thêu theo vải
+# Chọn mũi, độ dày, lớp lót và thông số thêu theo vải
 
-Dùng bảng này để chuẩn bị mẫu thử với chỉ polyester 40 wt và artwork logo phẳng. WinForms dùng **Tatami thử** làm khoảng cách hàng phủ khi vẽ bằng PES hoặc xuất file PES. Madeira nêu mốc 0,40 mm cho **Satin** với Polyneon 40 và lưu ý vải có thể làm thay đổi thông số phù hợp. Wilcom mô tả cách điều chỉnh theo từng nhóm vải. [Bảng mật độ Madeira](https://www.madeirausa.com/resources/stitch-density-guide/) · [Auto Fabrics của Wilcom](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Digitizing/properties/properties-9.htm)
+**Cập nhật sau nghiệm thu thực tế trên Windows · 07/12/2026.** Tài liệu này điều chỉnh lại mật độ phủ, lớp lót (Underlay), bù co (Pull Compensation) và độ chồng mép (Overlap) dựa trên 3 lỗi thực tế đã phát hiện khi test file thêu gốc (`QA-01`: cắt chỉ lung tung không xuyên suốt, `QA-02`: file thêu quá mỏng, `QA-03`: hở khe giữa các mảng màu bị lòi vải).
 
-## Hiểu các thông số
+Các ngưỡng dưới đây được đối chiếu từ tài liệu chuẩn của **Wilcom EmbroideryStudio**, **Madeira USA**, **Brother PE-DESIGN 11** và **Ink/Stitch** cho chỉ polyester 40 wt (kim 75/11).
 
-- **Tatami / Fill Stitch** dùng cho mảng rộng. Khoảng cách hàng nhỏ hơn làm mũi phủ dày hơn. Chiều dài mũi trong một hàng là giá trị riêng. [Tatami density](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/Digitizing/stitches/stitches-14.htm)
-- **Satin** dùng cho cột, chữ và viền tương đối hẹp. Mũi bắc ngang cột, đổi hướng dần khi cột cong. Ưu tiên Auto Spacing hoặc thiết lập satin đã duyệt. Nếu nhịp bắc ngang quá dài, thử chia cột, dùng Auto Split trên Wilcom nếu có hoặc chuyển mảng rộng sang Tatami. [Các loại mũi của Wilcom](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/glossary/glossary.htm) · [Chia mũi satin dài](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/Quality/quality/quality-17.htm)
-- **Run** chạy dọc nét hoặc đường nối. Dùng ô chiều dài mũi, gọi là Run pitch trong PE-DESIGN. Thử rút ngắn ở đường cong gắt khi thấy đường cong bị gãy. [Run và độ dài biến thiên](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/glossary/glossary.htm) · [Line sewing attributes của Brother](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/16_1293378.html)
-- **Hướng phủ** nói về hướng sợi phủ trong vùng. Trong hình xem trước, 0° là ngang và 90° là dọc. Tatami có thể thử 45° và 135° trên cùng một swatch. Đây là hai hướng đối chiếu, còn góc chọn sau cùng dựa vào hình dáng, độ co kéo và độ khớp với vùng kề. Brother cho chỉnh hướng trong **Direction** của **Sewing Attributes** cho các mũi phủ tương ứng. [Hướng mũi trong PE-DESIGN](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_1869360.html) · [Góc và hiệu ứng kéo đẩy của Wilcom](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/glossary/glossary.htm)
-- **Underlay** là mũi lót bên dưới mũi phủ. **Backing** là vật liệu ổn định đặt dưới vải. **Topping** đặt trên bề mặt, hữu ích khi bề mặt có lông hoặc vòng sợi. Với cột hẹp cỡ 2–3 mm, Center Run là một lựa chọn thử. Mảng lớn có thể cần Edge Run kết hợp lớp Zigzag hoặc Tatami lót. [Run underlay của Wilcom](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Quality/underlays/Run_stitch_underlay_settings.htm) · [Backing và topping của Madeira](https://www.madeirausa.com/resources/embroidery-backing.aspx)
-- **Pull compensation** bù phần bị kéo vào ở hai cạnh mũi. Chỉ tăng khi mẫu thêu cho thấy thiếu bề rộng hoặc hở mép ở hướng bị kéo. Wilcom khuyến nghị phối hợp khoảng cách hàng, bù co và lớp lót theo hình và vải. [Bù độ co theo vải](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Quality/underlays/Compensating_for_fabric_stretch.htm) · [Underlay và Pull Compensation](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Quality/underlays/Underlay_Pull_Compensation.htm)
+## 1. Kết quả kiểm thử thực tế & Nguyên nhân phải điều chỉnh thông số
 
-## Mũi lót trong file PES
+| Vấn đề ghi nhận trên mẫu thực tế | Thông số cũ (Chưa đạt) | Hướng điều chỉnh chuẩn (V2) | Dẫn chứng kỹ thuật ngành |
+|---|---|---|---|
+| **File thêu quá mỏng (`QA-02`)** | Tatami `0.38–0.50 mm`; chỉ lót mảng `≥ 65 mm²` với khoảng lót rất thưa `2.8 mm`; không có Edge Run. | Tăng độ dày phủ: Tatami mặc định **0.34–0.38 mm** (cotton **0.35 mm**, cho phép chỉnh dày tới **0.30 mm**); hạ ngưỡng có lót xuống **≥ 25 mm²**; siết khoảng hàng lót Tatami xuống **1.8–2.2 mm** + thêm **Edge Run** lùi mép `0.5–0.7 mm`. | Wilcom quy định mật độ Tatami chuẩn ở mức `0.38–0.40 mm` nhưng **bắt buộc đi kèm Double Underlay** (Edge Run + Tatami/Zig-Zag) mới đạt độ phủ kín; nếu không có lót đủ dày hoặc chỉ mỏng thì phải giảm spacing xuống `0.34–0.36 mm`. [Wilcom Tatami Density](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/Digitizing/stitches/stitches-14.htm) · [Madeira Stitch Density Guide](https://www.madeirausa.com/resources/stitch-density-guide/) |
+| **Hở bố cục lòi vải giữa các mảng màu (`QA-03`)** | `PullCompensationMm = 0` mặc định; chồng mép chỉ `~0.38 mm` và chỉ áp cục bộ. | Bật **Pull Compensation mặc định theo loại vải** (`0.25–0.45 mm` mỗi cạnh theo phương kéo của sợi chỉ) **kết hợp** mở rộng vùng thêu trước chui dưới vùng/viền thêu sau (`overlap = 0.45–0.65 mm`). | Wilcom & Madeira nêu rõ: lực căng chỉ luôn kéo co biên vải vào trong dọc theo hướng mũi thêu (Push/Pull effect); không bật Pull Compensation sẽ chắc chắn hở vải giữa hai mảng tiếp giáp. [Wilcom Pull Compensation](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Quality/underlays/Compensating_for_fabric_stretch.htm) |
+| **Cắt chỉ lung tung, không chạy xuyên suốt (`QA-01`)** | Nối block bị giới hạn travel ngắn; nhảy giữa underlay và cover gây trim; không chạy xuyên suốt 1 chiều. | Ép hướng tiến xuyên suốt (Top→Bottom hoặc Left→Right) theo từng mảng liên thông; dùng **Edge-Travel ẩn dưới lớp phủ** để đi vòng qua lỗ và đi thẳng từ cuối Underlay vào điểm đầu Cover mà **không cắt chỉ**. | Chuẩn số hóa Wilcom / Ink/Stitch (Auto-Route / Closest Join + Travel Run): mọi đường di chuyển bên trong vùng chưa phủ đều dùng mũi chạy ẩn (2.0–2.5 mm) lùi mép, tránh tối đa lệnh TRIM giữa các đoạn cùng một mảng. [Ink/Stitch Fill & Underlay](https://inkstitch.org/docs/stitches/fill-stitch/) |
 
-- Mảng Tatami từ 65 mm² có đủ phần lõi rộng được lót bằng các hàng thưa cách nhau 2,8 mm. Đường lót chạy vuông góc hướng phủ, lùi khoảng 0,8 mm trở lên từ mép và tránh lỗ trong mảng. Lớp lót dùng cùng màu chỉ và được thêu trước lớp phủ của vùng.
-- **Loại vải** chỉnh khoảng cách hàng phủ. Lớp lót có khoảng cách hàng riêng. Với mẫu thực tế, kiểm tra độ giữ vải và bù co bằng swatch trên đúng vải và lớp ổn định.
-- Khoảng chồng mép màu tự động khi lập kế hoạch PES xấp xỉ 0,38 mm ở ảnh đủ phân giải. Khoảng này được giới hạn trong phần có màu thêu kề bên và giữ vùng hở thật của artwork.
+## 2. Hiểu đúng các thông số cốt lõi
 
-### Kiểm tra thứ tự phủ thân
+- **Tatami / Fill Stitch (Mũi phủ mảng rộng):** Dùng cho mảng rộng (`> 6–7 mm` hoặc có lỗ). Khoảng cách hàng (`row spacing`) càng nhỏ thì mặt chỉ càng dày. Cần chọn độ lệch bậc (stagger/offset, ví dụ chu kỳ 3 hoặc 4) để mặt chỉ đều như dệt, tránh rãnh dọc.
+- **Satin (Mũi bắc ngang cột/chữ/viền):** Dùng cho cột, chữ và viền có bề rộng khoảng `1.2–6.5 mm`. Mật độ chuẩn với chỉ 40 wt là **0.36–0.40 mm** (cần đặc hơn nếu vải tối màu thêu chỉ sáng). Nếu nhịp ngang `> 6.5–7.0 mm`, phải dùng **Auto-Split so le** hoặc chuyển sang Tatami để tránh tuột/mắc sợi.
+- **Run (Mũi chạy nét mảnh):** Chiều dài mũi `1.8–2.5 mm` ở đoạn thẳng, tự rút ngắn xuống `1.0–1.5 mm` ở góc cua gắt để đường cong không bị gãy khúc. Dùng **Triple Run / Bean Stitch** khi cần nét mảnh nhưng nổi bật trên vải.
+- **Underlay (Lớp lót bên dưới — CỰC KỲ QUAN TRỌNG cho độ dày và độ phẳng):**
+  - *Center Run:* Cột Satin hẹp `1.5–2.5 mm`.
+  - *Edge Run (Contour):* Cột Satin `2.5–6.5 mm` và **mọi mảng Tatami `≥ 25 mm²`** — chạy dọc bên trong mép `0.5–0.7 mm` để ghim vải vào lớp ổn định (backing) trước khi thêu phủ, chống co hở biên.
+  - *Zig-Zag / Double Zig-Zag:* Cột Satin rộng `> 3.5 mm` hoặc vải có lông (Fleece, Terry) để nâng sợi chỉ phủ lên trên mặt lông.
+  - *Tatami Underlay (Lót lưới vuông góc `90°` hoặc chéo `45°` so với lớp phủ):* Khoảng hàng **1.8–2.2 mm**, chiều dài mũi `3.0–3.5 mm`, lùi mép `0.6–0.8 mm` — tạo nền vững và tăng đáng kể độ dày/độ kín mặt thêu.
+- **Pull Compensation (Bù co) & Overlap (Chồng mép):**
+  - *Pull Compensation* mở rộng biên theo **phương song song với sợi chỉ phủ** (nơi vải bị kéo thụt vào) từ `0.20 mm` (vải không giãn) đến `0.45 mm` (vải thun/nỉ).
+  - *Overlap tiếp giáp màu* cho phép mảng thêu trước nới nhẹ `0.45–0.65 mm` chui xuống dưới mảng thêu sau hoặc viền Satin, triệt tiêu triệt để khe lòi vải.
 
-1. Trong **PE-DESIGN 11 → Layout & Editing**, mở PES rồi tua **Stitch Simulator** tới màu của thân. Các hàng lót thưa xuất hiện trước. Tiếp tục tua đến khi mũi phủ bắt đầu.
-2. Theo dõi mép của phần đã phủ qua ít nhất hai vị trí trong mô phỏng. Một lượt phủ liền tiến dần theo một hướng, chẳng hạn từ phải sang trái. Mảng có lỗ hở thật hoặc các phần rời cần được kiểm tra riêng ở chỗ nối.
-3. Ở mẫu nhân vật xanh cao **70,1 mm** đã số hóa lại, mũi phủ thân chạy từ phải sang trái với **1.753 mũi liên tục**. Mũi lót chạy trước. Mắt, má và bóng đậm được thêu sau thân, nên các vùng được che có thể dùng chung một lượt phủ. Giữ lỗ hở thật và kiểm tra độ dày ở chỗ chồng lớp khi thêu thử.
-4. Ở khổ nhỏ, ưu tiên Satin cho mắt, mũi và đường miệng có đủ bề rộng. Chi tiết cực mảnh cần kiểm tra cự ly kim và hình dạng sau khi phóng to. Kiểm tra cả thứ tự màu và mép tiếp giáp khi mở lại PES.
+## 3. Bảng 6 preset vải đề xuất mới (V2 — Đã điều chỉnh tăng độ dày & khóa mép)
 
-## Sáu preset thử đầu tiên
+> [!IMPORTANT]
+> Bảng dưới là mốc kỹ thuật **V2** thay thế bảng cũ (vốn quá mỏng và `pull = 0`). Khi nâng cấp engine ở Phase tiếp theo, **cả 4 thông số** (Tatami spacing, Satin spacing, Underlay profile, Pull Compensation) phải được nối tự động vào `FabricPreset` thay vì chỉ nối mỗi Tatami spacing như hiện tại.
 
-| Vải | Tatami thử | Mũi, hướng và lớp lót để bắt đầu | Dấu hiệu cần xem trên mẫu thêu |
-|---|---:|---|---|
-| Cotton dệt thoi | **0,40 mm** | Tatami cho nền, Satin cho chữ hẹp, Run cho nét. Thử hướng chéo cho nền. Dùng lót theo bề rộng, bắt đầu nhẹ nếu vải ổn định. | Nhăn quanh mảng, hở giữa viền và nền, hoặc lớp lót lộ ở mép. |
-| Polo / piqué | **0,45 mm** | Tatami cho nền, Satin cho chữ. Thử lót viền cho mảng và thêm zigzag nếu bề mặt dệt tổ ong làm mũi chìm. Bắt đầu với cut-away phù hợp trọng lượng áo. | Nét bị chìm, biên co vào và độ rõ khi áo được mặc. |
-| Jersey / thun co giãn | **0,45 mm** | Tatami thoáng cho mảng, Satin cho cột hẹp. Thử hai hướng so với trục co giãn của vải. Dùng cut-away mềm và kiểm tra lớp lót hoặc bù co trước khi tăng mật độ. | Vải gợn sau tháo khung hoặc hình biến dạng khi thả vải về tự nhiên. |
-| Denim / twill dày | **0,45 mm** | Tatami thoáng cho mảng, Satin hoặc Run cho chi tiết. Thử hướng chéo nếu cần phân biệt với vân twill. Hạn chế nhiều lớp phủ và lót đè lên đường may dày. | Mảng cứng, chỉ đứt, vết kim dồn hoặc lỗi qua nhiều lớp vải. |
-| Fleece / nỉ lông | **0,50 mm** | Thử Tatami với lớp lót đủ đỡ mặt, Satin cho nét rộng vừa, cut-away và topping tan trong nước. Chọn góc theo mảng rồi xem mũi sau khi bỏ topping. | Chỉ chìm vào lông hoặc mép phủ trông răng cưa. |
-| Terry / khăn bông | **0,50 mm** | Ưu tiên mảng rõ, Satin cho chữ đủ bề rộng. Thử topping tan trong nước và lớp đè lông nhẹ nếu vòng sợi xuyên lên mặt. Chọn góc sau khi kiểm tra độ phủ thực tế. | Vòng sợi xuyên qua, chữ nhỏ bị nuốt hoặc khăn quá cứng quanh mẫu. |
+| Loại vải | Tatami phủ (mm) | Satin phủ (mm) | Pull Comp mặc định (mm) | Chồng mép tiếp giáp (mm) | Cấu hình Underlay bắt buộc | Lớp ổn định gợi ý (Backing / Topping) |
+|---|---:|---:|---:|---:|---|---|
+| **Cotton dệt thoi** (Kaki, sơ mi, canvas) | **0.35** *(cũ: 0.40)* | **0.36** | **0.25** | **0.45** | Tatami: Edge Run + Tatami lót `2.0 mm` (`90°`). Satin: Center Run (`<3 mm`) hoặc Edge Run (`≥3 mm`). | Tear-away vừa hoặc Cut-away mỏng. |
+| **Polo / Piqué** (Vải cá sấu) | **0.36** *(cũ: 0.45)* | **0.38** | **0.35** | **0.55** | Tatami: Edge Run + Tatami lót `1.8 mm` (`90°`). Satin: Edge Run + Zig-Zag. | Cut-away trung bình (khuyên dùng 2 lớp mỏng đặt chéo hoặc 1 lớp 70–80g). |
+| **Jersey / Thun co giãn** | **0.38** *(cũ: 0.45)* | **0.38** | **0.40** | **0.60** | Tatami: Edge Run + Tatami lót `1.8 mm` (góc chéo `45°` so với chiều giãn). Satin: Edge Run + Zig-Zag nhẹ. | No-show mesh / Cut-away mềm, không kéo căng vải quá mức trên khung. |
+| **Denim / Twill dày** | **0.36** *(cũ: 0.45)* | **0.38** | **0.20** | **0.45** | Tatami: Edge Run + Tatami lót `2.2 mm`. Hạn chế chồng quá 3 lớp chỉ dày. | Tear-away dày hoặc không cần lót dày nếu vải rất cứng. |
+| **Fleece / Nỉ lông** | **0.38** *(cũ: 0.50)* | **0.38** | **0.40** | **0.60** | Tatami: Edge Run + Double Tatami / Tatami lót dày `1.6 mm` để đè lông. Satin: Edge Run + Double Zig-Zag. | Cut-away dưới + **Topping tan trong nước** (Solvy) phía trên. |
+| **Terry / Khăn bông** | **0.38** *(cũ: 0.50)* | **0.38** | **0.45** | **0.65** | Tatami: Knockdown/Lót lưới dày `1.5 mm` + Edge Run. Satin: Double Zig-Zag. | Tear-away/Cut-away + **Topping tan trong nước dày** phía trên. |
 
-Hướng dẫn về lót, mật độ tương đối và đệm vải dựa trên nguyên tắc của nhà cung cấp. Với vải nỉ, khăn, lụa mỏng, nylon và nón có kết cấu khác nhau, dùng mẫu swatch riêng trước khi nhân rộng. Lụa, nylon và nón chưa có preset số trong app xem trước. [Wilcom Auto Fabrics](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Digitizing/properties/properties-9.htm) · [Chọn backing và topping theo vải của Madeira](https://www.madeirausa.com/e-zee-backing-and-topping-guide/) · [Lớp đè lông trong Wilcom](https://docs.wilcom.com/be-embroiderystudio/27/en/OnlineHelp2/Quality/stabilizing/stabilizing-14.htm)
+> [!TIP]
+> **Nguyên tắc chống đứt chỉ khi tăng độ dày:** Tăng độ dày **không có nghĩa là nén quá sát dưới `0.28 mm`** (dễ cứng vải, đứt chỉ, gãy kim). Cách làm chuẩn của thợ số hóa lâu năm là giữ mật độ phủ ở mức **`0.34–0.38 mm` kết hợp Underlay chuẩn (Edge Run + Lót lưới `1.8–2.0 mm`)** — mặt thêu vừa dày dặn, bóng đẹp, nổi khối, vừa êm máy và không nhăn vải.
 
-## Thử và duyệt preset
+## 4. Quy trình kiểm thử & Nghiệm thu lại trên máy thêu thật (Swatch Protocol)
 
-1. Dùng một mẫu thử gồm mảng phủ, chữ có lỗ, cột satin và đường run. Giữ cùng khổ, cùng cách căng khung, cùng chỉ và kim giữa các lượt.
-2. Thử khoảng cách trong bảng và thử thêm một bước thoáng hơn. Nếu cần kiểm tra hướng, đổi hướng ở lượt riêng để biết thay đổi nào tạo khác biệt. Khi có hở mép, kiểm tra lớp lót và bù co trước khi tăng mật độ toàn hình.
-3. Soi mặt trước sau khi tháo khung. Kiểm tra độ phủ, độ rõ của chữ, lỗ còn mở, lệch biên, độ nhăn và số lần đứt chỉ. Với hàng áo, kiểm tra thêm khi vải trở lại độ giãn bình thường.
-4. Với thiết kế số hóa theo đối tượng, ghi cách bản cài biểu thị mật độ. Wilcom Tatami dùng khoảng cách hàng theo mm. PE-DESIGN hiển thị thông số trong **Sewing Attributes**. Dùng đối tượng chuẩn để kiểm tra đơn vị trước khi quy đổi. Với luồng WinForms nhập mũi PES, đo khoảng cách trên các hàng mũi phủ. [Cài mật độ Wilcom](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/Digitizing/stitches/stitches-14.htm) · [Bài thực hành Sewing Attributes của Brother](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_1823453.html)
+Dùng cùng một bộ mẫu chuẩn (gồm mảng rộng có lỗ, hai mảng màu giáp mí không có viền, mảng có viền Satin và chữ mảnh) ở khổ 75–80 mm, chỉ polyester 40 wt, kim 75/11:
 
-Mỗi preset đã duyệt nên có tên vải, mã chỉ, kim, backing/topping, khổ, loại mũi, hướng, khoảng cách hàng hoặc chiều dài Run, lớp lót, bù co, ứng dụng/phiên bản và ảnh thêu thử. Dữ liệu này giúp phân biệt lỗi dự đoán mũi với lỗi do vải hoặc thiết lập máy.
+| Mã Swatch | Vải thử | Thông số V2 kiểm chứng | Kết quả đợt 1 (07/12/2026) | Trạng thái sau sửa engine |
+|---|---|---|---|---|
+| **SW-01** | Cotton dệt thoi | Tatami `0.35 mm`, lót Edge+`2.0 mm`, Pull `0.25 mm`, Overlap `0.45 mm`, 1 chiều xuyên suốt | **FAIL** (`QA-01`, `QA-02`, `QA-03`) | Chờ sửa engine (`pes_export.py`) |
+| **SW-02** | Polo / Piqué | Tatami `0.36 mm`, lót Edge+`1.8 mm`, Pull `0.35 mm`, Overlap `0.55 mm`, 1 chiều xuyên suốt | **FAIL** (`QA-01`, `QA-02`, `QA-03`) | Chờ sửa engine (`pes_export.py`) |
+| **SW-03** | Jersey / Thun | Tatami `0.38 mm`, lót Edge+`1.8 mm`, Pull `0.40 mm`, Overlap `0.60 mm`, 1 chiều xuyên suốt | **FAIL** (`QA-01`, `QA-02`, `QA-03`) | Chờ sửa engine (`pes_export.py`) |
 
-### Nghiệm thu Phase 4 trên Wilcom e2 và PE-DESIGN 11
-
-Chạy mỗi lượt từ một thiết kế thử riêng theo [hướng dẫn vẽ](HUONG_DAN_WINDOWS.md). Dùng `vi_du.svg` trong gói WinForms hoặc `winforms/tests/MauTheu.Tests/fixtures/vi_du.svg` trong mã nguồn. Ở chiều rộng 80 mm và chế độ mũi tự động, bản xem trước có mũi Run, một cột Satin và vùng phủ có lỗ.
-
-1. Chọn đúng đích và vải trong WinForms. Đối chiếu khoảng cách hàng và gợi ý vải ở ô **Loại vải**. Sau khi phân tích, đổi vải rồi bấm **Vẽ** để kiểm tra rằng ứng dụng tự phân tích lại và thông báo thành công dùng đúng thông số của vải mới. Thử cả giao diện EN và VI.
-2. Thử hướng phủ 45° cho mảng Tatami. Sau khi bấm **Vẽ**, kiểm tra khu vực đã thêm trong trình xem mũi của phần mềm đích. So hướng với bản xem trước, đo vuông góc qua nhiều hàng thẳng rồi chia theo số khoảng cách để giảm ảnh hưởng của lưới PES 0,1 mm. Đối chiếu kích thước, thứ tự màu và lỗ trong bản lưu mở lại. Kết quả WinForms được nhập dưới dạng điểm kim. Các thuộc tính số hóa đối tượng có thể được kiểm tra riêng bằng luồng CLI gốc.
-3. Thêu đối chứng theo bảng dưới. Giữ khổ, loại chỉ, kim và cách căng khung giữa các lượt cùng vải. Ghi lớp ổn định và phương án lót, bù co nếu đã chỉnh. Mỗi lượt bổ sung chỉ đổi một thông số. Ghi độ phủ, độ phẳng sau tháo khung, độ khớp viền và lỗ còn mở. Với polo và jersey, kiểm tra thêm khi vải thả về độ giãn tự nhiên.
-
-| Swatch | Vải | Khoảng cách Tatami khi tạo PES | Wilcom e2 | PE-DESIGN 11 |
-|---|---|---:|---|---|
-| P4-01 | Cotton dệt thoi | 0,40 mm | PENDING | PENDING |
-| P4-02 | Polo piqué | 0,45 mm | PENDING | PENDING |
-| P4-03 | Jersey | 0,45 mm | PENDING | PENDING |
-
-Ghi một bản kết quả cho từng tổ hợp đích và vải. Chỉ đánh dấu `PASS` sau khi đã đối chiếu mũi trên bản lưu mở lại và người duyệt xác nhận mẫu thêu.
-
+### Mẫu biên bản ghi kết quả mỗi lần thêu thử
 ```text
-Ca thử / kết quả / người duyệt:
-Build WinForms / Windows / edition và build phần mềm thêu:
-Vải, chỉ, kim, backing, topping, máy / khổ và hướng căng:
-ID vùng / loại mũi / góc và khoảng cách hàng khi tạo PES:
-Góc và khoảng cách hàng đo trên mẫu đã nhập sau khi mở lại:
-Lớp lót, bù co hoặc thông số chỉnh thêm trước khi thêu:
-Độ phủ / độ phẳng / độ khớp viền / lỗ / đứt chỉ:
-File lưu và ảnh mặt trước, mặt sau / thông số cần thử lại:
+Mã Swatch / Ngày / Người test:
+Phiên bản App / Commit / Engine version:
+Vải / Chỉ / Kim / Backing / Topping / Máy thêu:
+Định dạng file xuất (PES / DST / JEF...) & Phần mềm mở kiểm tra:
+1. Số lần TRIM thực tế & thứ tự chạy Underlay→Cover (Có xuyên suốt không?):
+2. Độ dày mặt phủ (Kín vải chưa? Có bị cứng hay đứt chỉ không?):
+3. Độ khít bố cục giữa các mảng màu & viền (Còn hở lòi vải ở vị trí nào?):
+4. Ảnh mặt trước, mặt sau & quyết định (PASS / FAIL + thông số cần chỉnh):
 ```

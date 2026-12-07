@@ -17,13 +17,13 @@ flowchart LR
 
 | Project | Trách nhiệm | Phần đang có hoặc triển khai tiếp |
 |---|---|---|
-| `MauTheu.Domain` | Kiểu dữ liệu và quy tắc thêu ổn định. Mã mũi, tọa độ mm, góc, vùng, hình biên, lỗ và quan hệ vùng–đối tượng. | Có `PreviewRequest`, `EmbroideryPlan` và các kiểu vùng. Bổ sung tham số mũi và preset ở Phase 4 khi quy tắc đã được thêu thử. |
-| `MauTheu.Application` | Điều phối phân tích và kiểm tra kế hoạch trước khi xuất hoặc vẽ. | Có `PreviewService`, `IPreviewEngine`, `DrawingService` và `FabricCatalog`. |
-| `MauTheu.Infrastructure` | Khởi chạy Python, kiểm tra và ánh xạ hợp đồng JSON, lưu tùy chọn. | `PythonPreviewEngine` và `PythonPlanContract` xử lý xem trước. `PythonDrawingEngine` gửi kế hoạch đến worker để xuất PES. |
-| `MauTheu.WinForms` | Nhập liệu, canvas, danh sách vùng, trạng thái, bản dịch và tích hợp cửa sổ trên Windows. | `MainForm` điều phối nút Vẽ. `EmbroideryTransfer` nhận diện cửa sổ đích và chuyển mũi thêu. |
+| `MauTheu.Domain` | Kiểu dữ liệu và quy tắc thêu ổn định. Mã mũi, tọa độ mm, góc, vùng, hình biên, lỗ, `EmbroideryDocument`, `FormatCapabilities` và preset vải. | Có `PreviewRequest`, `EmbroideryPlan` và các kiểu vùng. Mở rộng `EmbroideryDocument` và `FormatCapabilities` cho đa định dạng file thêu (Phase C) và preset V2 (Phase A). |
+| `MauTheu.Application` | Điều phối phân tích, đọc/sửa/xuất đa định dạng, tối giản ảnh và kiểm tra kế hoạch trước khi xuất hoặc vẽ. | Có `PreviewService`, `IPreviewEngine`, `DrawingService` và `FabricCatalog`. Bổ sung `IEmbroideryFileCodec` và `IImageSimplifier`. |
+| `MauTheu.Infrastructure` | Khởi chạy Python worker, đọc/ghi `.mtheu`, kiểm tra hợp đồng JSON, xác minh license Ed25519 và auto-update Velopack. | `PythonPreviewEngine`, `PythonPlanContract` và `PythonDrawingEngine`. Nâng cấp lên persistent worker + đọc/ghi đa định dạng. |
+| `UI Layer` (`MauTheu.WinForms` → `MauTheu.Desktop` Avalonia) | Nhập liệu, canvas GPU SkiaSharp (3D TrueView + Stitch Simulator), danh sách vùng thích ứng định dạng, bản dịch EN/VI và tích hợp cửa sổ Windows (tách sau guard `OperatingSystem.IsWindows()`). | Hiện đang chạy trên `MauTheu.WinForms`; kế hoạch Phase D nâng cấp tầng UI sang **Avalonia UI + SkiaSharp** mà giữ nguyên 100% `Domain`/`Application`/`Infrastructure`. |
 | `MauTheu.Tests` | Test quy tắc, use case, hợp đồng và adapter qua fixture. | Test .NET và tích hợp tiến trình Python chạy trên Mac. Test UI, đóng gói và gửi thao tác thật chạy trên Windows, dùng bản cài đối tác đã xác nhận. |
 
-Một project cần interface khi có biên hệ điều hành, lưu trữ, Store hoặc nhiều implementation thực sự. Dùng constructor injection như hiện tại. Thêm container DI khi số cấu hình và vòng đời đối tượng vượt mức có thể theo dõi rõ ở `Program.cs`.
+Một project cần interface khi có biên hệ điều hành, lưu trữ, cấp phép/cập nhật `.EXE` hoặc nhiều implementation thực sự. Dùng constructor injection như hiện tại. Thêm container DI khi số cấu hình và vòng đời đối tượng vượt mức có thể theo dõi rõ ở `Program.cs`.
 
 ## Luồng dữ liệu và trạng thái
 

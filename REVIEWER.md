@@ -1,40 +1,56 @@
-# Review thay đổi và bản phát hành Mẫu thêu
+# Quy trình Kiểm duyệt & Cổng Nghiệm thu Phát hành (REVIEWER)
 
-Dùng checklist này khi review diff, PR hoặc release candidate. Chọn mục theo phần thay đổi và ghi `PASS`, `FAIL`, `PENDING` hoặc `N/A` kèm lý do. Mỗi kết quả cần lệnh, mã bản build, log hoặc ca thử đủ để người khác kiểm tra lại. Khi đưa dự án lên GitHub có thể chuyển phần **Mẫu ghi kết quả** vào PR template. [PR template trên GitHub](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository) · [CI build và test .NET](https://docs.github.com/en/actions/tutorials/build-and-test-code/net)
+**Cập nhật · 07/12/2026.** Dùng checklist này khi review PR, đánh giá model hoặc duyệt bản phát hành `.EXE` thương mại. Ghi rõ `PASS`, `FAIL`, `PENDING` hoặc `N/A` kèm bằng chứng tái hiện được (lệnh chạy, SHA-256, ảnh màn hình, ảnh thêu mẫu thật). *(Đã loại bỏ hoàn toàn các mục Microsoft Store / MSIX / WACK.)*
 
-## Kiểm tra mọi thay đổi
+---
 
-- [ ] Thay đổi khớp phase và tiêu chí nghiệm thu. Hành vi lúc lỗi, khi hủy, thử lại hoặc đổi cài đặt đã được xác định.
-- [ ] Domain và Application độc lập với WinForms, Python và Store SDK. Adapter và lỗi kỹ thuật thuộc Infrastructure. Tên tài nguyên, đường dẫn và mã đầu vào đi qua biên đã kiểm tra.
-- [ ] Dữ liệu cũ, schema và cấu hình người dùng được kiểm thử nếu phần liên quan thay đổi. Tài liệu tương ứng mô tả hành vi thật.
-- [ ] Thay đổi có bằng chứng phù hợp với nền tảng. Test unit hoặc build trên Mac xác nhận logic và cross-build. Kết quả chạy WinForms, adapter và installer ghi trên Windows.
-- [ ] Diff, ảnh chụp, fixture, log và gói phát hành dùng dữ liệu được phép. Đường dẫn khách hàng, artwork riêng, thông tin thanh toán, secret và khóa ký được giữ ngoài bằng chứng chia sẻ.
+## 1. Cổng kiểm tra bắt buộc cho MỌI thay đổi
 
-## Kiểm tra theo nhóm thay đổi
+- [ ] **Đúng Phase & Đúng Phạm vi:** Thay đổi khớp kế hoạch trong [KE_HOACH_WINFORMS.md](KE_HOACH_WINFORMS.md) và đặc tả tương ứng; không tự ý mở rộng sang kênh Microsoft Store hay hack định dạng `.EMB`.
+- [ ] **Sạch Clean Architecture:** `Domain` và `Application` không phụ thuộc WinForms/Avalonia/SkiaSharp/Python/Win32. Biên giao tiếp số CLI/JSON dùng `InvariantCulture` và xử lý đường dẫn tiếng Việt Unicode sạch.
+- [ ] **Sạch Bản quyền (Cổng chặn cứng):**
+  - Không có thư viện `GPL` / `AGPL` / `Non-Commercial` (cấm `PyMuPDF`, `Ghostscript GPL`, copy code `Ink/Stitch`, `RMBG-1.4`).
+  - Không có dữ liệu từ sổ cách ly (`mau_theu*`, `mau_theu_geneva` CC BY-SA 4.0) lọt vào model thương mại, bộ cài bán hoặc bằng chứng công khai.
+  - Không có khóa bí mật (Ed25519 Private Key, chứng chỉ Code Signing, artwork riêng của khách) trong diff/repo.
+- [ ] **Không lệch tài liệu (Zero Doc Drift):** Nếu thay đổi schema, tham số mặc định, định dạng hỗ trợ hoặc danh sách phụ thuộc đóng gói → tài liệu tương ứng đã được cập nhật cùng PR.
 
-| Nhóm | Bằng chứng cần xem |
+---
+
+## 2. Cổng kiểm tra chuyên sâu theo từng phân hệ
+
+| Phân hệ thay đổi | Tiêu chí & Bằng chứng bắt buộc Reviewer phải kiểm tra |
 |---|---|
-| **Giao diện và localization** | Ảnh Windows thực tế theo ngôn ngữ và DPI ảnh hưởng. Ca tab/focus, đổi ngôn ngữ giữ dữ liệu, cảnh báo rõ, phòng hồi quy PNG/SVG có lỗ và ảnh nhiều vùng. |
-| **Preview và hợp đồng JSON** | Test dữ liệu hợp lệ/lỗi và hủy. Chạy PNG/SVG với cả hai đích. Thử góc, Unicode và định dạng số theo locale. Có mẫu nhiều vùng và đối chiếu dữ liệu đã giản lược. |
-| **Điều khiển Wilcom / PE-DESIGN** | Ghi edition/build và kết quả chọn ảnh rồi bấm Vẽ. Kiểm tra khổ, màu, lỗ, thứ tự thêu, chọn cửa sổ, thêm mẫu khi thiết kế đã có nội dung, hủy, tiêu điểm và lưu mở lại. Khi thay đổi CLI số hóa gốc, thử thêm hiệu chuẩn và F10 trên thiết kế trống. |
-| **Model và dữ liệu** | Rà SHA-256, nguồn, quyền theo mục đích và nguồn gốc nhãn. Kiểm tra họ thiết kế giữa train/dev/nghiệm thu, so baseline và ứng viên trên cùng vùng, và xác minh `run.json` ghép đúng model–report. Hồ sơ đóng gói thương mại cần gắn checksum nghiệm thu và bằng chứng về quyền, công sửa, Windows và mẫu thêu. |
-| **Runtime và bộ cài** | Kích thước trước/sau, startup, nghiệm thu trên Windows sạch, cập nhật/gỡ, test offline, kiểm tra phụ thuộc native, danh mục thành phần phần mềm và notices. Với MSIX có kết quả WACK và kiểm thử từ kênh test thích hợp. |
-| **Store và cấp quyền** | Notes for certification, privacy, thị trường/giá xác nhận, quyền mua hoặc dùng thử theo phương án đã chọn, test kết nối và gián đoạn. Kiểm tra listing khớp bản cài được hỗ trợ và file test chia sẻ được. |
+| **1. Stitch Engine (`QA-01..03`)** | • **`QA-01` (Xuyên suốt & Không cắt chỉ thừa):** `0` lệnh `TRIM` giữa Underlay và Cover cùng vùng; tiến trình chạy xuyên suốt 1 chiều (kiểm tự động bằng `pyembroidery` + ảnh mô phỏng đường kim).<br>• **`QA-02` (Độ dày chuẩn xưởng):** Mảng `≥ 25 mm²` có đủ Edge Run + Tatami/Zig-Zag Underlay; mật độ hàng thực đo khớp preset V2 ([HUONG_DAN_VAI_VA_MUI.md](HUONG_DAN_VAI_VA_MUI.md)).<br>• **`QA-03` (Khít bố cục, không hở vải):** Bật Pull Comp theo vải + chồng mép tiếp giáp `≥ 0.40 mm` thực đo (không tràn nền ngoài / không lấp lỗ thật).<br>• **Lưu ý tách luồng:** Reviewer chốt `PASS` theo bộ đo tự động & mô phỏng (**Track 1**); phần thêu vải thật (`HW-02`) ghi vào Danh mục Chủ dự án tự nghiệm thu riêng, **không chặn** chuyển Phase. |
+| **2. Bộ phân tích & Đa định dạng Ảnh** | • Test cùng logo ở `.png`, `.jpg` (nén thấp), `.webp`, `.bmp`, `.svg` (vector gốc không rasterize), `.pdf`: đúng hướng EXIF, đúng màu sRGB, không vỡ nhiễu JPEG.<br>• Ảnh SVG có lỗ & nét mảnh giữ mượt đường cong, không rò lỗ `0.0%`. |
+| **3. Đa định dạng File Thêu (KEY)** | • Test round-trip **Đọc → Sửa màu/thứ tự → Xuất → Mở lại** trên `.mtheu`, `.pes`, `.dst` (+`.edr`/`.inf` + Phiếu PDF), `.jef`, `.exp`, `.vp3`, `.u01`, `.svg`.<br>• Xác nhận UI thích ứng đúng theo `FormatCapabilities` (ẩn/hiện đúng công cụ giữa `Object Mode`, `Colored Stitch Mode` và `Industrial Stitch Mode`). |
+| **4. AI Quality Gate & Nút Tối giản ảnh** | • Test đủ 3 nhóm ảnh (logo phẳng, ảnh mờ/nhiễu/gradient, ảnh chân dung): Recall nhóm cần tối giản `≥ 95%`, thời gian CPU `≤ 150 ms`.<br>• Ảnh sau khi bấm **Tối giản sang mẫu thêu** giảm rõ số màu & mảnh vụn, chạy tiếp ra file thêu sạch `0` lỗi rò lỗ; xác nhận model tách nền là `U²-Netp` (Apache-2.0) hoặc `BiRefNet` (MIT). |
+| **5. Model Training Thương mại** | • Xác minh `manifest.json`, `run.json`, `acceptance.json`, `approval.json` khớp SHA-256; **0% mẫu trùng sổ cách ly bản quyền**; tách nhóm họ thiết kế sạch không rò rỉ.<br>• Tập Acceptance **100% nhãn người** (cấm nhãn suy heuristic), đạt `Macro F1 ≥ 0.90`, `SATIN Recall (1.2–2.5 mm) ≥ 0.92`, không bị Model Collapse. |
+| **6. Giao diện (Avalonia + SkiaSharp / WinForms)** | • Ảnh chụp thực tế ở cả **Light/Dark mode**, **Tiếng Việt & Tiếng Anh**, **100% / 125% / 150% DPI**.<br>• Test mẫu `30.000+` mũi: zoom/pan & Stitch Simulator mượt 60fps, không cắt chữ, đổi ngôn ngữ không mất dữ liệu phiên làm việc. |
+| **7. Bộ cài `.EXE`, License & Support** | • Xác minh build tái lập `MauTheu-Setup-x64.exe` + Delta `.nupkg` sạch 0 file cách ly, test tự động ký/xác minh License Ed25519 offline và nút **Export Support Bundle 1-Click** (**Track 1**).<br>• Các ca cài đặt thực tế trên máy Windows sạch (`HW-05`) liệt kê vào Danh mục Chủ dự án tự nghiệm thu riêng trước khi mở bán công khai. |
 
-Lỗi mất hoặc ghi đè thiết kế, thao tác sai cửa sổ, vi phạm điều kiện nguồn dữ liệu, hoặc lỗi cài/mua/chạy luồng chính là lỗi chặn phát hành. Một ca bắt buộc còn `PENDING` thì phase tương ứng chờ nghiệm thu. Ghi rõ phần bị chặn và bằng chứng còn thiếu. Chủ sản phẩm xác nhận phạm vi, giá và quyết định phát hành công khai. [Tiêu chí phase](KE_HOACH_WINFORMS.md#lộ-trình-và-tiêu-chí-nghiệm-thu)
+---
 
-## Mẫu ghi kết quả
+## 3. Lỗi chặn phát hành (Release Blockers — Hễ có 1 mục là `FAIL`)
+
+1. Còn tái diễn bất kỳ lỗi nào trong 3 lỗi thực tế **`QA-01`** (cắt chỉ lung tung / không xuyên suốt), **`QA-02`** (thêu mỏng), **`QA-03`** (hở lòi vải).
+2. Lọt bất kỳ dữ liệu hoặc thư viện vi phạm bản quyền (`GPL`/`AGPL`/`CC BY-SA`/`Non-Commercial`/mẫu thương hiệu) vào model hoặc bộ cài bán.
+3. Làm hỏng/ghi đè mất file thêu gốc của khách hoặc sai kích thước mm / vượt giới hạn mũi phần cứng của máy thêu.
+4. Lỗi cài đặt `.EXE`, lỗi kích hoạt license trên máy xưởng không có mạng, hoặc cập nhật version làm mất cấu hình/preset của khách.
+
+---
+
+## 4. Mẫu biên bản ghi kết quả Review
 
 ```text
-Phase / phạm vi:
-Phiên bản app / mã commit hoặc SHA-256 gói:
-Phiên bản model và schema, nếu liên quan:
-Máy / Windows build / DPI / locale:
-Phần mềm thêu / edition / build, nếu liên quan:
-Lệnh hoặc ID ca thử / kết quả / nơi lưu bằng chứng:
-Thay đổi dữ liệu, kích thước hoặc chính sách có liên quan:
-Lỗi chặn / mục PENDING / người xử lý:
-Kết luận và người review:
+Phase / Phạm vi / PR:
+Phiên bản App / Commit / SHA-256 bộ cài .EXE:
+Model SHA-256 & Hồ sơ bản quyền (manifest / approval):
+Môi trường test (macOS / Windows build / DPI / Locale):
+Kết quả test tự động (Python + C#):
+Kết quả kiểm tra QA-01 / QA-02 / QA-03 (Simulator & Thêu mẫu thật):
+Kết quả đa định dạng (Ảnh & File thêu):
+Lỗi chặn / Mục còn thiếu / Người xử lý:
+Kết luận (PASS / FAIL) & Người review:
 ```
 
-Tham chiếu [checklist Phase 1](CHECKLIST_PHASE_1.md), [kiểm thử giao diện](THIET_KE_GIAO_DIEN_WINFORMS.md#checklist-nghiệm-thu-giao-diện-phase-2), [đánh giá model](docs/HUONG_DAN_TRAIN_AI_LOCAL.md) và [phát hành Store](docs/PHAT_HANH_MICROSOFT_STORE.md).
+Tham chiếu nhanh: [KE_HOACH_WINFORMS.md](KE_HOACH_WINFORMS.md) · [PLANNER.md](docs/PLANNER.md) · [WORKER.md](docs/WORKER.md) · [CHECKLIST_PHASE_1.md](CHECKLIST_PHASE_1.md)

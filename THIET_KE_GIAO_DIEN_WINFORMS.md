@@ -1,74 +1,75 @@
-# Thiết kế giao diện WinForms mẫu thêu
+# Thiết kế giao diện & Đánh giá UI Engine thương mại
 
-**Trạng thái đề xuất cho Phase 2 · Đối chiếu tài liệu ngày 02/12/2026**
+**Cập nhật · 07/12/2026.** Tài liệu này đánh giá thực trạng giao diện WinForms hiện tại, phân tích chuyên sâu việc lựa chọn **UI Engine** để nâng tầm ứng dụng lên chuẩn thương mại chuyên nghiệp, và mô tả bố cục màn hình mới hỗ trợ đầy đủ: **Chỉnh vùng chi tiết**, **Đọc/Sửa/Xuất đa định dạng file thêu**, và **Tối giản ảnh sang mẫu thêu**. *(Đã loại bỏ toàn bộ nội dung liên quan đến Microsoft Store/MSIX.)*
 
-Màn hình chính phục vụ luồng **Chọn ảnh → Vẽ vào bản thiết kế đang mở**. Người dùng có thể bấm **Phân tích ảnh** để kiểm tra vùng trước, chỉnh khổ hoặc mở **Nâng cao** để chọn loại mũi và hướng. Luồng vẽ đã được thử trên PE-DESIGN 11. Wilcom e2 chờ kiểm tra trên máy xưởng.
+---
 
-Bản Phase 1 đặt toàn bộ trường nhập trong một cột, bảng vùng nằm dưới ảnh và cảnh báo nằm ở cuối cửa sổ. Phase 2 ưu tiên diện tích xem hình, đưa phản hồi đến gần thao tác phát sinh và giúp định vị vùng từ cả bảng lẫn khung xem.
+## 1. Đánh giá thực trạng giao diện hiện tại
 
-## Bố cục đề xuất
+Mã nguồn WinForms (`winforms/src/MauTheu.WinForms`) đã triển khai được các chức năng nền tảng (bố cục 3 cột, `PlanCanvas`, `RegionList`, `RegionSettingsDialog`, đa ngôn ngữ EN/VI), **nhưng chưa đủ chỉn chu để bán thương mại** vì 4 giới hạn cốt lõi của WinForms thuần (`USER32/GDI+`):
 
-| Khu vực | Nội dung và hành vi |
+1. **Thẩm mỹ cổ điển, thiếu độ sắc nét & cảm giác phần mềm thiết kế hiện đại:** Control chuẩn của WinForms (Button, ListView, ComboBox, NumericUpDown) vẫn mang phong cách Windows cũ, khó tùy biến bo góc, shadow nhẹ, icon vector sắc nét, dark/light theme hoặc thanh thuộc tính gọn gàng kiểu Photoshop/Hatch/Wilcom.
+2. **Hiệu năng Canvas GDI+ bị giới hạn bởi CPU:** Khi hiển thị **mô phỏng sợi chỉ 3D thực tế** (hàng chục nghìn đoạn mũi thêu có ánh sáng bóng chỉ) hoặc **Stitch Simulator** chạy tua 60 fps ở mức zoom lớn, GDI+ rất dễ giật lag và răng cưa.
+3. **Bất tiện lớn khi dev trên macOS:** Chủ dự án phát triển trên **MacBook M3**, nhưng WinForms không thể chạy/mở cửa sổ trên macOS — mỗi lần chỉnh giao diện vài pixel lại phải build gửi sang máy Windows test, làm tốc độ đánh bóng UI cực kỳ chậm!
+4. **Chưa có bố cục thích ứng đa định dạng & chế độ tối giản ảnh:** Cần thêm thanh chuyển chế độ `Object / Stitch`, hộp thoại quy đổi bảng màu chỉ (Madeira/Isacord/Brother), nút 1-click **"Tối giản sang mẫu thêu"**, và trình phát mô phỏng đường kim (**Stitch Player**).
+
+---
+
+## 2. Nghiên cứu & So sánh các UI Engine cho .NET 10 (Phần 4)
+
+Dựa trên kiến trúc Clean Architecture hiện tại (`MauTheu.Domain` và `MauTheu.Application` **độc lập 100% với WinForms**), dự án có thể nâng cấp hoặc thay thế tầng UI mà **giữ nguyên toàn bộ lõi nghiệp vụ C# và Python Engine**.
+
+| Tiêu chí | Phương án 1: **Avalonia UI + SkiaSharp** *(Khuyên dùng mạnh nhất)* | Phương án 2: **WinForms + AntdUI / Krypton + SkiaSharp** *(Nâng cấp ngắn hạn)* | Phương án 3: **WPF + WPF-UI (Fluent) + SkiaSharp** | Phương án 4: **Tauri / Electron (Web UI React/Vue)** |
+|---|---|---|---|---|
+| **Thẩm mỹ & Độ chỉn chu thương mại** | **Rất cao** (Fluent/Semi/SukiUI theme hiện đại, Dark/Light mode, icon SVG sắc nét, dock panels giống app CAD/Hatch). | **Khá** (AntdUI/Krypton làm WinForms đẹp hơn rõ rệt, nhưng vẫn dính giới hạn layout/DPI của Win32). | **Rất cao** (Fluent Design chuẩn Windows 11). | **Rất cao** (CSS/Tailwind không giới hạn). |
+| **Chạy & Debug UI trực tiếp trên MacBook M3** | **CÓ (Native 100% qua Metal/Skia!)** — sửa UI và xem ngay lập tức trên Mac, publish `.exe` cho Windows! | **KHÔNG** (chỉ chạy trên Windows). | **KHÔNG** (chỉ chạy trên Windows). | **CÓ** (chạy cả Mac & Windows). |
+| **Render 3D sợi chỉ & Stitch Simulator (60fps)** | **Xuất sắc** — `SkiaSharp` tích hợp sẵn GPU (DirectX trên Win / Metal trên Mac), vẽ mượt 50.000+ mũi thêu. | **Tốt** nếu nhúng `SKGLControl` (SkiaSharp) thay cho `PlanCanvas` GDI+. | **Xuất sắc** (SkiaSharp / DirectX). | **Tốt** (Canvas 2D / WebGL), nhưng tốn RAM hơn. |
+| **Tái sử dụng code C# `Domain` / `Application` / `Infrastructure`** | **100%** (giữ nguyên toàn bộ solution `.NET 10` và P/Invoke Win32 trong `EmbroideryTransfer` cho Windows!). | **100%** (ít phải viết lại nhất). | **100%**. | **0%** (phải viết lại toàn bộ C# sang Rust/TypeScript hoặc bọc IPC phức tạp). |
+| **Giấy phép thương mại** | **MIT** (miễn phí 100% cho thương mại, kể cả `SkiaSharp` MIT & `Semi.Avalonia` MIT). | `AntdUI` (Apache-2.0), `Krypton` (BSD-3), `SkiaSharp` (MIT). *(Tránh DevExpress/Syncfusion nếu chưa muốn trả phí bản quyền hàng năm).* | `WPF-UI` (MIT), `SkiaSharp` (MIT). | MIT/Apache-2.0. |
+| **Dung lượng & RAM khi chạy** | Nhẹ (~60–80 MiB .NET self-contained, RAM thấp). | Nhẹ nhất. | Nhẹ (~70 MiB). | Nặng hơn với Electron; Tauri nhẹ nhưng đổi hoàn toàn stack công nghệ. |
+
+### Khuyến nghị lộ trình UI thực tế (2 bước an toàn)
+
+1. **Bước đi chiến lược cho bản Thương mại v1.0 — Chuyển tầng UI sang `Avalonia UI (v11+) + SkiaSharp` (dùng bộ theme MIT như `Semi.Avalonia` hoặc `FluentAvalonia`):**
+   - **Lý do quyết định:**
+     - **Giải phóng tốc độ phát triển trên MacBook M3:** Dev, tinh chỉnh pixel, test dark/light mode, test Stitch Simulator 3D và kiểm tra UI song ngữ EN/VI **ngay trực tiếp trên macOS**, rồi build `.exe` Windows x64 sạch sẽ (chỉ phần `EmbroideryTransfer` gọi Win32 API được bảo vệ bằng `OperatingSystem.IsWindows()`).
+     - **Đạt chuẩn thẩm mỹ phần mềm thiết kế chuyên nghiệp** (tương đương Hatch Embroidery / Affinity / Figma) mà **0 đồng phí bản quyền** (MIT).
+     - **Tận dụng 100% `MauTheu.Domain`, `MauTheu.Application`, `MauTheu.Infrastructure` và toàn bộ bộ test xUnit hiện có.**
+     - Dễ dàng mở rộng bản **macOS thương mại** sau này nếu khách hàng có nhu cầu!
+2. **Phương án dự phòng cực nhanh (nếu muốn giữ WinForms để ra bản thử nghiệm xưởng trong 1–2 tuần):**
+   - Giữ `MauTheu.WinForms`, thay `PlanCanvas` GDI+ bằng **`SkiaSharp.Views.WindowsForms` (`SKGLControl`)** để render sợi chỉ 3D mượt, và khoác giao diện mới bằng **`AntdUI`** (Apache-2.0 — bộ control hiện đại, bo góc, hỗ trợ DPI & dark/light cho WinForms). Tuy nhiên vẫn không chạy/debug UI được trên MacBook M3.
+
+> [!TIP]
+> **Nguyên tắc Clean Architecture:** Dù chọn **Avalonia UI** (khuyến nghị) hay nâng cấp WinForms, tuyệt đối không viết logic tính toán thêu hay gọi Python trong tầng View/Code-behind. Toàn bộ state đi qua **ViewModel (`CommunityToolkit.Mvvm`) → `MauTheu.Application` → `MauTheu.Domain`**.
+
+---
+
+## 3. Thiết kế bố cục Workspace chuyên nghiệp (Chuẩn phần mềm thêu hiện đại)
+
+Lấy cảm hứng workflow từ **Wilcom Workspace**, **Hatch Embroidery 4**, **Embird Studio** và **BERNINA 9** nhưng tối giản cho người mới vẫn dùng được trong 3 bước:
+
+### Các khu vực chức năng trên màn hình chính
+
+| Khu vực | Nội dung & Trải nghiệm người dùng |
 |---|---|
-| **Thiết lập bên trái** | Chọn hoặc kéo thả một PNG/SVG. Hiện tên tệp và nút đổi ảnh. Nút chính **Vẽ vào bản thiết kế đang mở** bật khi có ảnh. Nút **Phân tích ảnh** dùng để xem trước. Giữ các ô phần mềm đích, chiều rộng mm và loại vải. Mục **Nâng cao** thu gọn mặc định và mở các ô loại mũi, hướng phủ. Mũi chạy tắt ô góc, có giải thích ngay cạnh trường. |
-| **Xem trước ở giữa** | Hai chế độ **Ảnh gốc** và **Kế hoạch vùng**, cùng mức zoom và vị trí khi chuyển để dễ đối chiếu. Có vừa khung, phóng to, thu nhỏ, kéo khung nhìn và bật/tắt lớp hướng mũi. Giữ lỗ rỗng và đúng tỷ lệ. Chọn vùng trên hình sẽ cuộn bảng đến dòng tương ứng. Lớp hướng ưu tiên vùng đang chọn để ảnh chi tiết vẫn đọc được. |
-| **Danh sách vùng bên phải** | Hiện mã vùng, ô màu kèm tên hoặc mã màu, **AI gợi ý** và **Mũi xem trước**. Chọn dòng sẽ viền các đối tượng thuộc vùng đó trên hình, kể cả khi một vùng PE-DESIGN được chia thành nhiều đối tượng. Nhóm theo màu để rà soát. Mục **Thứ tự thêu** chỉ xuất hiện khi có dữ liệu về thứ tự. |
-| **Trạng thái và cảnh báo** | Hiện khổ, số vùng và số đối tượng bằng ba nhãn rõ nghĩa. Khi bộ phân tích giản lược ảnh, đặt cảnh báo gần bản xem trước để người dùng đối chiếu với ảnh gốc. Hiện lỗi ngay cạnh trường hoặc thao tác liên quan. Nút dừng hiển thị **Dừng phân tích** hoặc **Dừng vẽ** theo thao tác đang chạy. |
+| **1. Thanh Top Command Bar (Gọn, 1 dòng)** | • **Mở file** (Hỗ trợ cả Ảnh `PNG/JPG/WebP/SVG/PDF...` lẫn File thêu `PES/DST/JEF/EXP/VP3/U01/MTHEU`)<br>• **Huy hiệu Chế độ (`OBJECT` / `STITCH` / `INDUSTRIAL`)** tự động đổi theo file đang mở<br>• Nút nổi bật **"Tối giản sang mẫu thêu"** (tự sáng lên kèm badge gợi ý khi AI phát hiện ảnh mờ/nhiều màu/ảnh chân dung)<br>• Nút chính **"Xuất file thêu…"** (chọn đa định dạng + Phiếu thêu PDF) & Nút phụ **"Vẽ vào PE-DESIGN / Wilcom"** (chỉ hiện trên Windows khi phát hiện phần mềm đích)<br>• Chuyển ngôn ngữ nhanh `VI / EN`, Chế độ Sáng/Tối, nút **Hỗ trợ & Báo lỗi (1-click Diagnostic)**. |
+| **2. Panel Trái (Thiết lập đầu vào & Vật liệu)** | • Thẻ thông tin file nguồn + Cảnh báo chất lượng ảnh (Độ phân giải, Số màu phát hiện, Độ phức tạp)<br>• **Kích thước thêu** (Rộng/Cao mm, khóa tỷ lệ, chọn nhanh khung thêu chuẩn `100×100`, `130×180`, `200×300`)<br>• **Loại vải** (6 preset V2 — hiện rõ 4 thông số thực tế sẽ áp dụng: Mật độ phủ, Lớp lót, Bù co, Chồng mép)<br>• **Độ dày tổng thể** (`Thoáng` / `Chuẩn xưởng` / `Dày đậm`)<br>• **Bảng màu chỉ & Quy đổi hãng chỉ** (`Madeira`, `Isacord`, `Brother`, `Janome`, gộp màu nhanh). |
+| **3. Canvas Trung tâm (SkiaSharp GPU 60fps)** | • 4 chế độ xem chuyển mượt, giữ nguyên zoom/pan:<br>&nbsp;&nbsp;1. **Ảnh gốc** · 2. **Kế hoạch vùng (Vector + Hướng mũi)** · 3. **Mô phỏng sợi chỉ 3D (TrueView)** · 4. **So sánh trượt Đôi (Split Before/After)**<br>• **Thanh công cụ nhanh nổi trên Canvas:** Zoom, Fit, Bật/tắt Lưới mm, Bật/tắt Đường nhảy/Cắt chỉ (`JUMP`/`TRIM`), Bật/tắt Khung thêu, Công cụ **Click ẩn/xóa vùng nền thừa**.<br>• **Thanh Stitch Simulator ở đáy Canvas:** Nút Play/Pause, thanh trượt tốc độ, tua từng mũi hoặc từng màu để thợ kiểm tra trực quan **mũi lót chạy trước → mũi phủ xuyên suốt** ngay trong app trước khi xuất ra máy thêu! |
+| **4. Panel Phải (Thứ tự thêu & Thuộc tính — Format-Aware)** | • **Tab 1 · Thứ tự thêu (Color-Object Sequence):** Nhóm theo khối màu, kéo thả đổi thứ tự thêu, hiện số mũi & số lần cắt chỉ của từng khối, mắt ẩn/hiện từng vùng.<br>• **Tab 2 · Thuộc tính vùng / khối (Inspector):** Tự động thích ứng theo `FormatCapabilities` ([HO_TRO_DA_DINH_DANG_FILE_THEU.md](docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md#4-thiết-kế-giao-diện-thích-ứng-theo-định-dạng-file-format-aware-adaptive-ui)) — hiện đầy đủ thông số mũi ở `Object Mode`, và hiện nút *"Tái dựng vùng đối tượng"* + công cụ sửa mũi ở `Stitch Mode`. |
+| **5. Thanh trạng thái đáy (Status Bar)** | Hiển thị tức thời: **Kích thước (mm)** · **Tổng số mũi** · **Số màu / Số lần đổi chỉ** · **Số lần cắt chỉ (`TRIM`)** · **Ước tính thời gian thêu** (tính theo tốc độ 700–800 mũi/phút). |
 
-Ở cửa sổ rộng, đặt ba khu vực cạnh nhau và cho thay đổi độ rộng của danh sách vùng. Ở cửa sổ hẹp, đưa danh sách vùng xuống dưới khung xem dưới dạng tab **Vùng**, giữ nút chính trong tầm thấy. Kiểm tra bố cục theo kích thước vùng làm việc đã quy đổi theo DPI. Các chỉ số kích thước đề xuất và kết quả prototype được chốt ở Phase 2A.
+---
 
-Chế độ **Kế hoạch vùng** thể hiện biên, màu và hướng dự kiến. Sau khi bấm Vẽ, ứng dụng tự phân tích nếu cần và thêm dữ liệu mũi PES vào thiết kế đang mở. Khi phần mềm đích có nhiều cửa sổ, Mẫu thêu hiển thị hộp thoại chọn thiết kế. Trạng thái chuẩn bị, chuyển mẫu và kết quả nằm cạnh nút Vẽ. Người dùng kiểm tra mũi thực tế bằng trình mô phỏng của phần mềm đích rồi tự lưu. [Hướng dẫn vẽ](HUONG_DAN_WINDOWS.md#vẽ-vào-thiết-kế-đang-mở-trong-winforms)
+## 4. Quy chuẩn thị giác & Thiết kế (Design System)
 
-## Quy chuẩn giao diện C#
+- **Chế độ màu:** Hỗ trợ cả **Light Mode** (mặc định cho xưởng nhiều ánh sáng: nền `#F4F6F8`, bề mặt `#FFFFFF`, nhấn `#0F766E`) và **Dark Mode** (cho thợ thiết kế làm lâu ban đêm: nền `#16191D`, bề mặt `#1F242B`, canvas xám trung tính `#2A2F38` để nổi bật cả chỉ trắng lẫn chỉ đen!).
+- **Typography & Spacing:** `Segoe UI Variable` / `Inter` (hỗ trợ đầy đủ dấu tiếng Việt), thang khoảng cách `4 / 8 / 12 / 16 / 24 px`, mọi ô nhập số đều có đơn vị (`mm`, `°`, `%`) rõ ràng.
+- **Hiển thị 3D Sợi chỉ (Realistic Stitch Rendering bằng SkiaSharp):** Mỗi đoạn mũi thêu được vẽ có độ rộng thực `0.35–0.40 mm` theo tỷ lệ zoom, có chuyển sắc sáng giữa thân sợi và đổ bóng tối nhẹ hai đầu lỗ kim (simulated cylindrical thread shading) + màu chỉ sáng hơn ở lớp phủ trên cùng — giúp người dùng nhìn vào là thấy ngay **độ dày, hướng ánh chỉ và chỗ bị hở vải** trước khi đem đi thêu thật!
 
-- Dùng Segoe UI 10–11 pt cho nội dung, 14–16 pt cho tiêu đề khu vực. Thống nhất khoảng cách 4, 8, 12, 16 và 24 theo đơn vị ở 96 DPI. Mọi trường số có đơn vị hiện cạnh nhãn.
-- Chọn nền xám sáng `#F4F6F7`, bề mặt trắng `#FFFFFF`, chữ `#17252C`, và xanh đậm `#14685D` cho thao tác chính hoặc viền vùng đang chọn. Duy trì bảng màu, font và khoảng cách tập trung trong project WinForms. Kiểm tra tương phản chữ thông thường đạt từ 4,5:1 và hỗ trợ bảng màu hệ thống khi Windows dùng chế độ tương phản cao. [Tiêu chí tương phản W3C](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum)
-- Ưu tiên control WinForms chuẩn cho nút, ô số, danh sách và tab. Canvas dùng control riêng cho vẽ, zoom và chọn vùng. Đặt tab order, focus dễ thấy, `AccessibleName` khi cần và phím truy cập theo ngôn ngữ. Bảng vùng là đường thao tác bằng bàn phím tương đương thao tác chọn trên canvas. Trạng thái dùng chữ hoặc biểu tượng kèm chữ để phân biệt được khi màu khó nhìn. [Thuộc tính hỗ trợ tiếp cận của WinForms](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/advanced/properties-on-windows-forms-controls-that-support-accessibility-guidelines)
-- Kiểm tra `PerMonitorV2` bằng cấu hình MSBuild của .NET hiện tại. Dùng `AutoSize`, bố cục co giãn và kiểm tra khi kéo cửa sổ qua hai màn hình khác DPI. Giữ bố cục điều khiển WinForms độc lập với vùng tọa độ mm của thiết kế. [Cấu hình và scale WinForms .NET](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/forms/autoscale)
-- Toàn bộ chữ UI lấy từ `.resx`, gồm nhãn tab, lỗi, mô tả công cụ, tên vải và nội dung hỗ trợ tiếp cận. Tiếng Anh mặc định, tiếng Việt là lựa chọn trong Settings. Khi đổi ngôn ngữ giữ ảnh, thông số, zoom và vùng đang chọn. Ngôn ngữ app, ngôn ngữ phần mềm thêu và mã dùng trong model là các cấu hình riêng.
-- Tách khối nhập, canvas và danh sách vùng thành các control có trách nhiệm rõ. Form điều phối trạng thái và gọi `PreviewService`. Danh sách và canvas cùng tham chiếu mã vùng trong kế hoạch. Logic phân tích, loại mũi và giao tiếp phần mềm đích thuộc các lớp hiện có. Chỉ cân nhắc ảo hóa dòng hoặc cache hình học khi đo thấy danh sách hoặc thao tác khung nhìn bị chậm.
+## 5. Tài liệu tham khảo UI Engine & Stitch Rendering
 
-## Đối chiếu phần mềm thêu
-
-| Phần mềm và phiên bản tham chiếu | Quan sát từ tài liệu | Áp dụng vào giao diện Mẫu thêu |
-|---|---|---|
-| **Wilcom EmbroideryStudio e4 và 2026** | Color-Object List nhóm đối tượng theo khối màu. Workspace e4 có Object Properties và các chế độ xem khác nhau. Tài liệu 2026 có bảng tính năng theo edition. [Workspace e4](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Basics/basics/Wilcom_Workspace_window.htm) · [Danh sách đối tượng e4](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Summary/summary_-_edit/View_designs_with_the_Color-Object_List.htm) · [So sánh edition 2026](https://docs.wilcom.com/embroiderystudio/28/en/OnlineHelp/Release/product_comparison/product_comparison-1.htm) | Tận dụng liên kết giữa hình và danh sách vùng theo màu. Hiện khả năng đã xác nhận theo phiên bản và edition đã chọn. |
-| **Brother PE-DESIGN 11** | Layout & Editing có Sewing Order và Stitch Simulator. Line sew type và Region sew type là hai nhóm thuộc tính. Fill Stitch và Satin Stitch thuộc nhóm vùng, Running Stitch thuộc nhóm đường. [Layout & Editing](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11.2_EN/pages/15_1161814.html) · [Sewing Order](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_1827935.html) · [Sew types](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_2106044.html) | Trong nhánh PE, ghi rõ mũi phủ thuộc **vùng**, mũi chạy thuộc **đường**. Khi tích hợp vẽ, kiểm tra riêng màu chỉ và kiểu mũi trên vùng kín. |
-| **Hatch Embroidery 3 và 4** | Dockers tách thuộc tính và trợ giúp theo ngữ cảnh. Sequence cho duyệt và sắp xếp đối tượng. [Dockers v3](https://hatch.embroideryhelp.net/v3/en/OnlineHelp/Hints/hints_manage/Dockers.htm) · [Sequence v4](https://hatch.embroideryhelp.net/v4/en/OnlineHelp/Hints/hints_edit/Sequence.htm) | Đặt hướng dẫn ngắn cạnh thiết lập cần giải thích. Để chức năng rà soát đối tượng tách khỏi trường nhập chính. |
-| **Ink/Stitch trên Inkscape** | Có chế độ xem kế hoạch cạnh hoặc chồng lên thiết kế và trình mô phỏng riêng có zoom, pan và tuỳ chọn hiển thị các lệnh. [Visualize](https://inkstitch.org/docs/visualize/) | Thiết kế chuyển qua lại giữa ảnh nguồn và hình học dự kiến ở cùng vị trí. Để mô phỏng trình tự thành khả năng riêng khi có dữ liệu phù hợp. |
-| **Embird Studio** | Object Inspector quản lý danh sách đối tượng, Part Inspector giúp chọn thành phần bên trong đối tượng nhóm. [Object Inspector](https://embird.net/studio/manual/0300inspector.htm) | Một dòng vùng có thể trỏ tới nhiều phần trên canvas. Giữ thông tin lỗ và phần con khi kiểm tra hình học. |
-| **BERNINA Embroidery Software 9** | Color Film cho duyệt khối màu và đối tượng. Stitch Player cho kiểm tra diễn tiến thêu. [Color Film](https://softwarehelp.bernina.com/en/downloads/ReferenceManual.pdf#page=106) · [Stitch Player](https://softwarehelp.bernina.com/en/downloads/ReferenceManual-print.pdf#page=96) | Khi bổ sung trình tự thêu, duyệt theo khối màu và cho xem một đoạn đã chọn. |
-
-Giao diện sử dụng bố cục, màu và biểu tượng riêng của Mẫu thêu. Mỗi ý tưởng đối chiếu được chuyển thành một tác vụ cụ thể của người dùng. Từ vựng dùng mã chung `TATAMI`, `SATIN`, `RUN`. Nhãn của `TATAMI` hiển thị **Tatami** cho Wilcom và **Fill Stitch** cho PE-DESIGN. Việc đặt góc, khoảng cách hàng, lớp lót và bù co cần xác minh thuộc tính và đơn vị trên bản đích. [Các loại mũi Wilcom](https://docs.wilcom.com/embroiderystudio/e4/en/MainHelp/Production/convert/Advanced_recognition_settings.htm) · [Các loại mũi PE-DESIGN 11](https://support.brother.com/g/s/hf/htmldoc/ped/im/ped11/en/PED11_EN/pages/04_2106044.html)
-
-## Nghiên cứu theo phiên bản và từng phase
-
-Có thể bổ sung nghiên cứu ở bất kỳ phase hoặc phiên làm việc nào. Mỗi lượt chọn một tác vụ, một tập mẫu chung và phiên bản cần đối chiếu. Các bản phần mềm cũ có giá trị khi xác minh máy xưởng. Các bản mới và phần mềm khác cung cấp cách tổ chức workflow để thử trên prototype.
-
-| Nhóm | Phiên bản cần theo dõi | Bằng chứng để tiến tiếp |
-|---|---|---|
-| **Đích ưu tiên** | Wilcom e2 trên máy xưởng, tên gọi hiện có là “e2 fir”. PE-DESIGN 11 trên máy đích. | Đã thử luồng vẽ một nút trên PE-DESIGN 11. Wilcom e2 chờ thử trên bản cài thực tế. Khi nghiệm thu, ghi edition, build, ngôn ngữ, Windows và DPI. |
-| **Wilcom bản khác** | e1 và các bản cũ hơn khi còn máy sử dụng, e3, e4.x, Digital Edition, 2025 và 2026. | So sánh menu, công cụ khép vùng, phần rỗng, góc và lệnh dừng theo edition/build. Bảng hệ điều hành của hãng và bản cài thực tế quyết định môi trường thử. [Các dòng phiên bản](https://help.wilcom.com/portal/en/kb/wilcom-international/embroiderystudio/general/how-to/articles/wilcom-technical-support-policy) · [Tương thích hệ điều hành](https://help.wilcom.com/portal/en/kb/wilcom-international/embroiderystudio/embroiderystudio-digital-edition/articles/operating-system-compatibility) |
-| **Brother bản khác** | PE-DESIGN 10, NEXT, 8, Ver.7, Ver.6, Ver.5 và Ver.4/3/2 theo nhu cầu. Lite, PLUS và PLUS2 theo dõi như các dòng riêng. | Ưu tiên 10 và NEXT sau PE-DESIGN 11. Đối chiếu Layout & Editing, thuộc tính vùng, phần rỗng và quy trình tự lưu theo manual và bản cài. [Danh mục Brother](https://support.brother.com/g/b/sp/productseries.aspx?c=us&lang=en&pcatid=36) · [Hướng dẫn PE-DESIGN NEXT](https://download.brother.com/welcome/doch000656/pednext_ug01en.pdf#page=17) |
-| **Phần mềm khác** | Hatch, Ink/Stitch, Embird và BERNINA trong bảng đối chiếu. Có thể thêm sản phẩm theo workflow cần kiểm tra. | Trạng thái **Tham chiếu giao diện**. Một đích vẽ mới cần bộ điều khiển và ca nghiệm thu riêng trước khi xuất hiện trong danh sách phần mềm đích. |
-
-Mỗi phát hiện ghi ngày, sản phẩm, edition/build, hệ điều hành, ngôn ngữ, DPI, tác vụ, mẫu, kết quả và nguồn. Dùng ba mức bằng chứng **Tài liệu hãng**, **Đã thử trên máy**, **Đạt nghiệm thu**. Khi thử bản khác, lập mục riêng cho các khả năng **vẽ vùng kín**, **giữ lỗ rỗng**, **Run/Satin/Fill**, **góc**, **chọn màu**, **dừng**, **tự lưu rồi mở lại**. Các phép thử phụ thuộc bản cài được ghi theo tổ hợp đã chạy.
-
-| Phase | Việc giao diện và nghiên cứu đi cùng |
-|---|---|
-| **0 · Khả thi thương mại** | Ghi rõ cửa sổ đích, bản cài, quyền chạy và DPI để thử luồng preview/vẽ với gói có package identity. |
-| **1 · Preview** | Dùng W01–W09 làm mốc hiện tại. Lưu ảnh chụp các trạng thái chính trên Windows để so sánh khi duyệt giao diện mới. |
-| **2A · Thiết kế và prototype** | Đối chiếu workflow, chốt bố cục rộng/hẹp, trạng thái và tên thuật ngữ. Dùng `vi_du.png`, `vi_du.svg` và `C05.PNG` làm dữ liệu thật trong prototype. |
-| **2B · Triển khai WinForms và localization** | Làm khối nhập, khung xem và danh sách vùng, sau đó ghép resource EN/VI và nghiệm thu cùng model local. Việc đưa chuỗi vào resource có thể bắt đầu song song với 2A. |
-| **3–4 · Vẽ và preset** | Thử chọn ảnh rồi bấm Vẽ trên từng phần mềm đích. Kiểm tra chọn cửa sổ, trạng thái nhập và dừng khi đang chuẩn bị. Khi có preset, hiển thị rõ giá trị tham khảo và giá trị đã áp dụng. |
-| **5–6 · Chất lượng và bộ cài** | Thử luồng rà soát vùng dễ sai và ảnh nhiều chi tiết. Đo phản hồi khung xem và duyệt bộ cài Windows x64 bằng các mẫu thật. |
-| **7–9 · Beta, Store và bảo trì** | Thử luồng cài, tài khoản và quyền dùng nếu áp dụng. Duyệt ảnh listing theo giao diện app. Mở rộng ma trận phiên bản theo bằng chứng đã có. [Lộ trình thương mại](KE_HOACH_WINFORMS.md#lộ-trình-và-tiêu-chí-nghiệm-thu) |
-
-## Checklist nghiệm thu giao diện Phase 2
-
-- [ ] Người mới dùng **Chọn ảnh → Phân tích** và xác định được mảng sẽ thêu, mũi được dùng và cảnh báo cần xem. Ghi số bước, thời gian và chỗ phải hỏi. Một người biết số hóa kiểm tra tiếp phần nâng cao.
-- [ ] Thử **PNG và SVG có lỗ** ở cả hai nhánh. Đối chiếu ảnh gốc, zoom vừa khung, chọn từ hình và chọn từ bảng. Với một vùng PE-DESIGN có nhiều đối tượng, tất cả phần thuộc vùng được làm nổi bật.
-- [ ] Thử **`C05.PNG` ở 80 mm** và một kế hoạch có trên 5.000 đối tượng. Bảng và canvas vẫn cuộn, zoom, đổi lựa chọn và vẽ lại được khi đổi kích thước. Ghi thời gian phản hồi thao tác trên máy đích để xác định điểm cần tối ưu.
-- [ ] Thử ảnh lỗi, dữ liệu đang chạy, dừng, giản lược ảnh và phân tích lại. Trạng thái có hướng xử lý và các trường đã nhập còn dùng được.
-- [ ] Thử **English** và **Tiếng Việt** ở 100%, 125% và 150% DPI, với cửa sổ rộng và thu hẹp. Chữ không bị cắt, tiếng Việt đủ dấu, focus dễ thấy, phím Tab đi đúng trình tự và dùng được luồng chính với Narrator và Windows High Contrast. Đổi ngôn ngữ giữ dữ liệu phiên làm việc.
-- [ ] Chụp trạng thái rỗng, ảnh hợp lệ, cảnh báo và lỗi trên Windows. Đối chiếu với [checklist Phase 1](CHECKLIST_PHASE_1.md) để đảm bảo các luồng preview cũ vẫn chạy.
+- [Avalonia UI — Cross-Platform .NET UI Framework (MIT)](https://avaloniaui.net/)
+- [Semi.Avalonia — Modern Commercial-Ready Theme for Avalonia (MIT)](https://github.com/irihitech/Semi.Avalonia)
+- [SkiaSharp — 2D GPU Graphics for .NET (MIT)](https://github.com/mono/SkiaSharp)
+- [AntdUI — Modern WinForms UI Library (Apache-2.0, phương án dự phòng WinForms)](https://github.com/AntdUI/AntdUI)
+- [Ink/Stitch Realistic Preview Rendering Technique](https://inkstitch.org/docs/visualize/)

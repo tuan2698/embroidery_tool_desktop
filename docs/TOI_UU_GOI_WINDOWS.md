@@ -1,48 +1,48 @@
-# Dung lượng và hiệu năng gói Windows
+# Đóng gói, Dung lượng và Hiệu năng Bộ cài Windows `.EXE`
 
-Phase 6 chuẩn bị gói thương mại Windows x64 chứa WinForms, runner và model. Ưu tiên cài trên máy sạch và suy luận offline sau khi cài. Đo dung lượng tải xuống, dung lượng cài và thời gian phản hồi riêng cho từng phương án.
+**Cập nhật · 07/12/2026.** Tài liệu này thay thế bản cũ (vốn còn ghi nhầm *"không kèm pyembroidery"* và đặt mục tiêu tự biên dịch OpenCV / đóng gói MSIX cho Store). Bản mới đồng bộ 100% với thực tế đóng gói bộ cài trực tiếp **`.EXE` (Velopack / Inno Setup)** cho máy Windows x64 chạy offline.
 
-## Mốc đo hiện tại
+## 1. Mốc đo thực tế & Thực trạng phụ thuộc hiện tại
 
-Số đo ngày 02/12/2026 từ `dist/Mau-Theu-WinForms-x64.zip`. Số byte sau giải nén là tổng kích thước file trong ZIP, chưa tính filesystem, cache, license hoặc cập nhật của bản Store.
+Số đo tham chiếu từ gói thử nghiệm ZIP WinForms `win-x64` (02/12/2026) và phần bổ sung thực tế:
 
-| Thành phần | Đã nén | Sau giải nén |
-|---|---:|---:|
-| Gói ZIP đầy đủ | 118,5 MiB | 308,1 MiB |
-| Python và thư viện trong `runner/runtime` | 70,2 MiB | 190,4 MiB |
-| WinForms và .NET self-contained | 47,9 MiB | 117,4 MiB |
-| OpenCV, nằm trong nhóm Python ở trên | 45,9 MiB | 125,8 MiB |
-| DLL FFmpeg của OpenCV, nằm trong nhóm OpenCV ở trên | 16,1 MiB | 39,3 MiB |
-| Model `loai-mui.json.gz` | Khoảng 110 KiB | Khoảng 110 KiB |
+| Thành phần trong gói Windows x64 | Đã nén (ước tính) | Sau giải nén | Ghi chú thực tế hiện nay |
+|---|---:|---:|---|
+| UI Desktop .NET 10 self-contained (`WinForms` hoặc `Avalonia + SkiaSharp`) | ~48–60 MiB | ~120–145 MiB | Chạy độc lập không cần khách cài .NET SDK/Runtime. |
+| Python embeddable + `numpy` + `opencv-python-headless` + `resvg-py` | ~70 MiB | ~190 MiB | Dùng wheel chuẩn PyPI khóa SHA-256. |
+| **`pyembroidery==1.5.1`** *(đã đóng gói bắt buộc)* | ~0.5 MiB | ~2 MiB | **Bắt buộc có** cho tính năng đọc/ghi đa định dạng file thêu (`.PES`, `.DST`, `.JEF`, `.EXP`, `.VP3`, `.U01`...). *(Đính chính bản cũ ghi thiếu `pyembroidery`.)* |
+| Thư viện mở rộng mới (Đa định dạng ảnh & Vector: `Pillow`, `svgelements`, `shapely`, `vtracer`, `pypdfium2`) | ~12–18 MiB | ~35–50 MiB | Toàn bộ dùng giấy phép sạch (MIT / Apache-2.0 / BSD-3). |
+| Model phân loại mũi (`loai-mui.json.gz`) + Model Quality Gate | ~0.3 MiB | ~0.3 MiB | Siêu nhẹ, suy luận thuần NumPy/C# `< 50 ms`. |
+| Gói AI tách nền offline (`onnxruntime` + `U²-Netp` Apache-2.0) | ~25–30 MiB | ~60–75 MiB | **Đóng gói sẵn** (chỉ ~30 MiB) cho chế độ Tối giản cơ bản; model nặng hơn (`BiRefNet-lite` MIT ~50 MiB) có thể để dạng **tải thêm tùy chọn (Optional Add-on)** trong app để giữ bộ cài chính gọn nhẹ! |
+| **Tổng bộ cài Full Offline `.EXE` (ước tính v1.0)** | **~155–180 MiB** | **~400–460 MiB** | **Hoàn toàn hợp lý cho phần mềm đồ họa/thêu chuyên ngành trên Windows.** (Các phần mềm thêu đối thủ như Hatch/Wilcom/PE-DESIGN đều nặng 1.5–4 GB.) |
 
-Các mục tiêu kỹ thuật đề xuất cho bản thương mại là **≤ 100 MiB tải xuống** và **≤ 260 MiB file đã cài**, với thời gian khởi động và phân tích duy trì ít nhất ngang baseline trên máy Windows đích. Đây là ngân sách dự án. Kết quả đo bản phát hành phải ghi theo container thực tế, vì ZIP và MSIX có thể chênh nhau. Nếu đạt ổn định nhưng vượt ngân sách, ghi lý do và cân nhắc phương án tối ưu tiếp trước khi chốt.
+## 2. Quyết định kỹ thuật quan trọng về Tối ưu (Tránh lãng phí công sức)
 
-## Thứ tự tối ưu
+1. **KHÔNG tự biên dịch (custom compile) OpenCV từ mã nguồn trên Windows ở v1:**
+   - Bản tài liệu cũ đề xuất tự build OpenCV tắt FFmpeg chỉ để giảm ~16 MiB file nén (cố ép xuống `< 100 MiB`). Điều này tốn rất nhiều công bảo trì và dễ lỗi DLL/ABI mỗi khi nâng cấp Python.
+   - **Quyết định mới:** Dùng wheel `opencv-python-headless` chính thức từ PyPI (khóa SHA-256 trong `requirements.lock`) để đảm bảo độ ổn định tuyệt đối và CI/CD tái lập 100%.
+2. **Dùng Delta Auto-Update (Velopack) thay vì ép dung lượng bộ cài đầu tiên:**
+   - Khách chỉ tải ~160 MiB **đúng 1 lần đầu tiên** khi cài đặt (khoảng 15–30 giây với mạng cáp quang VN).
+   - Mọi bản cập nhật sửa lỗi/nâng cấp thuật toán/model về sau chỉ cần tải gói vá **Delta 2–8 MiB** tự động qua Velopack ([PHAT_HANH_VA_VAN_HANH_EXE.md](PHAT_HANH_VA_VAN_HANH_EXE.md)).
+3. **Tối ưu hiệu năng phản hồi (quan trọng hơn dung lượng ổ cứng):**
+   - Giữ tiến trình Python worker chạy nền dạng **persistent worker (stdin/stdout JSON-RPC hoặc named pipe)** thay vì mỗi lần bấm Phân tích lại khởi động `python.exe` + import `cv2`/`numpy` tốn 1.5–3 giây cold-start!
+   - Chuyển bản vẽ canvas sang **SkiaSharp GPU** để zoom/pan/tua Stitch Simulator đạt 60 fps với mẫu `> 50.000` mũi thêu.
 
-| Ưu tiên | Thay đổi | Cách xác nhận |
-|---|---|---|
-| 1 · Build có thể lặp lại | Chốt .NET SDK, Python embeddable, wheel x64 và checksum. Lập danh sách file yêu cầu để dựng runner release độc lập. Giữ `opencv-python-headless`, NumPy và `resvg-py` ở pipeline hiện tại. Runtime win-x64 đã đóng gói không kèm scikit-learn/pyembroidery. Tách PDB, báo cáo huấn luyện nội bộ và dữ liệu khách khỏi bộ cài bán. Giữ notices và các file giấy phép. | Hai lượt build từ cùng nguồn có manifest file và cấu hình so được. Máy sạch chạy ứng dụng khi thiếu Python hệ thống và không có SDK cài sẵn. [Python embeddable](https://docs.python.org/3.13/using/windows.html#the-embeddable-package) |
-| 2 · Tối ưu OpenCV | Đo wheel headless hiện tại, rồi thử một build tối thiểu từ nguồn OpenCV đã chốt cho Windows x64. Xem xét tắt video/FFmpeg vì luồng đang xử lý ảnh tĩnh. Giữ định dạng giải mã ảnh và các phép xử lý đang dùng, gồm imgcodecs, imgproc và numpy interop. Kiểm tra link native bằng bản cài máy sạch. | A/B so PNG trong suốt, nhiều vùng, Unicode, SVG có lỗ, khổ và hướng. Có SBOM, notices và báo cáo ảnh sai khác. Chỉ chọn build tối thiểu sau khi chứng minh tính năng và giấy phép. [Build OpenCV cho Python](https://github.com/opencv/opencv-python#manual-builds) · [Cấu hình build OpenCV](https://docs.opencv.org/4.x/db/d05/tutorial_config_reference.html) |
-| 3 · So phương án .NET | Giữ self-contained làm mốc. Đo framework-dependent nếu kênh cài cung cấp được đúng Windows Desktop Runtime trên máy sạch. So số byte cả các phụ thuộc tải thêm và startup thực tế. Thử single-file khi có lý do vận hành cụ thể và đo giải nén lúc mở. | Ghi lựa chọn, điều kiện cài offline và số byte tải thật. SDK hiện tắt hỗ trợ trimming cho WinForms, nên giữ cấu hình WinForms có hỗ trợ chính thức. [Xuất single-file](https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file) · [Giới hạn trimming](https://learn.microsoft.com/dotnet/core/deploying/trimming/incompatibilities#windows-forms) |
-| 4 · Giảm phụ thuộc về sau | Nếu Python/OpenCV vẫn chiếm phần lớn, đánh giá backend C# hoặc thư viện xử lý ảnh nhỏ hơn qua `IPreviewEngine`. Forest JSON đủ nhỏ để thử đọc trực tiếp bằng C#. Đo toàn bộ pipeline gồm raster SVG, phân vùng, hình học, suy luận và adapter vẽ trước khi chọn. | Đối chiếu hình học và dự đoán theo cùng bộ mẫu, với ngưỡng sai khác định nghĩa trước. Chỉ đổi backend khi giảm được chi phí duy trì hoặc dung lượng đáng kể. [Kiến trúc và hợp đồng](KIEN_TRUC_CLEAN_WINFORMS.md) |
+## 3. Ngưỡng đo hiệu năng mục tiêu trên máy Windows xưởng (RAM 8 GB, CPU Core i5 không GPU rời)
 
-## Cách đo trước và sau
+| Chỉ số hiệu năng | Mục tiêu v1.0 | Cách đo |
+|---|---:|---|
+| Thời gian mở app (Cold startup đến khi sẵn sàng) | **≤ 2.5 giây** | Đo trung vị 5 lần trên máy Windows 10/11 sạch. |
+| Phân tích ảnh logo phẳng 80 mm (warm worker) | **≤ 1.5 giây** | Dùng persistent worker, không spawn lại Python. |
+| Phân tích ảnh phức tạp / JPG nhiều chi tiết | **≤ 3.5 giây** | Kèm thanh tiến trình & nút Hủy phản hồi `< 300 ms`. |
+| Chạy nút **Tối giản sang mẫu thêu** (có tách nền `U²-Netp` CPU) | **≤ 4.0 giây** | Chạy nền có preview Trước/Sau mượt. |
+| Mở & hiển thị file `.DST` / `.PES` có 30.000 mũi | **≤ 1.0 giây** | Render 3D sợi chỉ bằng SkiaSharp ở 60 fps. |
+| Dung lượng gói vá Delta Update thông thường | **≤ 10 MiB** | Đo trực tiếp từ output lệnh `vpk pack`. |
 
-```sh
-.venv/bin/python -B - <<'PY'
-from pathlib import Path
-from zipfile import ZipFile
+## 4. Checklist kiểm tra gói phát hành trước khi đẩy lên kênh cập nhật
 
-package = Path('dist/Mau-Theu-WinForms-x64.zip')
-with ZipFile(package) as archive:
-    entries = [entry for entry in archive.infolist() if not entry.is_dir()]
-    print(f'Download {package.stat().st_size / 2**20:.1f} MiB')
-    print(f'Payload {sum(entry.file_size for entry in entries) / 2**20:.1f} MiB')
-    for entry in sorted(entries, key=lambda item: item.compress_size, reverse=True)[:10]:
-        print(f'{entry.compress_size / 2**20:5.1f} MiB  {entry.filename}')
-PY
-```
-
-Lặp phép đo với gói MSIX và ghi số liệu đã cài trên Windows x64 sạch. Cố định phần cứng, phiên bản app/model, lần chạy nguội và DPI. Ghi lần đầu mở app, thời gian preview PNG/SVG đơn giản và `C05.PNG` ở 80 mm, bộ nhớ cực đại của Form và worker, thời gian phản hồi khi zoom mẫu lớn, dung lượng cài và dung lượng tải bản cập nhật. Chạy lặp để ghi trung vị và khoảng dao động. Ghi cả lỗi khởi động và test offline.
-
-Mọi diff về dung lượng cần kèm số đo, thay đổi phụ thuộc, phiên bản gói và kết quả khói PNG/SVG ở cả hai đích. Chạy WACK cho gói MSIX và kiểm tra cài, cập nhật, gỡ trên máy sạch sau thay đổi runtime. [Review release](../REVIEWER.md) · [Quy trình Store](PHAT_HANH_MICROSOFT_STORE.md)
+- [ ] Khóa toàn bộ phiên bản & SHA-256 của `.NET SDK`, `Python embeddable`, và toàn bộ wheel Python (không cài trượt phiên bản mới bất ngờ).
+- [ ] Kèm đủ `LICENSE.txt` và `ThirdPartyNotices.txt` / SBOM (xác nhận 0 thư viện GPL/AGPL/Non-Commercial).
+- [ ] Loại bỏ sạch `.pdb`, dữ liệu test nội bộ, thư mục cách ly bản quyền (`mau_theu*`) và model experimental khỏi bộ cài bán.
+- [ ] Ký số toàn bộ file `.exe` / `.dll` chính bằng Code Signing (kiểm tra không bị cảnh báo đỏ SmartScreen).
+- [ ] Test cài mới, mở offline (ngắt mạng hoàn toàn), cập nhật từ bản `N-1` lên bản `N` (giữ nguyên license & preset vải khách đã tạo), và gỡ cài đặt sạch trên máy Windows 10/11 x64 không có Python/SDK.

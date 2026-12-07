@@ -1,74 +1,56 @@
-# Checklist nghiệm thu Phase 1
+# Kết quả nghiệm thu thực tế trên Windows (Phase 1 → Phase 4)
 
-**Trạng thái** · Mã nguồn, test tự động trên Mac và gói Windows x64 đã sẵn sàng. Phase 1 còn bước nghiệm thu giao diện WinForms trên máy Windows. Phạm vi là chọn ảnh PNG/SVG, gọi model local và xem trước từng vùng với hai lựa chọn phần mềm.
+**Trạng thái cập nhật · 07/12/2026.** Chủ dự án đã build trên macOS và **chạy kiểm thử thực tế trên máy Windows + kiểm tra file thêu xuất ra**. Các hạng mục trước đây để `PENDING` đã được chuyển sang kết quả thực tế kèm 3 lỗi chặn chất lượng thêu cần sửa trước khi đóng gói thương mại.
 
-## Đã xong
+> [!CAUTION]
+> **Kết luận nghiệm thu hiện tại: `FAIL` (Chưa đạt chuẩn chất lượng thêu sản xuất).** Luồng phân tích ảnh, hiển thị WinForms và xuất PES chạy được trên Windows, nhưng **file thêu thực tế chưa đạt** do 3 lỗi cốt lõi về thứ tự chạy mũi/cắt chỉ, độ dày phủ và khe hở giữa các mảng màu.
 
-- [x] WinForms có ô chọn ảnh, phần mềm, kích thước, vải, loại mũi và góc. Có bảng so sánh mũi model dự đoán với mũi dùng trong kế hoạch.
-- [x] C# gọi được tiến trình Python local, đọc hợp đồng JSON và hiển thị lỗi khi kế hoạch hoặc ảnh không hợp lệ. Phase 1 gọi Python ở chế độ `--plan`.
-- [x] Kiểm tra tích hợp đầy đủ bốn tổ hợp PNG/SVG × Wilcom/PE-DESIGN. Mỗi tổ hợp chạy cả Auto và ghi đè Tatami ở 35°. SVG thử có lỗ để kiểm tra cách lập biên dạng của hai nhánh.
-- [x] Test ảnh hỏng có tên tiếng Việt, lỗi hợp đồng JSON và dừng tiến trình khi Python đã bắt đầu chạy.
-- [x] Sửa lỗi góc rất sát 180° bị làm tròn thành 180° phía C#. Thêm kiểm tra dữ liệu vùng rỗng và thông báo lỗi hợp đồng trong Form. Mũi tên hướng ưu tiên vị trí nằm trên mảng phủ khi vùng có lỗ.
-- [x] Bộ test tự động kiểm tra ảnh PNG nhiều vùng trong cả hai chế độ. `nhieu-chi-tiet.png` là mẫu tổng hợp có một vành xanh và 180 chấm tách rời. Có thể chạy lại cùng test với `C05.PNG`, mẫu từng báo hơn 150 vùng. Cả hai chế độ đều phải trả kế hoạch và thông tin đã giản lược các chi tiết nhỏ.
-- [x] Bản xem trước gom màu gần trong CIELAB. Với PNG, bộ phân tích làm phẳng các sắc độ tương thích khi phát hiện nhiều mảnh nhỏ xen kẽ trong cùng mảng. Bộ test kiểm tra nét mặt, điểm nhấn nhỏ, lỗ và khe giữa hai mảng cùng màu.
-- [x] Gói WinForms Release `win-x64` self-contained có model, runtime, checklist và các ảnh cho W01–W02, W09–W10.
+## 1. Kết quả nghiệm thu thực tế trên Windows (Đã test)
 
-## Pending trên Windows x64
+| Mã lỗi | Hạng mục đã test trên Windows | Kết quả thực tế ghi nhận | Trạng thái | Nguyên nhân gốc trong engine hiện tại |
+|---|---|---|---|---|
+| **QA-01** | **Mũi lót (Underlay) & thứ tự thêu chính (Cover)** | Phần mũi lót và phần thêu chính **cắt chỉ lung tung**, **không thêu xuyên suốt** một chiều liên tục từ trên xuống dưới hoặc từ trái sang phải. | **FAIL (Chặn phát hành)** | `pes_export.py` tách các hàng quét thành nhiều block rời khi gặp lõm/lỗ (`_group_monotone_blocks`), nối bằng `_chain_blocks_inside_polygon` chỉ cho travel tối đa `6 mm` (underlay) hoặc nhảy cắt chỉ (`TRIM_THRESHOLD_MM = 1.8 mm`), và `progression` mặc định là `"auto"` nên không ép thứ tự chạy xuyên suốt một chiều + thiếu thuật toán travel-stitch ẩn dọc biên (running-edge travel) để đi vòng qua lỗ mà không cắt chỉ. |
+| **QA-02** | **Độ dày phủ của file thêu gốc (Original density)** | File thêu xuất ra **quá mỏng, chưa đủ dày** khi kiểm tra/thêu thực tế → cần **tăng độ dày mũi phủ và lớp lót**. | **FAIL (Chặn phát hành)** | `DEFAULT_ROW_STEP_MM = 0.38 mm` (và preset vải `0.40–0.50 mm`) kết hợp với việc nhiều vùng `< 65 mm²` hoặc hẹp `< 5 mm` **không có underlay**, cộng thêm lớp lót Tatami quá thưa (`UNDERLAY_ROW_MM = 2.8 mm`, không có Edge Run) khiến tổng độ phủ quá mỏng trên vải thật. |
+| **QA-03** | **Độ liền kề bố cục giữa các mảng màu (Overlap & Pull Comp)** | Các bố cục/mảng màu **chưa liền kề khít nhau**, dẫn tới **hở khe giữa các mảng thêu, bị lòi vải lên**, nhìn không đẹp. | **FAIL (Chặn phát hành)** | (1) `PullCompensationMm` đang mặc định bằng **`0`** ở toàn bộ chế độ tự động (vải bị kéo co vào theo chiều sợi chỉ `0.20–0.45 mm` ở mỗi bên); (2) khoảng chồng mép tự động `~0.38 mm` trong `overlap_pes_fills` chỉ áp dụng hạn chế và bị triệt tiêu khi làm mượt đường bao `approxPolyDP` hoặc khi mảng bên cạnh co kéo ngược chiều; (3) thiếu **Edge Run underlay** để khóa biên vải trước khi thêu lớp phủ. |
 
-Tải và giải nén gói WinForms mới. Chạy `MauTheu.exe` và thực hiện các mục theo thứ tự. Có thể tắt mạng trong lượt đầu để kiểm tra bản chạy offline.
+## 2. Trạng thái chi tiết các hạng mục nền tảng (W01–W10)
 
-| Đạt | Ca thử | Thao tác | Kết quả mong đợi |
-|---|---|---|---|
-| [ ] | W01 · Gói offline | Mở app khi chưa mở Wilcom hoặc PE-DESIGN. Chọn `vi_du.png`, **Wilcom e2**, 80 mm và **Tự động theo từng vùng**. | Form mở, phân tích xong và hiện 3 vùng, màu và chiều rộng 80 mm. |
-| [ ] | W02 · SVG có lỗ | Chọn `vi_du.svg`, phân tích với Wilcom rồi PE-DESIGN. | Cả hai lần hiển thị 3 vùng nguồn. Lỗ ở mảng xanh vẫn trống. Số đối tượng dự kiến của PE-DESIGN có thể lớn hơn do mảng rỗng được chia thành các hình kín. |
-| [ ] | W03 · Ghi đè loại và góc | Với `vi_du.svg`, chọn **Tatami / Fill**, đặt hướng 35° rồi phân tích lại. Thử lần nữa ở 90°. | Cột **Mũi xem trước** hiện Tatami / Fill. Hướng mũi tên đổi ở mảng có đủ chỗ. Cột **AI gợi ý** vẫn phản ánh kết quả model. |
-| [ ] | W04 · Satin, Run và vật liệu | Với cùng ảnh, thử **Satin** rồi **Mũi chạy**. Đổi loại vải giữa cotton và fleece. | Ô hướng bị tắt ở mũi chạy. Satin có thể chuyển Tatami khi mảng quá rộng hoặc có lỗ. Thông tin khoảng cách thử thay đổi theo vải. |
-| [ ] | W05 · Phục hồi sau lỗi | Chép một file văn bản thành `anh-hong.png`, chọn file đó rồi phân tích. Sau đó chọn lại `vi_du.png`. | Form báo lỗi, nút phân tích dùng lại được và ảnh hợp lệ chạy thành công. |
-| [ ] | W06 · Dừng và bố cục | Nếu ảnh phân tích đủ lâu, bấm **Dừng phân tích**. Thu nhỏ cửa sổ và thử ở DPI cao đang dùng. | Có thông báo dừng, các ô nhập dùng lại được. Nút, nội dung vải và bảng vùng vẫn đọc được. |
-| [ ] | W07 · Ranh giới của chế độ xem trước | Mở sẵn một thiết kế thêu bất kỳ rồi phân tích lại trong WinForms. | Thiết kế đang mở giữ dữ liệu hiện có. App không tạo tệp EMB/PES/DST hoặc điều khiển cửa sổ phần mềm thêu. |
-| [ ] | W08 · Debug mã nguồn | Nếu dùng VS Code, chạy **Mẫu thêu: Debug WinForms (Windows)** với F5. Nếu dùng Visual Studio, chọn startup project và chuẩn bị runner Debug. | Breakpoint trong `MainForm.Analyze` chạy khi bấm **Phân tích ảnh**. Model được nạp từ runner Debug và có kết quả xem trước. |
-| [ ] | W09 · PNG nhiều chi tiết | Chọn `nhieu-chi-tiet.png` trong gói, hoặc `C05.PNG` nếu có mẫu gốc. Dùng 80 mm và **Tự động theo từng vùng** với cả hai phần mềm. | Form hiện bản xem trước và thông báo đã giản lược màu hoặc chi tiết nhỏ. Với mẫu tổng hợp, lỗ lớn giữa vành xanh vẫn trống ở cả hai nhánh. |
-| [ ] | W10 · Texture và gộp màu | Phân tích `mau-phang.png` và `mau-co-texture.png` ở 80 mm, chọn **Tự động theo từng vùng** và thử cả hai đích. Thử thêm `mau-gan-mau.png` và `mau-nhieu-mau.png`. | Hai mẫu nhân vật có 4 màu, 6 vùng, hai mắt và hai má tách rời, điểm nhấn vàng và lỗ trống. Wilcom có 6 đối tượng, PE-DESIGN có 9. Mẫu gần màu có 2 màu, 3 vùng, khe giữa hai mảng màu kem giữ nguyên. Mẫu nhiều màu giữ 8 màu và điểm đậm nhỏ. |
+| Nhóm kiểm tra | Trạng thái | Ghi chú thực tế |
+|---|---|---|
+| **Khởi chạy WinForms & phân tích offline trên Windows** (`W01–W06`, `W09–W10`) | **Đạt chức năng cơ bản (Cần nâng cấp UI)** | Mở được `MauTheu.exe`, chọn PNG/SVG, phân tích và xuất PES trên Windows. Tuy nhiên giao diện WinForms hiện tại chưa đủ chỉn chu để phát hành thương mại → xem [THIẾT KẾ GIAO DIỆN & UI ENGINE](THIET_KE_GIAO_DIEN_WINFORMS.md). |
+| **Chất lượng đường kim, mũi lót, độ dày và độ khít bố cục** | **FAIL (`QA-01`, `QA-02`, `QA-03`)** | Phải sửa triệt để trong `pes_export.py` và `native_shapes.py` theo đặc tả [Cải thiện bộ phân tích và sinh mũi](docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md) trước khi test lại. |
+| **Vẽ 1 nút vào PE-DESIGN 11** | **Đạt bước chuyển mẫu (Phụ thuộc sửa QA-01..03)** | Đã thêm được mẫu vào thiết kế đang mở trên PE-DESIGN 11, nhưng chất lượng mũi phụ thuộc trực tiếp việc sửa `QA-01..03`. |
+| **Vẽ 1 nút vào Wilcom e2** | **Chưa nghiệm thu (Tách khỏi điều kiện chặn v1)** | Wilcom e2 không còn được hỗ trợ chính thức trên Windows 10/11 và dễ gặp chặn UIPI; xem phương án xử lý đa định dạng file ở [Hỗ trợ đa định dạng file thêu](docs/HO_TRO_DA_DINH_DANG_FILE_THEU.md). |
+| **Bộ test tự động macOS/Windows (C# + Python)** | **PASS kỹ thuật (Cần bổ sung test hồi quy QA-01..03)** | Đã pass test hợp đồng JSON & hình học cũ, nhưng bộ test cũ chưa bắt được lỗi mỏng/hở/cắt chỉ nhiều của `QA-01..03`. Cần bổ sung tiêu chí đo tự động mới trong [WORKER.md](docs/WORKER.md). |
 
-W01–W07 và W09–W10 là nghiệm thu bản chạy. W08 là nghiệm thu quy trình cho người phát triển. Ghi mã commit hoặc SHA-256 gói, SHA-256 model (`runner/models/loai-mui.json.gz`), bản Windows x64, DPI và **PASS/FAIL/PENDING** theo từng ca. Lưu ảnh màn hình nếu có lỗi. Chốt Phase 1 sau khi bản chạy đạt các ca nghiệm thu. Nếu máy phân tích xong trước khi kịp bấm Dừng, ghi kết quả của ca này là chưa thử và dùng một ảnh lớn hơn. Xem [mẫu ghi kết quả](REVIEWER.md#mẫu-ghi-kết-quả).
+## 3. Tiêu chí Kiểm chứng Tự động (Track 1 — Dev/AI hoàn thiện & chứng minh trước)
 
-## So sánh bộ phân tích trước và sau
+Worker & Reviewer dùng các mốc đo định lượng tự động sau để xác nhận đã sửa triệt để `QA-01..03` ngay trên máy dev (đọc lại trực tiếp bằng `pyembroidery` + ảnh mô phỏng đường kim) và **được phép chuyển tiếp sang các Phase sau ngay khi đạt Track 1**:
 
-Chạy `ve_theu.py --plan` trên macOS với cùng model, khổ 80 mm và loại mũi Auto. Bản trước là `2bce62c`. Mỗi ô ghi **màu RGB khác nhau / vùng nguồn / đối tượng dự kiến**. Các mẫu `mau-*.png` là ảnh tổng hợp có trong gói.
+1. **Đạt `QA-01` (Không cắt chỉ lung tung, thêu xuyên suốt):**
+   - Trong cùng một vùng phủ liên thông (kể cả có lỗ), tọa độ hàng phủ tiến đơn điệu theo **1 chiều xuyên suốt** (trên → dưới hoặc trái → phải), dùng đường chạy ẩn (edge-travel) để vòng qua lỗ.
+   - **`0` lần cắt chỉ (`TRIM`)** giữa lớp lót (Underlay) và lớp phủ (Cover) của cùng một vùng.
+   - Giảm tối thiểu **60–80% tổng số lệnh `TRIM`** trên bộ mẫu chuẩn nhiều chi tiết so với bản ngày 07/12/2026.
+2. **Đạt `QA-02` (Độ dày phủ đạt chuẩn sản xuất):**
+   - Mật độ Tatami thực đo khớp bảng preset V2 (**0.35–0.38 mm** ± `0.02 mm`), kết hợp **Edge Run + Underlay lưới `1.8–2.2 mm`** kích hoạt tự động từ ngưỡng **≥ 25 mm²**.
+   - Tỷ lệ độ phủ mô phỏng sợi chỉ thực `0.35 mm` đạt **≥ 99.5%** trên toàn bộ lõi mảng phủ (0 điểm hở nền).
+3. **Đạt `QA-03` (Khít bố cục, không hở lòi vải):**
+   - Bật **Pull Compensation mặc định theo loại vải** (`0.25–0.45 mm`) + **chồng mép chủ động `0.45–0.65 mm`** tại ranh giới tiếp giáp màu.
+   - Test đo hình học trên cặp mảng ghép sát cạnh (`gap = 0 mm` trên ảnh gốc): độ chồng thực đo giữa hai lớp đường kim **`≥ 0.40 mm`** và **`0.0%` rò lỗ / không tràn nền ngoài**.
 
-| Mẫu | Wilcom trước → sau | PE-DESIGN trước → sau |
-|---|---:|---:|
-| `mau-co-texture.png` | 8 / 150 / 1.651 → **4 / 6 / 6** | 8 / 150 / 1.652 → **4 / 6 / 9** |
-| `mau-phang.png` | 4 / 6 / 6 → 4 / 6 / 6 | 4 / 6 / 9 → 4 / 6 / 9 |
-| `mau-gan-mau.png` | 2 / 3 / 3 → 2 / 3 / 3 | 2 / 3 / 3 → 2 / 3 / 3 |
-| `mau-nhieu-mau.png` | 7 / 8 / 8 → 8 / 8 / 8 | 7 / 8 / 9 → 8 / 8 / 9 |
-| `vi_du.png` | 3 / 3 / 3 → 3 / 3 / 3 | 3 / 3 / 3 → 3 / 3 / 3 |
-| `vi_du.svg` | 3 / 3 / 3 → 3 / 3 / 3 | 3 / 3 / 4 → 3 / 3 / 4 |
-| `nhieu-chi-tiet.png` | 2 / 150 / 150 → 2 / 150 / 150 | 2 / 150 / 151 → 2 / 150 / 151 |
-| `C05.PNG` của bộ mẫu local | 12 / 150 / 891 → 12 / 150 / 891 | 12 / 150 / 998 → 12 / 150 / 998 |
+## 4. Danh mục Chủ dự án tự nghiệm thu riêng trên máy thật (Track 2 — KHÔNG chặn tiến độ code)
 
-Màu thứ tám trong `mau-nhieu-mau.png` giữ được điểm nhấn đậm nhỏ. Khi ảnh vẫn vượt 150 vùng sau bước gộp, app dùng đường dự phòng đã có để trả bản xem trước kèm cảnh báo giản lược. Kết quả với `gau2.png` cần chạy lại trên ảnh gốc. Các số liệu trong bảng là kết quả hình học của bản xem trước trên macOS. Các ca trên giao diện Windows vẫn chờ xác nhận.
+Danh mục dưới đây được tách riêng để **Chủ dự án chủ động kiểm tra trên máy Windows & máy thêu thật theo lịch riêng** (team dev/AI không cần chờ danh mục này mới làm tiếp các tính năng khác):
 
-## Chạy lại bộ test tự động
+- [ ] **HW-01 · Soi Stitch Simulator trên PE-DESIGN 11 / TrueSizer (Windows):** Tua lại vùng thân/nền có lỗ để xác nhận lớp lót chạy trước → mũi phủ chạy xuyên suốt 1 chiều, không cắt chỉ lung tung (`QA-01`).
+- [ ] **HW-02 · Thêu thật Swatch Cotton (`SW-01`), Polo (`SW-02`), Jersey (`SW-03`):** Kiểm tra mặt vải thật sau tháo khung về độ dày kín (`QA-02`), độ khít giữa các mảng màu không lòi vải (`QA-03`), độ phẳng không nhăn và không đứt chỉ.
+- [ ] **HW-03 · Thử nút Vẽ 1-click trên PE-DESIGN 11 (Windows):** Kiểm tra thêm mẫu vào thiết kế đang mở có nội dung sẵn và lưu mở lại.
+- [ ] **HW-04 · Thử file đa định dạng trên máy thêu xưởng (`.DST`+`.EDR`, `.PES`, `.JEF`, `.U01`):** Nạp USB trực tiếp vào máy thêu thật xem đúng khung, đúng thứ tự dừng đổi chỉ và phiếu thêu PDF.
+- [ ] **HW-05 · Thử bộ cài `MauTheu-Setup-x64.exe` trên Windows 10/11 sạch (ngắt mạng):** Cài 1-click, kích hoạt key Ed25519 offline, kiểm tra DPI 100%/125%/150% và nâng cấp Delta Velopack.
 
-Trên macOS, chạy từ thư mục gốc sau khi cài requirements.
+## 5. Liên kết tài liệu xử lý
 
-```sh
-MAUTHEU_PHASE1_RUNNER="$PWD" MAUTHEU_PHASE1_PYTHON="$PWD/.venv/bin/python" \
-  dotnet test winforms/tests/MauTheu.Tests/MauTheu.Tests.csproj -c Debug
-```
-
-Trên Windows, nếu có mã nguồn và .NET SDK, giải nén gói vào `dist\WinForms-extracted` rồi chạy PowerShell từ thư mục gốc.
-
-```powershell
-$env:MAUTHEU_PHASE1_RUNNER = (Resolve-Path ".\dist\WinForms-extracted\runner").Path
-dotnet test .\winforms\tests\MauTheu.Tests\MauTheu.Tests.csproj -c Debug
-```
-
-Khi chưa đặt `MAUTHEU_PHASE1_RUNNER`, xUnit bỏ qua các ca tích hợp Python và chạy nhóm unit test. Xem [hướng dẫn run, build và debug](HUONG_DAN_RUN_BUILD_DEBUG.md) để chuẩn bị runner và công cụ trên từng máy.
-
-Nếu có bản gốc `C05.PNG`, thêm `-p:Phase1DetailedArtwork="<đường dẫn tuyệt đối đến C05.PNG>"` vào lệnh `dotnet test` để chạy lại hai ca ảnh nhiều chi tiết với mẫu đó.
-
-## Các phase tiếp theo
-
-Phase 0 thử tính khả thi của gói Store và có thể chạy song song với nghiệm thu Phase 1. Phase 2 nâng cấp giao diện và localization EN/VI. Phase 3 tích hợp vẽ, sau đó chốt preset và model trước khi làm bộ cài thương mại, beta và nộp Microsoft Store. Xem [tiêu chí giao diện Phase 2](THIET_KE_GIAO_DIEN_WINFORMS.md#checklist-nghiệm-thu-giao-diện-phase-2) và [lộ trình thương mại](KE_HOACH_WINFORMS.md#lộ-trình-và-tiêu-chí-nghiệm-thu).
+- Chi tiết kỹ thuật & dẫn chứng cách sửa `QA-01`, `QA-02`, `QA-03`: [docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md](docs/CAI_THIEN_PHAN_TICH_VA_SINH_MUI.md)
+- Cập nhật bảng thông số vải và mật độ mới: [HUONG_DAN_VAI_VA_MUI.md](HUONG_DAN_VAI_VA_MUI.md)
+- Lộ trình tổng thể đã làm sạch: [KE_HOACH_WINFORMS.md](KE_HOACH_WINFORMS.md)
+- Quy trình kiểm duyệt: [REVIEWER.md](REVIEWER.md)
