@@ -1,0 +1,47 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="ShellBackgroundBrush" Color="#F4F6F8" />
+      <SolidColorBrush x:Key="ShellSurfaceBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ShellSurfaceAltBrush" Color="#EEF2F6" />
+      <SolidColorBrush x:Key="ShellCanvasBrush" Color="#E9EDF2" />
+      <SolidColorBrush x:Key="ShellBorderBrush" Color="#D4DCE5" />
+      <SolidColorBrush x:Key="ShellAccentBrush" Color="#0F766E" />
+      <SolidColorBrush x:Key="ShellAccentForegroundBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ShellTextBrush" Color="#111827" />
+      <SolidColorBrush x:Key="ShellMutedTextBrush" Color="#4B5563" />
+      <SolidColorBrush x:Key="ShellWarningBgBrush" Color="#FEF3C7" />
+      <SolidColorBrush x:Key="ShellWarningTextBrush" Color="#92400E" />
+      <SolidColorBrush x:Key="ShellErrorBgBrush" Color="#FEE2E2" />
+      <SolidColorBrush x:Key="ShellErrorTextBrush" Color="#991B1B" />
+      <SolidColorBrush x:Key="BadgeObjectBgBrush" Color="#CCFBF1" />
+      <SolidColorBrush x:Key="BadgeObjectTextBrush" Color="#0F766E" />
+      <SolidColorBrush x:Key="BadgeColoredBgBrush" Color="#DBEAFE" />
+      <SolidColorBrush x:Key="BadgeColoredTextBrush" Color="#1D4ED8" />
+      <SolidColorBrush x:Key="BadgeIndustrialBgBrush" Color="#FEF3C7" />
+      <SolidColorBrush x:Key="BadgeIndustrialTextBrush" Color="#B45309" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="ShellBackgroundBrush" Color="#16191D" />
+      <SolidColorBrush x:Key="ShellSurfaceBrush" Color="#1F242B" />
+      <SolidColorBrush x:Key="ShellSurfaceAltBrush" Color="#262C35" />
+      <SolidColorBrush x:Key="ShellCanvasBrush" Color="#2A2F38" />
+      <SolidColorBrush x:Key="ShellBorderBrush" Color="#374151" />
+      <SolidColorBrush x:Key="ShellAccentBrush" Color="#14B8A6" />
+      <SolidColorBrush x:Key="ShellAccentForegroundBrush" Color="#0F172A" />
+      <SolidColorBrush x:Key="ShellTextBrush" Color="#F3F4F6" />
+      <SolidColorBrush x:Key="ShellMutedTextBrush" Color="#9CA3AF" />
+      <SolidColorBrush x:Key="ShellWarningBgBrush" Color="#451A03" />
+      <SolidColorBrush x:Key="ShellWarningTextBrush" Color="#FCD34D" />
+      <SolidColorBrush x:Key="ShellErrorBgBrush" Color="#450A0A" />
+      <SolidColorBrush x:Key="ShellErrorTextBrush" Color="#FCA5A5" />
+      <SolidColorBrush x:Key="BadgeObjectBgBrush" Color="#134E4A" />
+      <SolidColorBrush x:Key="BadgeObjectTextBrush" Color="#5EEAD4" />
+      <SolidColorBrush x:Key="BadgeColoredBgBrush" Color="#1E3A8A" />
+      <SolidColorBrush x:Key="BadgeColoredTextBrush" Color="#93C5FD" />
+      <SolidColorBrush x:Key="BadgeIndustrialBgBrush" Color="#78350F" />
+      <SolidColorBrush x:Key="BadgeIndustrialTextBrush" Color="#FDE68A" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
