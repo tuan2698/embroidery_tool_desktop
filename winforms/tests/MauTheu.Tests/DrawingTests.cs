@@ -807,6 +807,164 @@ public sealed class DrawingTests
         Assert.False(midCloseResult);
     }
 
+    [Fact]
+    public async Task UiThreadPromptDispatcherResolvesFalsePromptlyOnHandleInvalidationAndAllowsNextHandleOperation()
+    {
+        ReviewedDrawing review = MultiRegionReview();
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("mau-theu-handle-invalidate-");
+        try
+        {
+            string destination = Path.Combine(temp.FullName, "target.pes");
+            byte[] originalBytes = "HANDLE-INVALIDATE-ORIG"u8.ToArray();
+            await File.WriteAllBytesAsync(destination, originalBytes);
+
+            ExportDiagnostic omitted = new("pes_region_omitted", 21, "#B1E0F2", "SATIN", null, "no_fill_rows", "increase_size_or_edit_region");
+            List<bool> calls = [];
+            BackgroundPesEngine bgEngine = new((r, outFile, allowPartial) =>
+            {
+                calls.Add(allowPartial);
+                if (!allowPartial)
+                {
+                    return new DrawUpdate(DrawStage.Failed, 0, 21, false, DrawIssue.PesPartialExportBlocked, "#B1E0F2")
+                    {
+                        ExportDiagnostics = [omitted]
+                    };
+                }
+                File.WriteAllBytes(outFile, "RECREATED-HANDLE-PES"u8.ToArray());
+                return new DrawUpdate(DrawStage.Completed, r.Plan.Shapes.Count) { ExportDiagnostics = [omitted] };
+            });
+
+            // 1. CS5_6: BeginInvoke queued and discarded by WinForms on RecreateHandle/DestroyHandle/Dispose
+            //    (callback NEVER executes, caller passes CancellationToken.None). Invalidate() must fail closed promptly.
+            bool handleValid = true;
+            ManualResetEventSlim postedDiscarded = new(false);
+            int discardedShowCalls = 0;
+            UiThreadPromptDispatcher dispatcher = new(
+                canAcceptPrompt: () => Volatile.Read(ref handleValid),
+                postToUiThread: _ =>
+                {
+                    postedDiscarded.Set();
+                    return true; // Accepted into WinForms queue, then discarded without ever running.
+                });
+
+            Task<PesExportOutcome> pendingExport = PesExportWorkflow.ExportToFileAsync(
+                bgEngine, review, destination, overwrite: true,
+                (_, ct) => dispatcher.ConfirmAsync(() => { Interlocked.Increment(ref discardedShowCalls); return true; }, ct),
+                CancellationToken.None);
+
+            Assert.True(postedDiscarded.Wait(TimeSpan.FromSeconds(5)));
+            Volatile.Write(ref handleValid, false);
+            dispatcher.Invalidate(); // Simulates OnHandleDestroyed / Dispose with no FormClosing and no token.
+
+            Task completed = await Task.WhenAny(pendingExport, Task.Delay(TimeSpan.FromSeconds(5)));
+            Assert.Same(pendingExport, completed);
+            PesExportOutcome invalidatedOutcome = await pendingExport;
+            Assert.Equal(DrawStage.Failed, invalidatedOutcome.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, invalidatedOutcome.Update.Issue);
+            Assert.False(invalidatedOutcome.PartialExportConfirmed);
+            Assert.Equal(0, discardedShowCalls);
+            Assert.Equal([false], calls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+            postedDiscarded.Dispose();
+
+            // 2. Stale queued callback after invalidation + successful next-handle operation:
+            //    even if a stale delegate from generation N executes after handle recreation (generation N+1),
+            //    it must NOT run showPrompt, must NOT grant consent, and must NOT disturb the fresh handle's operation.
+            Action? staleQueuedAction = null;
+            bool runImmediately = false;
+            ManualResetEventSlim stalePosted = new(false);
+            UiThreadPromptDispatcher recreatedDispatcher = new(
+                canAcceptPrompt: () => Volatile.Read(ref handleValid),
+                postToUiThread: action =>
+                {
+                    if (!Volatile.Read(ref runImmediately))
+                    {
+                        staleQueuedAction = action;
+                        stalePosted.Set();
+                        return true;
+                    }
+                    ThreadPool.QueueUserWorkItem(_ => action());
+                    return true;
+                });
+
+            Volatile.Write(ref handleValid, true);
+            int staleDialogCount = 0;
+            Task<bool> stalePending = recreatedDispatcher.ConfirmAsync(() =>
+            {
+                Interlocked.Increment(ref staleDialogCount);
+                return true;
+            }, CancellationToken.None);
+
+            Assert.True(stalePosted.Wait(TimeSpan.FromSeconds(5)));
+            Assert.NotNull(staleQueuedAction);
+            recreatedDispatcher.Invalidate(); // Handle destroyed & recreated; generation advances.
+            Assert.False(await stalePending);
+
+            // Late execution of stale callback on recreated handle must be a total no-op.
+            staleQueuedAction!();
+            Assert.Equal(0, staleDialogCount);
+            stalePosted.Dispose();
+
+            // Fresh valid operation on recreated handle succeeds cleanly with one-shot consent, and is not sticky.
+            calls.Clear();
+            Volatile.Write(ref runImmediately, true);
+            int freshDialogCount = 0;
+            PesExportOutcome freshConfirmed = await PesExportWorkflow.ExportToFileAsync(
+                bgEngine, review, destination, overwrite: true,
+                (_, ct) => recreatedDispatcher.ConfirmAsync(() =>
+                {
+                    Interlocked.Increment(ref freshDialogCount);
+                    return true;
+                }, ct),
+                CancellationToken.None);
+            Assert.Equal(1, freshDialogCount);
+            Assert.Equal(DrawStage.Completed, freshConfirmed.Update.Stage);
+            Assert.True(freshConfirmed.PartialExportConfirmed);
+            Assert.Equal([false, true], calls);
+            Assert.Equal("RECREATED-HANDLE-PES"u8.ToArray(), await File.ReadAllBytesAsync(destination));
+
+            // 3. Late dialog return after Invalidate() while dialog was already open cannot grant consent
+            //    and cannot corrupt a subsequent operation on the new handle.
+            await File.WriteAllBytesAsync(destination, originalBytes);
+            calls.Clear();
+            ManualResetEventSlim midDialogEntered = new(false);
+            ManualResetEventSlim midDialogRelease = new(false);
+            ManualResetEventSlim midDialogExited = new(false);
+            Task<PesExportOutcome> midDialogExport = PesExportWorkflow.ExportToFileAsync(
+                bgEngine, review, destination, overwrite: true,
+                (_, ct) => recreatedDispatcher.ConfirmAsync(() =>
+                {
+                    try
+                    {
+                        midDialogEntered.Set();
+                        midDialogRelease.Wait(TimeSpan.FromSeconds(5));
+                        return true; // Late affirmative return AFTER handle invalidation.
+                    }
+                    finally { midDialogExited.Set(); }
+                }, ct),
+                CancellationToken.None);
+
+            Assert.True(midDialogEntered.Wait(TimeSpan.FromSeconds(5)));
+            recreatedDispatcher.Invalidate();
+            Task midCompleted = await Task.WhenAny(midDialogExport, Task.Delay(TimeSpan.FromSeconds(5)));
+            Assert.Same(midDialogExport, midCompleted);
+            PesExportOutcome midOutcome = await midDialogExport;
+            Assert.Equal(DrawStage.Failed, midOutcome.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, midOutcome.Update.Issue);
+            Assert.Equal([false], calls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            // Release the late dialog and verify it cannot disturb a subsequent fresh operation.
+            midDialogRelease.Set();
+            Assert.True(midDialogExited.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(await recreatedDispatcher.ConfirmAsync(() => true, CancellationToken.None));
+            midDialogEntered.Dispose();
+            midDialogRelease.Dispose();
+            midDialogExited.Dispose();
+        }
+        finally { temp.Delete(recursive: true); }
+    }
+
     [DrawingPythonTheory]
     [InlineData("0.38", DrawIssue.None)]
     [InlineData("0.35", DrawIssue.PesPresetMismatch)]

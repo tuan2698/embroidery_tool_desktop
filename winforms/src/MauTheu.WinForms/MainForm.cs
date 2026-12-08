@@ -768,22 +768,32 @@ internal sealed partial class MainForm : Form
         {
             e.Cancel = true;
             closeAfterPesOperation = true;
+            promptDispatcher.Invalidate();
             running.Cancel();
             return;
         }
         if (!e.Cancel)
         {
             closing = true;
+            promptDispatcher.Invalidate();
             projectOperation?.Cancel();
             analysis?.Cancel();
             sourceLoad?.Cancel();
         }
     }
 
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        promptDispatcher.Invalidate();
+        base.OnHandleDestroyed(e);
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            closing = true;
+            promptDispatcher.Invalidate();
             ClearObjectProject();
             if (split.Parent is null) split.Dispose();
             if (stacked.Parent is null) stacked.Dispose();
