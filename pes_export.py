@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass, replace
 from io import BytesIO
 from pathlib import Path
+import warnings
 
 import cv2
 import numpy as np
@@ -1478,21 +1479,57 @@ def _add_lock_stitches(pattern, last_emitted, start_xy, next_xy):
     return last_emitted
 
 
+def _quantized_paths(paths):
+    result = []
+    for path in paths:
+        points = []
+        for x, y in np.rint(np.asarray(path, dtype=np.float64) * UNITS_PER_MM).astype(int):
+            point = (int(x), int(y))
+            if not points or points[-1] != point:
+                points.append(point)
+        if len(points) >= 2:
+            result.append(points)
+    return result
+
+
+def _thin_satin_centerline(shape):
+    """Recover one thread-width feature whose long axis stays in the original fill."""
+    if shape.stitch != "SATIN" or shape.holes or len(shape.outline) < 3:
+        return []
+    outline = np.asarray(shape.outline, dtype=np.float32)
+    box = cv2.boxPoints(cv2.minAreaRect(outline))
+    axes = np.roll(box, -1, axis=0) - box
+    lengths = np.linalg.norm(axes, axis=1)
+    short, long = float(lengths.min()), float(lengths.max())
+    if not 0 < short <= 0.35 or long < max(0.60, 4 * short):
+        return []
+
+    dx, dy = axes[lengths.argmax()]
+    angle = math.degrees(math.atan2(float(dy), float(dx)))
+    rotated = _rotate_points(shape.outline, -angle)
+    y = (float(rotated[:, 1].min()) + float(rotated[:, 1].max())) / 2
+    intervals = _PreparedLoops([rotated]).scanline_intervals(y)
+    if not intervals:
+        return []
+    left, right = max(intervals, key=lambda pair: pair[1] - pair[0])
+    if right - left < 0.8 * long:
+        return []
+    centerline = _rotate_points(((left, y), (right, y)), angle)
+    return _quantized_paths(_run_path_mm(centerline))
+
+
 def _chain_run_paths(paths):
-    """Order disconnected same-color RUN paths by nearest endpoint (allowing reversal)
-    and weld touching endpoints (<=0.5 mm) into continuous paths."""
+    """Order same-color RUN paths by nearest endpoint and join when their grid endpoints coincide."""
     if len(paths) <= 1:
         return paths
-    remaining = [np.asarray(p, dtype=np.float64) for p in paths if len(p) >= 2]
-    if not remaining:
-        return []
-    chained = [remaining.pop(0)]
+    remaining = list(paths[1:])
+    chained = [list(paths[0])]
     while remaining:
         end_pt = chained[-1][-1]
         best_i, best_rev, best_d = 0, False, float("inf")
         for idx, cand in enumerate(remaining):
-            d0 = math.hypot(cand[0, 0] - end_pt[0], cand[0, 1] - end_pt[1])
-            d1 = math.hypot(cand[-1, 0] - end_pt[0], cand[-1, 1] - end_pt[1])
+            d0 = math.dist(cand[0], end_pt)
+            d1 = math.dist(cand[-1], end_pt)
             if d0 < best_d:
                 best_i, best_rev, best_d = idx, False, d0
             if d1 < best_d:
@@ -1500,23 +1537,43 @@ def _chain_run_paths(paths):
         nxt = remaining.pop(best_i)
         if best_rev:
             nxt = nxt[::-1]
-        if best_d <= 0.50:
-            chained[-1] = np.vstack((chained[-1], nxt[1:] if best_d < 0.05 else nxt))
+        if nxt[0] == end_pt:
+            chained[-1].extend(nxt[1:])
         else:
-            chained.append(nxt)
+            chained.append(list(nxt))
     return chained
 
 
+@dataclass(frozen=True)
+class PesExportDiagnostic:
+    code: str
+    region: int
+    color: str
+    stitch: str
+    effective_stitch: str | None
+    reason: str
+    action: str
+
+
 class EmptyTatamiRegion(ValueError):
-    def __init__(self, region):
-        super().__init__(f"Vùng Tatami {region} không có mũi hợp lệ trong lưới PES.")
+    def __init__(self, region, color=None):
+        label = f"{region} ({color})" if color else str(region)
+        super().__init__(f"Vùng Tatami {label} không có mũi hợp lệ trong lưới PES. Hãy tăng khổ hoặc chỉnh vùng.")
         self.region = region
 
 
 class EmptyEditedRegion(ValueError):
-    def __init__(self, region):
-        super().__init__(f"Vùng {region} không có mũi hợp lệ với thông số đã chỉnh.")
+    def __init__(self, region, color=None):
+        label = f"{region} ({color})" if color else str(region)
+        super().__init__(f"Vùng {label} không có mũi hợp lệ với thông số đã chỉnh. Hãy tăng khổ hoặc chỉnh vùng.")
         self.region = region
+
+
+class NoValidPesStitches(ValueError):
+    def __init__(self, diagnostics):
+        labels = ", ".join(dict.fromkeys(f"{item.region} ({item.color})" for item in diagnostics))
+        detail = f" Kiểm tra vùng {labels}." if labels else ""
+        super().__init__(f"Mẫu không có mũi thêu hợp lệ trong lưới PES 0,1 mm.{detail} Hãy tăng khổ hoặc chỉnh vùng.")
 
 
 def build_pes_pattern(
@@ -1531,6 +1588,8 @@ def build_pes_pattern(
     fabric_profile=None,
     require_tatami_stitches=False,
     region_settings=None,
+    diagnostics=None,
+    allow_partial=False,
 ):
     """Build a Brother PES v6 EmbPattern directly from planned Shapes."""
     profile = _resolve_fabric_profile(fabric_profile)
@@ -1570,6 +1629,7 @@ def build_pes_pattern(
     last_xy = None
     last_emitted = None
     region_settings = region_settings or {}
+    diagnostics = [] if diagnostics is None else diagnostics
 
     selected = {region: settings.progression for region, settings in region_settings.items()
                 if settings.progression != "auto"}
@@ -1583,6 +1643,41 @@ def build_pes_pattern(
             axis = 0 if selected[region] == "left_to_right" else 1
             ordered_parts[region] = iter(sorted(group, key=lambda shape: min(point[axis] for point in shape.outline)))
         shapes = [next(ordered_parts[shape.region]) if shape.region in ordered_parts else shape for shape in shapes]
+
+    def grid_paths(shape, *, next_outline=None):
+        settings = region_settings.get(shape.region)
+        paths = _shape_stitch_paths(
+            shape,
+            eff_tatami,
+            settings,
+            satin_row_spacing_mm=eff_satin,
+            default_pull_compensation_mm=eff_pull,
+            underlay_row_spacing_mm=eff_underlay_row,
+            underlay_angle_offset_deg=eff_underlay_offset,
+            satin_underlay=eff_satin_underlay,
+            prev_exit_xy=prev_exit_xy,
+            next_outline=next_outline,
+        )
+        valid = _quantized_paths(paths)
+        if valid:
+            return valid
+        reason = "no_grid_motion" if paths or shape.stitch == "RUN" else "no_fill_rows"
+        fallback = _thin_satin_centerline(shape) if settings is None else []
+        if fallback:
+            diagnostics.append(PesExportDiagnostic(
+                "pes_stitch_fallback", shape.region, shape.color, shape.stitch,
+                "RUN", reason, "review_fallback",
+            ))
+            return fallback
+        diagnostics.append(PesExportDiagnostic(
+            "pes_region_omitted", shape.region, shape.color, shape.stitch,
+            None, reason, "increase_size_or_edit_region",
+        ))
+        if settings is not None:
+            raise EmptyEditedRegion(shape.region, shape.color)
+        if require_tatami_stitches and not allow_partial and shape.stitch == "TATAMI":
+            raise EmptyTatamiRegion(shape.region, shape.color)
+        return []
 
     # Pre-collect contiguous RUN groups of the same color so endpoints chain smoothly.
     grouped_entries = []
@@ -1598,66 +1693,27 @@ def build_pes_pattern(
             run_paths = []
             color = shape.color
             while i < len(shapes) and not shapes[i].needle_path and shapes[i].stitch == "RUN" and shapes[i].color == color:
-                run_paths.extend(
-                    _shape_stitch_paths(
-                        shapes[i],
-                        eff_tatami,
-                        region_settings.get(shapes[i].region),
-                        satin_row_spacing_mm=eff_satin,
-                        default_pull_compensation_mm=eff_pull,
-                        underlay_row_spacing_mm=eff_underlay_row,
-                        underlay_angle_offset_deg=eff_underlay_offset,
-                        satin_underlay=eff_satin_underlay,
-                        prev_exit_xy=prev_exit_xy,
-                    )
-                )
+                run_paths.extend(grid_paths(shapes[i]))
                 i += 1
             chained_runs = _chain_run_paths(run_paths)
             if chained_runs and len(chained_runs[-1]) >= 1:
-                prev_exit_xy = (float(chained_runs[-1][-1][0]), float(chained_runs[-1][-1][1]))
-            grouped_entries.append((color, chained_runs, None))
+                prev_exit_xy = tuple(axis / UNITS_PER_MM for axis in chained_runs[-1][-1])
+            grouped_entries.append((color, chained_runs))
         else:
             next_outline = (
                 shapes[i + 1].outline
                 if (i + 1 < len(shapes) and shapes[i + 1].color == shape.color)
                 else None
             )
-            paths = _shape_stitch_paths(
-                shape,
-                eff_tatami,
-                region_settings.get(shape.region),
-                satin_row_spacing_mm=eff_satin,
-                default_pull_compensation_mm=eff_pull,
-                underlay_row_spacing_mm=eff_underlay_row,
-                underlay_angle_offset_deg=eff_underlay_offset,
-                satin_underlay=eff_satin_underlay,
-                prev_exit_xy=prev_exit_xy,
-                next_outline=next_outline,
-            )
-            if paths and len(paths[-1]) >= 1:
-                prev_exit_xy = (float(paths[-1][-1][0]), float(paths[-1][-1][1]))
-            grouped_entries.append((shape.color, paths, shape))
+            paths = grid_paths(shape, next_outline=next_outline)
+            if paths:
+                prev_exit_xy = tuple(axis / UNITS_PER_MM for axis in paths[-1][-1])
+            grouped_entries.append((shape.color, paths))
             i += 1
 
     max_units = MAX_STITCH_MM * UNITS_PER_MM
-    for color, paths, shape in grouped_entries:
-        stitch_paths = []
-        for path in paths:
-            raw_pts = np.rint(np.asarray(path, dtype=np.float64) * UNITS_PER_MM).astype(int)
-            # Collapse consecutive duplicate integer PES coordinates before emission.
-            pts = []
-            for x, y in raw_pts:
-                pt = (int(x), int(y))
-                if not pts or pt != pts[-1]:
-                    pts.append(pt)
-            if len(pts) >= 2:
-                stitch_paths.append(pts)
-
+    for color, stitch_paths in grouped_entries:
         if not stitch_paths:
-            if shape is not None and shape.region in region_settings:
-                raise EmptyEditedRegion(shape.region)
-            if require_tatami_stitches and shape is not None and shape.stitch == "TATAMI":
-                raise EmptyTatamiRegion(shape.region)
             continue
         if current_color is None:
             pattern.add_thread(EmbThread(_hex_to_rgb_int(color)))
@@ -1673,16 +1729,9 @@ def build_pes_pattern(
 
         for pts in stitch_paths:
             start_xy = pts[0]
-            if last_xy is not None:
-                jump_mm = math.hypot(start_xy[0] - last_xy[0], start_xy[1] - last_xy[1]) / UNITS_PER_MM
-                if jump_mm > TRIM_THRESHOLD_MM:
+            if start_xy != last_xy:
+                if last_xy is not None and math.dist(start_xy, last_xy) > TRIM_THRESHOLD_MM * UNITS_PER_MM:
                     pattern.add_command(TRIM)
-                    pattern.add_stitch_absolute(JUMP, start_xy[0], start_xy[1])
-                    last_emitted = None
-                elif jump_mm > 0.25:
-                    pattern.add_stitch_absolute(JUMP, start_xy[0], start_xy[1])
-                    last_emitted = None
-            else:
                 pattern.add_stitch_absolute(JUMP, start_xy[0], start_xy[1])
                 last_emitted = None
 
@@ -1722,10 +1771,12 @@ def export_pes(
     satin_underlay=None,
     fabric_profile=None,
     region_settings=None,
+    diagnostics=None,
+    allow_partial=False,
 ):
     """Write planned shapes to a Brother PES v6 file (preserving exact 24-bit RGB threads)."""
     output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    notices = [] if diagnostics is None else diagnostics
     pattern = build_pes_pattern(
         shapes,
         tatami_row_spacing_mm=tatami_row_spacing_mm,
@@ -1737,11 +1788,21 @@ def export_pes(
         fabric_profile=fabric_profile,
         require_tatami_stitches=require_stitches,
         region_settings=region_settings,
+        diagnostics=notices,
+        allow_partial=allow_partial,
     )
-    if require_stitches and not any(command & COMMAND_MASK == STITCH for _, _, command in pattern.stitches):
-        raise ValueError("Mẫu không có mũi thêu để xuất.")
+    if not any(command & COMMAND_MASK == STITCH for _, _, command in pattern.stitches):
+        raise NoValidPesStitches(notices)
+    if diagnostics is None:
+        for notice in notices:
+            detail = (
+                f"đổi sang {notice.effective_stitch}; hãy kiểm tra bản xem lại."
+                if notice.effective_stitch else "không có mũi hợp lệ; hãy tăng khổ hoặc chỉnh vùng."
+            )
+            warnings.warn(f"Vùng {notice.region} ({notice.color}, {notice.stitch}) {detail}", stacklevel=2)
     encoded = BytesIO()
     write_pes(pattern, encoded, {"version": 6})
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     with encoded.getbuffer() as data:
         _preserve_short_pec_jumps(data)
         output_path.write_bytes(data)

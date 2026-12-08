@@ -1,6 +1,7 @@
 """Consume the reviewed WinForms plan for native drawing or PES transfer."""
 
 import argparse
+from dataclasses import asdict
 from collections import Counter
 import ctypes
 from ctypes import wintypes as w
@@ -313,6 +314,7 @@ def main():
                     UNDERLAY_ROW_MM,
                     EmptyEditedRegion,
                     EmptyTatamiRegion,
+                    NoValidPesStitches,
                     export_pes,
                 )
             except ModuleNotFoundError as error:
@@ -339,7 +341,17 @@ def main():
                 if (not isinstance(satin_underlay, str)
                         or satin_underlay not in ("auto", "center", "edge", "edge_zigzag", "double_zigzag")):
                     raise DrawError("invalid_plan")
+            detailed_diagnostics = review.get("export_diagnostics", False)
+            allow_partial = review.get("allow_partial_export", False)
+            if (type(detailed_diagnostics) is not bool or type(allow_partial) is not bool
+                    or allow_partial and not detailed_diagnostics):
+                raise DrawError("invalid_plan")
             settings = pes_region_settings(shapes, review["regions"])
+            diagnostics = []
+
+            def diagnostic_fields():
+                return {"export_diagnostics": [asdict(diagnostic) for diagnostic in diagnostics]} if diagnostics else {}
+
             try:
                 export_pes(
                     shapes,
@@ -352,15 +364,24 @@ def main():
                     underlay_angle_offset_deg=90.0 if underlay_angle_offset is None else float(underlay_angle_offset),
                     satin_underlay="auto" if satin_underlay is None else satin_underlay,
                     region_settings=settings,
+                    diagnostics=diagnostics,
+                    allow_partial=allow_partial,
                 )
-            except EmptyTatamiRegion as error:
-                raise DrawError("pes_empty_tatami", str(error), region=error.region) from error
-            except EmptyEditedRegion as error:
-                raise DrawError("pes_empty_edited_region", str(error), region=error.region) from error
+            except (EmptyTatamiRegion, EmptyEditedRegion, NoValidPesStitches) as error:
+                code = {
+                    EmptyTatamiRegion: "pes_empty_tatami",
+                    EmptyEditedRegion: "pes_empty_edited_region",
+                    NoValidPesStitches: "pes_no_valid_stitches",
+                }[type(error)]
+                fields = {"region": error.region} if hasattr(error, "region") else {}
+                if diagnostics and detailed_diagnostics:
+                    fields.update(diagnostic_fields(), color=diagnostics[-1].color)
+                raise DrawError(code, str(error), **fields) from error
             completed = len(shapes)
             receipt = {"tatami_row_spacing_mm": spacing} if spacing is not None else {}
             if settings:
                 receipt["edited_region_count"] = len(settings)
+            receipt.update(diagnostic_fields())
             emit("completed", **receipt)
             return 0
 
