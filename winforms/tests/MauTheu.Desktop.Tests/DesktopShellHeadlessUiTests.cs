@@ -168,11 +168,42 @@ public sealed class DesktopShellHeadlessUiTests
             Assert.Equal(-12, window.Canvas.Viewport.Pan.Y, precision: 3);
         }
 
-        // Playback scrubber syncs directly to EmbroideryCanvas.PlaybackCommandCount
+        // Playback scrubber syncs directly to EmbroideryCanvas.PlaybackCommandCount & Simulator bar readouts
+        var stopText = window.FindControl<TextBlock>("SimulatorStopText")!;
+        var stageText = window.FindControl<TextBlock>("SimulatorStageText")!;
+        var durationText = window.FindControl<TextBlock>("SimulatorDurationText")!;
+        var progressText = window.FindControl<TextBlock>("SimulatorProgressText")!;
+
         vm.ResetPlaybackCommand.Execute(null);
         Assert.Equal(0, window.Canvas.PlaybackCommandCount);
+        Assert.Contains("Stop #1", stopText.Text);
+        Assert.Contains("Unknown", stageText.Text);
+        Assert.Contains("/", durationText.Text);
+        Assert.Contains("/", progressText.Text);
+
         vm.StepPlaybackForwardCommand.Execute(null);
         Assert.True(window.Canvas.PlaybackCommandCount > 0);
+
+        // Language switch EN -> VI re-localizes simulator readout, status message, and process number culture
+        vm.ToggleLanguageCommand.Execute(null);
+        Assert.Contains("Khối #1", stopText.Text);
+        Assert.Contains("Chưa rõ", stageText.Text);
+        Assert.Equal("vi", System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName);
+        Assert.Equal("Sẵn sàng.", vm.StatusMessage);
+
+        // Scale input scales stitch document & updates Reset button + Warning banner
+        var resetScaleBtn = window.FindControl<Button>("ResetStitchScaleButton")!;
+        var scaleWarning = window.FindControl<Border>("ScaleWarningBanner")!;
+        Assert.False(resetScaleBtn.IsEnabled);
+        Assert.False(scaleWarning.IsVisible);
+
+        vm.StitchScalePercent = 130m;
+        Assert.True(resetScaleBtn.IsEnabled);
+        Assert.True(scaleWarning.IsVisible);
+
+        vm.ResetStitchScaleCommand.Execute(null);
+        Assert.Equal(100m, vm.StitchScalePercent);
+        Assert.False(scaleWarning.IsVisible);
 
         window.Close();
     }

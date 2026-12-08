@@ -11,8 +11,16 @@ namespace MauTheu.Desktop.ViewModels;
 
 public sealed partial class CanvasStateViewModel : ObservableObject
 {
+    private readonly LocalizationService loc;
     private bool syncingViewport;
     private bool syncingSlider;
+    private int currentCommandCount;
+
+    public CanvasStateViewModel(LocalizationService loc)
+    {
+        this.loc = loc;
+        loc.CultureChanged += (_, _) => RefreshLocalizedReadouts();
+    }
 
     [ObservableProperty] private CanvasScene scene = CanvasScene.Create();
     [ObservableProperty] private CanvasViewMode viewMode = CanvasViewMode.Vector;
@@ -34,6 +42,13 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     [ObservableProperty] private bool isPlaying;
     [ObservableProperty] private double stitchesPerMinute = 750.0;
     [ObservableProperty] private int sceneVersion;
+    [ObservableProperty] private bool hasActiveStop;
+    [ObservableProperty] private int activeStopNumber;
+    [ObservableProperty] private string activeStopDisplayRgb = "#8490A4";
+    [ObservableProperty] private bool activeStopIsTemporary;
+    [ObservableProperty] private StitchPhase currentPhase = StitchPhase.Unknown;
+    [ObservableProperty] private TimeSpan currentDuration;
+    [ObservableProperty] private TimeSpan totalDuration;
 
     public StitchTimeline? Timeline { get; private set; }
     public StitchPlayer? Player { get; private set; }
@@ -44,6 +59,18 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     public bool IsSplitMode => ViewMode == CanvasViewMode.Split;
     public string ZoomLabel => $"{Math.Round(Viewport.Zoom * 100):0}%";
     public bool HasPlaybackTimeline => Timeline is { CommandCount: > 0 };
+    public string ActiveStopLabel => HasActiveStop
+        ? loc.Format(ActiveStopIsTemporary ? "SimulatorStopTemp" : "SimulatorStop", ActiveStopNumber)
+        : string.Empty;
+    public string CurrentPhaseLabel => CurrentPhase switch
+    {
+        StitchPhase.Underlay => loc["SimulatorStageUnderlay"],
+        StitchPhase.Cover => loc["SimulatorStageCover"],
+        _ => loc["SimulatorStageUnknown"]
+    };
+    public string DurationText => $"{FormatDuration(CurrentDuration)} / {FormatDuration(TotalDuration)}";
+    public string PlaybackProgressText =>
+        $"{CurrentPlaybackStitch.ToString("N0", loc.CurrentCulture)} / {TotalPlaybackStitches.ToString("N0", loc.CurrentCulture)}";
 
     partial void OnViewModeChanged(CanvasViewMode value)
     {
@@ -110,7 +137,10 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     partial void OnStitchesPerMinuteChanged(double value)
     {
         if (Player is not null && double.IsFinite(value) && value > 0)
+        {
             Player.StitchesPerMinute = value;
+            SyncFromPlayer();
+        }
     }
 
     partial void OnPlaybackSliderValueChanged(int value)
@@ -130,12 +160,13 @@ public sealed partial class CanvasStateViewModel : ObservableObject
 
     public void ResetViewport() => Viewport = CanvasViewport.Fit;
 
-    public void ConfigureTimeline(EmbroideryDocument? document)
+    public void ConfigureTimeline(EmbroideryDocument? document, IReadOnlyList<StitchPhase>? phases = null)
     {
         if (document is null || document.Blocks.Count == 0)
         {
             Timeline = null;
             Player = null;
+            currentCommandCount = 0;
             TotalPlaybackCommands = 0;
             TotalPlaybackStitches = 0;
             CurrentPlaybackStitch = 0;
@@ -144,11 +175,23 @@ public sealed partial class CanvasStateViewModel : ObservableObject
             PlaybackSliderValue = 0;
             syncingSlider = false;
             IsPlaying = false;
+            HasActiveStop = false;
+            ActiveStopNumber = 0;
+            ActiveStopDisplayRgb = "#8490A4";
+            ActiveStopIsTemporary = false;
+            CurrentPhase = StitchPhase.Unknown;
+            CurrentDuration = TimeSpan.Zero;
+            TotalDuration = TimeSpan.Zero;
             OnPropertyChanged(nameof(HasPlaybackTimeline));
+            RefreshLocalizedReadouts();
             return;
         }
 
-        Timeline = new StitchTimeline(document);
+        IReadOnlyList<StitchPhase>? alignedPhases = phases is not null
+            && phases.Count == document.Blocks.Sum(b => b.Stitches.Count)
+            ? phases
+            : null;
+        Timeline = new StitchTimeline(document, alignedPhases);
         Player = new StitchPlayer(Timeline) { StitchesPerMinute = Math.Clamp(StitchesPerMinute, 60.0, 6000.0) };
         Player.SeekCommandCount(Timeline.CommandCount);
         TotalPlaybackCommands = Timeline.CommandCount;
@@ -217,6 +260,7 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     {
         if (Player is null || Timeline is null) return;
         PlaybackPosition pos = Player.Position;
+        currentCommandCount = pos.CommandCount;
         IsPlaying = Player.IsPlaying;
         CurrentPlaybackStitch = pos.StitchCount;
         // Renderer contract: -1 renders complete tape; otherwise Position.CommandCount.
@@ -226,6 +270,52 @@ public sealed partial class CanvasStateViewModel : ObservableObject
         syncingSlider = true;
         PlaybackSliderValue = pos.CommandCount;
         syncingSlider = false;
+
+        int? blockIdx = pos.BlockIndex ?? (Timeline.Commands.Length > 0 ? Timeline.Commands[0].BlockIndex : null);
+        int? threadIdx = pos.ThreadIndex ?? (Timeline.Commands.Length > 0 ? Timeline.Commands[0].ThreadIndex : null);
+        if (blockIdx is { } bi && threadIdx is { } ti && ti >= 0 && ti < Timeline.Threads.Length)
+        {
+            EmbroideryThread thread = Timeline.Threads[ti];
+            HasActiveStop = true;
+            ActiveStopNumber = bi + 1;
+            ActiveStopIsTemporary = thread.Rgb is null && thread.DisplayRgb is null;
+            ActiveStopDisplayRgb = thread.Rgb ?? thread.DisplayRgb ?? ResolveFallbackStopColor(bi);
+        }
+        else
+        {
+            HasActiveStop = false;
+            ActiveStopNumber = 0;
+            ActiveStopIsTemporary = false;
+            ActiveStopDisplayRgb = "#8490A4";
+        }
+
+        CurrentPhase = pos.Phase;
+        double spm = Player.StitchesPerMinute;
+        CurrentDuration = spm > 0 ? TimeSpan.FromSeconds(pos.CommandCount * 60.0 / spm) : TimeSpan.Zero;
+        TotalDuration = spm > 0 ? TimeSpan.FromSeconds(Timeline.CommandCount * 60.0 / spm) : TimeSpan.Zero;
+        RefreshLocalizedReadouts();
+    }
+
+    public void RefreshLocalizedReadouts()
+    {
+        OnPropertyChanged(nameof(ActiveStopLabel));
+        OnPropertyChanged(nameof(CurrentPhaseLabel));
+        OnPropertyChanged(nameof(DurationText));
+        OnPropertyChanged(nameof(PlaybackProgressText));
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        int totalSeconds = (int)Math.Round(Math.Max(0, duration.TotalSeconds));
+        return totalSeconds >= 3600
+            ? $"{totalSeconds / 3600}:{(totalSeconds % 3600) / 60:D2}:{totalSeconds % 60:D2}"
+            : $"{totalSeconds / 60}:{totalSeconds % 60:D2}";
+    }
+
+    private static string ResolveFallbackStopColor(int index)
+    {
+        string[] palette = ["#2563EB", "#DC2626", "#16A34A", "#D97706", "#7C3AED", "#0891B2", "#DB2777", "#4F46E5"];
+        return palette[((index % palette.Length) + palette.Length) % palette.Length];
     }
 }
 

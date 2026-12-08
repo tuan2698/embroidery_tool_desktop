@@ -17,6 +17,15 @@ public sealed partial class LocalizationService : ObservableObject
         currentCulture = initialLanguage is not null
             ? LanguagePreference.Resolve(initialLanguage)
             : preference?.Load() ?? LanguagePreference.Resolve("vi");
+        ApplyProcessCulture(currentCulture);
+    }
+
+    private static void ApplyProcessCulture(CultureInfo culture)
+    {
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
     }
 
     public event EventHandler? CultureChanged;
@@ -42,8 +51,7 @@ public sealed partial class LocalizationService : ObservableObject
             return false;
 
         currentCulture = resolved;
-        CultureInfo.CurrentUICulture = resolved;
-        CultureInfo.DefaultThreadCurrentUICulture = resolved;
+        ApplyProcessCulture(resolved);
 
         if (preference is not null)
         {

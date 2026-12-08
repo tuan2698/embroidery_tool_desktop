@@ -101,11 +101,13 @@ internal static class DesktopStringCatalog
         // Stitch Mode Left Controls
         ["StitchModeTools"] = ("Stitch Document Tools", "Công cụ File Điểm kim"),
         ["ScalePreviewLabel"] = ("Resize Scale (%)", "Tỷ lệ đổi kích thước (%)"),
+        ["ScaleResetLabel"] = ("100%", "100%"),
         ["ScaleWarningSafe"] = ("Within ±20% safe stitch-scale guideline.", "Trong ngưỡng đổi kích thước an toàn (±20%)."),
         ["ScaleWarningExceeds"] = (
             "Scaling a stitch file beyond ±20% ({0:0}%) distorts thread density (gaps or bulletproofing). Use Re-digitize Block instead.",
             "Đổi kích thước file điểm kim vượt quá ±20% ({0:0}%) sẽ làm thưa hoặc đóng cục chỉ. Nên dùng tính năng Tái dựng vùng."
         ),
+        ["StatusStitchScaled"] = ("Scaled stitches to {0:0}% ({1:0.#} × {2:0.#} mm).", "Đã đổi tỷ lệ mũi sang {0:0}% ({1:0.#} × {2:0.#} mm)."),
         ["ThreadChartLabel"] = ("Thread Chart Matcher", "Bảng mã chỉ (Delta-E)"),
         ["MatchThreadAction"] = ("Match Selected Color", "Tra mã chỉ gần nhất"),
         ["ApplyThreadMatch"] = ("Apply Match", "Áp dụng mã chỉ"),
@@ -149,6 +151,11 @@ internal static class DesktopStringCatalog
         ["SimulatorReset"] = ("Reset", "Về đầu"),
         ["SimulatorSpeed"] = ("SPM", "Mũi/phút"),
         ["SimulatorStatus"] = ("Stitch {0:N0}/{1:N0} · Cmd {2:N0}/{3:N0}", "Mũi {0:N0}/{1:N0} · Lệnh {2:N0}/{3:N0}"),
+        ["SimulatorStop"] = ("Stop #{0}", "Khối #{0}"),
+        ["SimulatorStopTemp"] = ("Stop #{0} (temp)", "Khối #{0} (màu tạm)"),
+        ["SimulatorStageUnderlay"] = ("Underlay", "Lớp lót"),
+        ["SimulatorStageCover"] = ("Cover", "Lớp phủ"),
+        ["SimulatorStageUnknown"] = ("Stage: Unknown", "Lớp: Chưa rõ"),
         ["SimulatorUnavailable"] = ("Analyze & click Simulate Stitches (or open a stitch file) to run 3D TrueView & Stitch Simulator.", "Phân tích rồi bấm Mô phỏng mũi (hoặc mở file thêu) để xem 3D TrueView và Stitch Simulator."),
 
         // Right Panel: Sequence & Inspector

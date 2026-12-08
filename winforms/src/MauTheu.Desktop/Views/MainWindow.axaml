@@ -216,10 +216,15 @@
                         Spacing="10">
               <TextBlock Text="{Binding Loc[StitchModeTools]}" FontWeight="SemiBold" FontSize="13" />
 
-              <!-- Scale Preview + ±20% Warning -->
+              <!-- Scale Resize + ±20% Warning -->
               <StackPanel Spacing="4">
                 <TextBlock Text="{Binding Loc[ScalePreviewLabel]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                <NumericUpDown Name="StitchScaleInput" Value="{Binding StitchScalePercent}" Minimum="50" Maximum="200" Increment="5" FormatString="0" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <NumericUpDown Grid.Column="0" Name="StitchScaleInput" Value="{Binding StitchScalePercent}" Minimum="50" Maximum="200" Increment="5" FormatString="0" />
+                  <Button Grid.Column="1" Name="ResetStitchScaleButton" Content="{Binding Loc[ScaleResetLabel]}"
+                          IsEnabled="{Binding CanResetStitchScale}"
+                          Command="{Binding ResetStitchScaleCommand}" />
+                </Grid>
                 <Border Name="ScaleWarningBanner"
                         IsVisible="{Binding IsStitchScaleRisky}"
                         Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,6">
@@ -453,10 +458,29 @@
                       Value="{Binding Canvas.PlaybackSliderValue, Mode=TwoWay}"
                       VerticalAlignment="Center" />
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Canvas.CurrentPlaybackStitch, StringFormat='{}{0:N0}'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                <TextBlock Text="/" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Canvas.TotalPlaybackStitches, StringFormat='{}{0:N0}'}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
-                <NumericUpDown Value="{Binding Canvas.StitchesPerMinute}" Minimum="60" Maximum="6000" Increment="150" FormatString="0" Width="96" />
+                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                            IsVisible="{Binding Canvas.HasActiveStop}">
+                  <Border Name="SimulatorStopSwatch"
+                          Width="12" Height="12" CornerRadius="3"
+                          Background="{Binding Canvas.ActiveStopDisplayRgb, Converter={StaticResource HexToBrush}}"
+                          BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1"
+                          VerticalAlignment="Center" />
+                  <TextBlock Name="SimulatorStopText"
+                             Text="{Binding Canvas.ActiveStopLabel}"
+                             FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Border Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                  <TextBlock Name="SimulatorStageText"
+                             Text="{Binding Canvas.CurrentPhaseLabel}"
+                             FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Name="SimulatorDurationText"
+                           Text="{Binding Canvas.DurationText}"
+                           FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
+                <TextBlock Name="SimulatorProgressText"
+                           Text="{Binding Canvas.PlaybackProgressText}"
+                           FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding Canvas.StitchesPerMinute}" Minimum="60" Maximum="6000" Increment="150" FormatString="0" Width="92" />
                 <TextBlock Text="{Binding Loc[SimulatorSpeed]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
               </StackPanel>
             </Grid>

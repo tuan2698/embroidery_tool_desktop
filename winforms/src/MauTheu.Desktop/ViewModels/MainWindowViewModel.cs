@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using MauTheu.Application;
 using MauTheu.Desktop.Composition;
 using MauTheu.Desktop.Localization;
+using MauTheu.Desktop.Playback;
 using MauTheu.Desktop.Rendering;
 using MauTheu.Domain;
 
@@ -17,8 +18,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<ObjectLayer> Layers,
         IReadOnlyDictionary<int, StitchSettings> RegionSettings,
         EmbroideryDocument? StitchDocument,
+        IReadOnlyList<StitchPhase>? StitchPhases,
         int? SelectedRegionId,
-        int SelectedBlockIndex);
+        int SelectedBlockIndex,
+        EmbroideryDocument? StitchScaleBaseline,
+        decimal StitchScalePercent);
 
     private readonly DesktopServices services;
     private readonly IDesktopDialogService dialogs;
@@ -32,15 +36,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private ReviewedDrawing? reviewedDrawing;
     private EmbroideryDocument? loadedObjectProject;
     private EmbroideryDocument? activeStitchDocument;
+    private IReadOnlyList<StitchPhase>? activeStitchPhases;
+    private EmbroideryDocument? stitchScaleBaseline;
     private ArtworkPreview? sourceArtwork;
     private string? artworkPath;
     private string? projectAssetsDirectory;
     private CancellationTokenSource? activeOperation;
+    private CancellationTokenSource? activeSimulationCts;
+    private long objectPlanVersion;
     private bool cancelling;
     private bool disposed;
     private bool suppressSetupChange;
+    private bool suppressScaleApply;
     private bool isErrorStatus;
     private string statusMessage;
+    private string? statusMessageKey;
+    private object[]? statusMessageArgs;
 
     public MainWindowViewModel(
         DesktopServices services,
@@ -55,7 +66,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         promptDispatcher = new DesktopPromptDispatcher(() => !disposed && !IsClosing);
 
         Capabilities = new FormatCapabilitiesAdapter(localization);
-        Canvas = new CanvasStateViewModel();
+        Canvas = new CanvasStateViewModel(localization);
         RegionInspector = new RegionInspectorViewModel(localization);
 
         FabricPresets = FabricCatalog.TrialPresets;
@@ -74,6 +85,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         DocumentId = Guid.NewGuid();
         IsDarkTheme = themeService.IsDarkTheme;
+        statusMessageKey = "StatusReady";
         statusMessage = localization["StatusReady"];
 
         localization.CultureChanged += (_, _) => OnLanguageChanged();
@@ -173,8 +185,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _ => CompanionColors.None
     };
 
-    public bool CanUndo => !IsBusy && history.CanUndo;
-    public bool CanRedo => !IsBusy && history.CanRedo;
+    public bool CanUndo => (!IsBusy || activeSimulationCts is not null) && history.CanUndo;
+    public bool CanRedo => (!IsBusy || activeSimulationCts is not null) && history.CanRedo;
+    public bool CanResetStitchScale => !IsBusy && Capabilities.CanEditStitchBlocks && StitchScalePercent != 100m;
     public bool CanAnalyze => !IsBusy && artworkPath is not null && Capabilities.CanEditRegionParams;
     public bool CanSaveProject => !IsBusy && (reviewedDrawing is not null || activeStitchDocument is not null);
     public bool CanExport => !IsBusy && (reviewedDrawing is not null || activeStitchDocument is not null);
@@ -296,10 +309,51 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateConstraintWarnings();
     }
 
-    partial void OnStitchScalePercentChanged(decimal value)
+    partial void OnStitchScalePercentChanged(decimal oldValue, decimal newValue)
     {
+        decimal clamped = Math.Clamp(newValue, DocumentScaling.MinScalePercent, DocumentScaling.MaxScalePercent);
+        if (clamped != newValue)
+        {
+            StitchScalePercent = clamped;
+            return;
+        }
+
         OnPropertyChanged(nameof(IsStitchScaleRisky));
         OnPropertyChanged(nameof(StitchScaleNoticeText));
+        OnPropertyChanged(nameof(CanResetStitchScale));
+
+        if (suppressScaleApply || IsBusy || !Capabilities.CanEditStitchBlocks || activeStitchDocument is null)
+            return;
+
+        EmbroideryDocument baseline = stitchScaleBaseline ?? activeStitchDocument;
+        stitchScaleBaseline = baseline;
+        try
+        {
+            EmbroideryDocument scaled = DocumentScaling.ScaleStitches(baseline, clamped);
+            DocumentSnapshot previous = CaptureSnapshot() with { StitchScalePercent = oldValue };
+            history.Record(previous);
+            activeStitchDocument = scaled;
+            activeStitchPhases = null;
+            ConfigurePlaybackForDocument(activeStitchDocument, null);
+            RebuildStitchBlockRows(preserveSelection: true);
+            NotifySceneChanged();
+            UpdateMetrics();
+            UpdateConstraintWarnings();
+            StitchBounds? bounds = scaled.Statistics.BoundsMm;
+            SetLocalizedStatus("StatusStitchScaled", isError: false, clamped, bounds?.WidthMm ?? 0m, bounds?.HeightMm ?? 0m);
+            RaiseCommandStates();
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or InvalidDataException)
+        {
+            SetStatus(error.Message, isError: true);
+        }
+    }
+
+    [RelayCommand]
+    public void ResetStitchScale()
+    {
+        if (!CanResetStitchScale) return;
+        StitchScalePercent = 100m;
     }
 
     partial void OnSelectedRegionRowChanged(RegionRowViewModel? value)
@@ -320,7 +374,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (suppressSetupChange) return;
         if (reviewedDrawing is not null)
+        {
             IsPlanStale = true;
+            InvalidateObjectStitchTape(fallbackToVectorView: true);
+        }
         UpdateConstraintWarnings();
     }
 
@@ -363,6 +420,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RebuildRegionRows(preserveSelection: true);
         RebuildStitchBlockRows(preserveSelection: true);
         RegionInspector.RefreshLocalization();
+        Canvas.RefreshLocalizedReadouts();
+        if (statusMessageKey is not null)
+            StatusMessage = statusMessageArgs is { Length: > 0 }
+                ? Loc.Format(statusMessageKey, statusMessageArgs)
+                : Loc[statusMessageKey];
         UpdateConstraintWarnings();
         UpdateMetrics();
 
@@ -418,13 +480,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (!caps.CanRead)
         {
             await dialogs.ShowMessageAsync(Loc["WilcomWorkflow"], Loc["WilcomHandoffText"], CancellationToken.None);
-            SetStatus(Loc["WilcomHandoffText"], isError: false);
+            SetLocalizedStatus("WilcomHandoffText", isError: false);
             return;
         }
 
         await RunOperationAsync(async token =>
         {
-            SetStatus(Loc["StatusLoading"], isError: false);
+            SetLocalizedStatus("StatusLoading", isError: false);
             if (format is SourceFormat.Image or SourceFormat.Svg)
             {
                 await LoadArtworkInternalAsync(path, format, token);
@@ -456,7 +518,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Canvas.ResetViewport();
         NotifySceneChanged();
         UpdateMetrics();
-        SetStatus(Loc["StatusReady"], isError: false);
+        SetLocalizedStatus("StatusReady", isError: false);
     }
 
     private async Task RestoreObjectProjectInternalAsync(string path, EmbroideryDocument document, CancellationToken token)
@@ -545,7 +607,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             NotifySceneChanged();
             UpdateMetrics();
             UpdateConstraintWarnings();
-            SetStatus(Loc["StatusAnalysisComplete"], isError: false);
+            SetLocalizedStatus("StatusAnalysisComplete", isError: false);
         }
         finally
         {
@@ -557,6 +619,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         ClearDocumentState(newDocumentIdentity: true);
         activeStitchDocument = document;
+        activeStitchPhases = null;
+        stitchScaleBaseline = document;
+        suppressScaleApply = true;
+        try { StitchScalePercent = 100m; }
+        finally { suppressScaleApply = false; }
         DocumentDisplayName = document.Name ?? Path.GetFileName(path);
         HasDocument = true;
 
@@ -574,7 +641,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 SelectedHoopOption = match;
         }
 
-        ConfigurePlaybackForDocument(document);
+        ConfigurePlaybackForDocument(document, null);
         Canvas.ViewMode = CanvasViewMode.TrueView;
         Canvas.ResetViewport();
         SyncWarnings(document.Warnings);
@@ -584,7 +651,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         NotifySceneChanged();
         UpdateMetrics();
         UpdateConstraintWarnings();
-        SetStatus(Loc["StatusReady"], isError: false);
+        SetLocalizedStatus("StatusReady", isError: false);
     }
 
     /// <summary>
@@ -625,7 +692,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             if (document.Blocks.Count > 0)
             {
                 activeStitchDocument = document;
-                ConfigurePlaybackForDocument(document);
+                activeStitchPhases = null;
+                ConfigurePlaybackForDocument(document, null);
             }
             RebuildRegionRows(preserveSelection: false);
             Canvas.ViewMode = CanvasViewMode.Vector;
@@ -633,11 +701,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         else
         {
             activeStitchDocument = document;
+            activeStitchPhases = null;
+            stitchScaleBaseline = document;
+            suppressScaleApply = true;
+            try { StitchScalePercent = 100m; }
+            finally { suppressScaleApply = false; }
             bool hasUnassigned = document.Threads.Any(t => t.Rgb is null || t.ColorOrigin == ThreadColorOrigin.Unknown);
             Capabilities.UpdateSource(document.SourceFormat, document.Mode, hasUnassigned);
             if (Capabilities.PreferredThreadChart is { } chart && ThreadChartBrands.Contains(chart))
                 SelectedThreadBrand = chart;
-            ConfigurePlaybackForDocument(document);
+            ConfigurePlaybackForDocument(document, null);
             RebuildStitchBlockRows(preserveSelection: false);
             if (StitchBlocks.Count > 0)
                 SelectBlock(0);
@@ -666,13 +739,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         await RunOperationAsync(async token =>
         {
-            SetStatus(Loc["StatusAnalyzing"], isError: false);
+            SetLocalizedStatus("StatusAnalyzing", isError: false);
             PreviewRequest request = BuildCurrentPreviewRequest();
             EmbroideryPlan plan = await services.PreviewService.AnalyzeAsync(request, token);
             token.ThrowIfCancellationRequested();
 
             ApplyAnalyzedPlan(request, plan);
-            SetStatus(Loc["StatusAnalysisComplete"], isError: false);
+            SetLocalizedStatus("StatusAnalysisComplete", isError: false);
         });
     }
 
@@ -681,7 +754,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (activeOperation is not { } running || cancelling) return;
         cancelling = true;
-        SetStatus(Loc["StatusCancelling"], isError: false);
+        SetLocalizedStatus("StatusCancelling", isError: false);
         OnPropertyChanged(nameof(AnalyzeButtonLabel));
         running.Cancel();
     }
@@ -715,6 +788,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         originalDrawing = new ReviewedDrawing(request, plan);
         IsPlanStale = false;
         IsPlanSimplified = plan.Simplified;
+        InvalidateObjectStitchTape(fallbackToVectorView: false);
         RebuildEffectivePlan();
         history.Clear();
         Canvas.ViewMode = CanvasViewMode.Vector;
@@ -731,12 +805,32 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void HandleCanvasRegionPicked(int? regionId)
     {
-        if (regionId is { } id && Canvas.IsHideRegionToolActive && Capabilities.CanEditRegionParams && !IsBusy)
+        if (regionId is { } id && Canvas.IsHideRegionToolActive && Capabilities.CanEditRegionParams && CanMutateObjectPlan)
         {
             HideRegion(id);
             return;
         }
         SelectRegion(regionId);
+    }
+
+    private bool CanMutateObjectPlan => !IsBusy || activeSimulationCts is not null;
+
+    private void InvalidateObjectStitchTape(bool fallbackToVectorView)
+    {
+        objectPlanVersion++;
+        if (activeSimulationCts is { } simCts)
+        {
+            try { simCts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+        activeStitchDocument = null;
+        activeStitchPhases = null;
+        ConfigurePlaybackForDocument(null, null);
+        if (fallbackToVectorView && Capabilities.CanEditRegionParams
+            && Canvas.ViewMode is CanvasViewMode.TrueView or CanvasViewMode.Split)
+        {
+            Canvas.ViewMode = CanvasViewMode.Vector;
+        }
     }
 
     public void SelectRegion(int? regionId)
@@ -758,7 +852,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool HideRegion(int regionId)
     {
-        if (IsBusy || !Capabilities.CanEditRegionParams || originalDrawing is null) return false;
+        if (!CanMutateObjectPlan || !Capabilities.CanEditRegionParams || originalDrawing is null) return false;
         int index = objectLayers.FindIndex(l => l.Region == regionId);
         if (index < 0 || !objectLayers[index].Visible) return false;
 
@@ -767,11 +861,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (SelectedRegionId == regionId)
             SelectedRegionId = null;
 
+        InvalidateObjectStitchTape(fallbackToVectorView: true);
         RebuildEffectivePlan();
         RebuildRegionRows(preserveSelection: true);
         NotifySceneChanged();
         UpdateMetrics();
-        SetStatus(Loc.Format("StatusRegionHidden", regionId), isError: false);
+        UpdateConstraintWarnings();
+        SetLocalizedStatus("StatusRegionHidden", isError: false, regionId);
         RaiseCommandStates();
         return true;
     }
@@ -779,32 +875,36 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void ToggleRegionVisibility(int regionId)
     {
-        if (IsBusy || !Capabilities.CanEditRegionParams || originalDrawing is null) return;
+        if (!CanMutateObjectPlan || !Capabilities.CanEditRegionParams || originalDrawing is null) return;
         int index = objectLayers.FindIndex(l => l.Region == regionId);
         if (index < 0) return;
 
         bool nextVisible = !objectLayers[index].Visible;
         RecordUndoSnapshot();
         objectLayers[index] = objectLayers[index] with { Visible = nextVisible };
+        InvalidateObjectStitchTape(fallbackToVectorView: true);
         RebuildEffectivePlan();
         RebuildRegionRows(preserveSelection: true);
         NotifySceneChanged();
         UpdateMetrics();
-        SetStatus(Loc.Format(nextVisible ? "StatusRegionShown" : "StatusRegionHidden", regionId), isError: false);
+        UpdateConstraintWarnings();
+        SetLocalizedStatus(nextVisible ? "StatusRegionShown" : "StatusRegionHidden", isError: false, regionId);
         RaiseCommandStates();
     }
 
     [RelayCommand]
     public void ShowAllHiddenRegions()
     {
-        if (IsBusy || !Capabilities.CanEditRegionParams || !HasHiddenRegions) return;
+        if (!CanMutateObjectPlan || !Capabilities.CanEditRegionParams || !HasHiddenRegions) return;
         RecordUndoSnapshot();
         objectLayers = objectLayers.Select(l => l with { Visible = true }).ToList();
+        InvalidateObjectStitchTape(fallbackToVectorView: true);
         RebuildEffectivePlan();
         RebuildRegionRows(preserveSelection: true);
         NotifySceneChanged();
         UpdateMetrics();
-        SetStatus(Loc["StatusAllRegionsShown"], isError: false);
+        UpdateConstraintWarnings();
+        SetLocalizedStatus("StatusAllRegionsShown", isError: false);
         RaiseCommandStates();
     }
 
@@ -816,23 +916,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void MoveSelectedRegion(int delta)
     {
-        if (IsBusy || !Capabilities.CanEditRegionParams || SelectedRegionId is not { } id) return;
+        if (!CanMutateObjectPlan || !Capabilities.CanEditRegionParams || SelectedRegionId is not { } id) return;
         int index = objectLayers.FindIndex(l => l.Region == id);
         int target = index + delta;
         if (index < 0 || target < 0 || target >= objectLayers.Count) return;
 
         RecordUndoSnapshot();
         (objectLayers[index], objectLayers[target]) = (objectLayers[target], objectLayers[index]);
+        InvalidateObjectStitchTape(fallbackToVectorView: true);
         RebuildEffectivePlan();
         RebuildRegionRows(preserveSelection: true);
         NotifySceneChanged();
+        UpdateMetrics();
+        UpdateConstraintWarnings();
         RaiseCommandStates();
     }
 
     [RelayCommand]
     public void ApplyRegionInspectorSettings()
     {
-        if (IsBusy || !Capabilities.CanEditRegionParams || originalDrawing is null || !RegionInspector.HasRegion) return;
+        if (!CanMutateObjectPlan || !Capabilities.CanEditRegionParams || originalDrawing is null || !RegionInspector.HasRegion) return;
         int id = RegionInspector.RegionId;
         StitchSettings updated = RegionInspector.BuildSettings();
         regionSettings.TryGetValue(id, out StitchSettings? existing);
@@ -844,29 +947,35 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         else
             regionSettings[id] = updated;
 
+        InvalidateObjectStitchTape(fallbackToVectorView: true);
         RebuildEffectivePlan();
         RebuildRegionRows(preserveSelection: true);
         SelectRegion(id);
         NotifySceneChanged();
-        SetStatus(Loc["RegionSettingsApplied"], isError: false);
+        UpdateMetrics();
+        UpdateConstraintWarnings();
+        SetLocalizedStatus("RegionSettingsApplied", isError: false);
         RaiseCommandStates();
     }
 
     [RelayCommand]
     public void ResetRegionInspectorSettings()
     {
-        if (IsBusy || !Capabilities.CanEditRegionParams || originalDrawing is null || !RegionInspector.HasRegion) return;
+        if (!CanMutateObjectPlan || !Capabilities.CanEditRegionParams || originalDrawing is null || !RegionInspector.HasRegion) return;
         RegionInspector.ResetInputsToDefault();
         int id = RegionInspector.RegionId;
         if (regionSettings.ContainsKey(id))
         {
             RecordUndoSnapshot();
             regionSettings.Remove(id);
+            InvalidateObjectStitchTape(fallbackToVectorView: true);
             RebuildEffectivePlan();
             RebuildRegionRows(preserveSelection: true);
             SelectRegion(id);
             NotifySceneChanged();
-            SetStatus(Loc["RegionSettingsApplied"], isError: false);
+            UpdateMetrics();
+            UpdateConstraintWarnings();
+            SetLocalizedStatus("RegionSettingsApplied", isError: false);
             RaiseCommandStates();
         }
     }
@@ -916,13 +1025,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             EmbroideryDocument edited = DocumentEdits.MoveBlock(activeStitchDocument, from, to);
+            EmbroideryDocument? editedBaseline = stitchScaleBaseline is not null
+                ? DocumentEdits.MoveBlock(stitchScaleBaseline, from, to)
+                : null;
             RecordUndoSnapshot();
             activeStitchDocument = edited;
-            ConfigurePlaybackForDocument(edited);
+            activeStitchPhases = null;
+            stitchScaleBaseline = StitchScalePercent == 100m ? edited : editedBaseline ?? edited;
+            ConfigurePlaybackForDocument(edited, null);
             RebuildStitchBlockRows(preserveSelection: false);
             SelectBlock(to);
             NotifySceneChanged();
             UpdateMetrics();
+            UpdateConstraintWarnings();
             RaiseCommandStates();
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or InvalidDataException)
@@ -947,10 +1062,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             EmbroideryDocument edited = DocumentEdits.AssignColor(activeStitchDocument, blockIndex, rgbHex, brand, number, name);
+            EmbroideryDocument? editedBaseline = stitchScaleBaseline is not null
+                ? DocumentEdits.AssignColor(stitchScaleBaseline, blockIndex, rgbHex, brand, number, name)
+                : null;
             RecordUndoSnapshot();
             activeStitchDocument = edited;
+            stitchScaleBaseline = StitchScalePercent == 100m ? edited : editedBaseline ?? edited;
             bool hasUnassigned = edited.Threads.Any(t => t.Rgb is null || t.ColorOrigin == ThreadColorOrigin.Unknown);
             Capabilities.UpdateSource(edited.SourceFormat, edited.Mode, hasUnassigned);
+            ConfigurePlaybackForDocument(edited, activeStitchPhases);
             RebuildStitchBlockRows(preserveSelection: true);
             NotifySceneChanged();
             UpdateMetrics();
@@ -972,13 +1092,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             EmbroideryDocument edited = DocumentEdits.RemoveJump(activeStitchDocument, SelectedBlockIndex, SelectedJump.CommandIndex);
+            EmbroideryDocument? editedBaseline = stitchScaleBaseline is not null
+                ? DocumentEdits.RemoveJump(stitchScaleBaseline, SelectedBlockIndex, SelectedJump.CommandIndex)
+                : null;
             RecordUndoSnapshot();
             activeStitchDocument = edited;
-            ConfigurePlaybackForDocument(edited);
+            activeStitchPhases = null;
+            stitchScaleBaseline = StitchScalePercent == 100m ? edited : editedBaseline ?? edited;
+            ConfigurePlaybackForDocument(edited, null);
             RebuildStitchBlockRows(preserveSelection: true);
             SelectBlock(SelectedBlockIndex);
             NotifySceneChanged();
             UpdateMetrics();
+            UpdateConstraintWarnings();
             RaiseCommandStates();
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or InvalidDataException)
@@ -995,7 +1121,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         string? rgb = thread.Rgb ?? thread.DisplayRgb;
         if (!EmbroideryDocument.IsRgb(rgb))
         {
-            SetStatus(Loc["UnknownThread"], isError: true);
+            SetLocalizedStatus("UnknownThread", isError: true);
             return;
         }
         await RunOperationAsync(async token =>
@@ -1007,7 +1133,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 ThreadMatches.Add(new ThreadMatchRowViewModel(m));
             SelectedThreadMatch = ThreadMatches.FirstOrDefault();
             OnPropertyChanged(nameof(HasThreadMatches));
-            SetStatus(Loc["StatusReady"], isError: false);
+            SetLocalizedStatus("StatusReady", isError: false);
         });
     }
 
@@ -1033,7 +1159,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 RedigitizeSummaryLines.Add(warning);
             OnPropertyChanged(nameof(HasRedigitizeSummary));
             RightPanelTabIndex = 1;
-            SetStatus(Loc["StatusReady"], isError: false);
+            SetLocalizedStatus("StatusReady", isError: false);
         });
     }
 
@@ -1042,7 +1168,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void Undo()
     {
-        if (IsBusy) return;
+        if (!CanUndo) return;
         if (!history.TryUndo(CaptureSnapshot(), out DocumentSnapshot previous)) return;
         RestoreSnapshot(previous);
         RaiseCommandStates();
@@ -1051,7 +1177,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void Redo()
     {
-        if (IsBusy) return;
+        if (!CanRedo) return;
         if (!history.TryRedo(CaptureSnapshot(), out DocumentSnapshot next)) return;
         RestoreSnapshot(next);
         RaiseCommandStates();
@@ -1068,16 +1194,32 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         objectLayers.ToArray(),
         new Dictionary<int, StitchSettings>(regionSettings),
         activeStitchDocument,
+        activeStitchPhases,
         SelectedRegionId,
-        SelectedBlockIndex);
+        SelectedBlockIndex,
+        stitchScaleBaseline,
+        StitchScalePercent);
 
     private void RestoreSnapshot(DocumentSnapshot snapshot)
     {
+        objectPlanVersion++;
+        if (activeSimulationCts is { } simCts)
+        {
+            try { simCts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+
         objectLayers = snapshot.Layers.ToList();
         regionSettings.Clear();
         foreach (var pair in snapshot.RegionSettings)
             regionSettings[pair.Key] = pair.Value;
         activeStitchDocument = snapshot.StitchDocument;
+        activeStitchPhases = snapshot.StitchPhases;
+        stitchScaleBaseline = snapshot.StitchScaleBaseline;
+
+        suppressScaleApply = true;
+        try { StitchScalePercent = snapshot.StitchScalePercent; }
+        finally { suppressScaleApply = false; }
 
         if (originalDrawing is not null)
         {
@@ -1085,15 +1227,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             RebuildRegionRows(preserveSelection: false);
             SelectRegion(snapshot.SelectedRegionId);
         }
-        if (activeStitchDocument is not null)
+
+        // Always sync playback timeline (including null -> clears stale timeline cleanly) without changing Viewport.
+        ConfigurePlaybackForDocument(activeStitchDocument, activeStitchPhases);
+
+        if (Capabilities.CanEditRegionParams && activeStitchDocument is null
+            && Canvas.ViewMode is CanvasViewMode.TrueView or CanvasViewMode.Split)
+        {
+            Canvas.ViewMode = CanvasViewMode.Vector;
+        }
+
+        if (activeStitchDocument is not null && Capabilities.CanEditStitchBlocks)
         {
             bool hasUnassigned = activeStitchDocument.Threads.Any(t => t.Rgb is null || t.ColorOrigin == ThreadColorOrigin.Unknown);
-            if (Capabilities.CanEditStitchBlocks)
-                Capabilities.UpdateSource(activeStitchDocument.SourceFormat, activeStitchDocument.Mode, hasUnassigned);
-            ConfigurePlaybackForDocument(activeStitchDocument);
+            Capabilities.UpdateSource(activeStitchDocument.SourceFormat, activeStitchDocument.Mode, hasUnassigned);
             RebuildStitchBlockRows(preserveSelection: false);
             SelectBlock(snapshot.SelectedBlockIndex);
         }
+
         NotifySceneChanged();
         UpdateMetrics();
         UpdateConstraintWarnings();
@@ -1127,7 +1278,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 loadedObjectProject = document;
             else
                 activeStitchDocument = document;
-            SetStatus(Loc.Format("StatusProjectSaved", Path.GetFileName(destinationPath)), isError: false);
+            SetLocalizedStatus("StatusProjectSaved", isError: false, Path.GetFileName(destinationPath));
         });
     }
 
@@ -1143,6 +1294,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 artwork = new ProjectArtwork(Path.GetFileName(src), bytes);
             }
             PreviewRequest req = original.Request;
+            bool hasFreshTape = activeStitchDocument is not null && !IsPlanStale;
             return (loadedObjectProject ?? new EmbroideryDocument(
                 DocumentMode.ParametricObject,
                 artwork is null ? SourceFormat.Mtheu : FormatCapabilities.FromPath(artwork.FileName))) with
@@ -1156,8 +1308,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     : original.Plan.Regions.Select(r => new ObjectLayer(r.Region, Visible: true)).ToArray(),
                 RegionSettings = new Dictionary<int, StitchSettings>(regionSettings),
                 Hoop = SelectedHoopOption?.Hoop ?? loadedObjectProject?.Hoop,
-                Threads = activeStitchDocument?.Threads ?? loadedObjectProject?.Threads ?? [],
-                Blocks = activeStitchDocument?.Blocks ?? loadedObjectProject?.Blocks ?? []
+                Threads = hasFreshTape ? activeStitchDocument!.Threads : [],
+                Blocks = hasFreshTape ? activeStitchDocument!.Blocks : []
             };
         }
 
@@ -1179,33 +1331,57 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public async Task GenerateStitchesForSimulationAsync()
     {
         if (!CanGenerateSimulation || reviewedDrawing is not { } review) return;
+        long capturedVersion = objectPlanVersion;
+        Guid capturedDocId = DocumentId;
+
         await RunOperationAsync(async token =>
         {
-            ObjectStitchTapeResult tape = await services.ObjectStitchTapeService.GenerateAsync(
-                review, ConfirmPartialPesExportAsync, token, DocumentDisplayName);
-            token.ThrowIfCancellationRequested();
-
-            if (!tape.Succeeded || tape.Document is null)
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            activeSimulationCts = linkedCts;
+            OnPropertyChanged(nameof(CanUndo));
+            OnPropertyChanged(nameof(CanRedo));
+            try
             {
-                DrawIssue failedIssue = tape.ExportUpdate.Issue == DrawIssue.None
-                    ? DrawIssue.AutomationFailed
-                    : tape.ExportUpdate.Issue;
-                string msg = FormatDrawIssue(failedIssue);
-                string details = DesktopPesDiagnosticFormatter.FormatFailureDetails(tape.ExportUpdate, Loc.GetString, Loc.CurrentCulture);
-                SetStatus(string.IsNullOrEmpty(details) ? msg : $"{msg} {details}", isError: true);
-                return;
+                ObjectStitchTapeResult tape = await services.ObjectStitchTapeService.GenerateAsync(
+                    review, ConfirmPartialPesExportAsync, linkedCts.Token, DocumentDisplayName);
+                if (linkedCts.IsCancellationRequested || capturedVersion != objectPlanVersion || capturedDocId != DocumentId)
+                    return;
+
+                if (!tape.Succeeded || tape.Document is null)
+                {
+                    DrawIssue failedIssue = tape.ExportUpdate.Issue == DrawIssue.None
+                        ? DrawIssue.AutomationFailed
+                        : tape.ExportUpdate.Issue;
+                    string msg = FormatDrawIssue(failedIssue);
+                    string details = DesktopPesDiagnosticFormatter.FormatFailureDetails(tape.ExportUpdate, Loc.GetString, Loc.CurrentCulture);
+                    SetStatus(string.IsNullOrEmpty(details) ? msg : $"{msg} {details}", isError: true);
+                    return;
+                }
+
+                activeStitchDocument = tape.Document;
+                activeStitchPhases = null;
+                ConfigurePlaybackForDocument(activeStitchDocument, activeStitchPhases);
+                Canvas.ViewMode = CanvasViewMode.TrueView;
+                NotifySceneChanged();
+                UpdateMetrics();
+                UpdateConstraintWarnings();
+
+                string notice = DesktopPesDiagnosticFormatter.FormatCompletedNotice(
+                    tape.ExportUpdate, tape.PartialExportConfirmed, Loc.GetString, Loc.CurrentCulture);
+                if (string.IsNullOrEmpty(notice))
+                    SetLocalizedStatus("StatusReady", isError: false);
+                else
+                    SetStatus(notice, isError: tape.PartialExportConfirmed);
             }
-
-            activeStitchDocument = tape.Document;
-            ConfigurePlaybackForDocument(activeStitchDocument);
-            Canvas.ViewMode = CanvasViewMode.TrueView;
-            NotifySceneChanged();
-            UpdateMetrics();
-            UpdateConstraintWarnings();
-
-            string notice = DesktopPesDiagnosticFormatter.FormatCompletedNotice(
-                tape.ExportUpdate, tape.PartialExportConfirmed, Loc.GetString, Loc.CurrentCulture);
-            SetStatus(string.IsNullOrEmpty(notice) ? Loc["StatusReady"] : notice, isError: tape.PartialExportConfirmed);
+            catch (OperationCanceledException) when (linkedCts.IsCancellationRequested && !token.IsCancellationRequested)
+            {
+                // Object plan mutated mid-simulation; silently discard stale simulation without overwriting new state/status.
+            }
+            finally
+            {
+                if (ReferenceEquals(activeSimulationCts, linkedCts))
+                    activeSimulationCts = null;
+            }
         });
     }
 
@@ -1237,7 +1413,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         FormatCapabilities targetCaps = FormatCapabilities.For(targetFormat);
         if (!targetCaps.CanWrite)
         {
-            SetStatus(Loc["WilcomHandoffText"], isError: true);
+            SetLocalizedStatus("WilcomHandoffText", isError: true);
             return;
         }
 
@@ -1290,7 +1466,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     if (outcome.Update.Stage != DrawStage.Completed || !File.Exists(stagedPes))
                     {
                         DrawIssue failedIssue = outcome.Update.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : outcome.Update.Issue;
-                        SetStatus(FormatDrawIssue(failedIssue), isError: true);
+                        string msg = FormatDrawIssue(failedIssue);
+                        string details = DesktopPesDiagnosticFormatter.FormatFailureDetails(outcome.Update, Loc.GetString, Loc.CurrentCulture);
+                        SetStatus(string.IsNullOrEmpty(details) ? msg : $"{msg} {details}", isError: true);
                         return;
                     }
                     stitchSource = await services.DocumentService.OpenAsync(stagedPes, token);
@@ -1330,7 +1508,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     token);
                 if (!approved)
                 {
-                    SetStatus(Loc["StatusCancelled"], isError: false);
+                    SetLocalizedStatus("StatusCancelled", isError: false);
                     return;
                 }
                 result = await services.DocumentService.ExportAsync(
@@ -1338,7 +1516,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
 
             SyncWarnings(result.Warnings);
-            SetStatus(Loc.Format("StatusExported", string.Join(", ", result.Paths.Select(Path.GetFileName))), isError: false);
+            SetLocalizedStatus("StatusExported", isError: false, string.Join(", ", result.Paths.Select(Path.GetFileName)));
         });
     }
 
@@ -1356,7 +1534,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(output)) return;
         if (artworkPath is not null && string.Equals(Path.GetFullPath(artworkPath), Path.GetFullPath(output), StringComparison.OrdinalIgnoreCase))
         {
-            SetStatus(Loc["PickNewOutput"], isError: true);
+            SetLocalizedStatus("PickNewOutput", isError: true);
             return;
         }
 
@@ -1368,7 +1546,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 PeOutlineExport.Write(review.Plan, pending);
                 File.Move(pending, output, overwrite: true);
-                SetStatus(Loc.Format("StatusExported", Path.GetFileName(output)), isError: false);
+                SetLocalizedStatus("StatusExported", isError: false, Path.GetFileName(output));
             }
             finally
             {
@@ -1394,7 +1572,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             CodecOutput result = await services.DocumentService.ProductionSheetAsync(activeStitchDocument, output, token);
             SyncWarnings(result.Warnings);
-            SetStatus(Loc.Format("StatusProductionSheetSaved", Path.GetFileName(output)), isError: false);
+            SetLocalizedStatus("StatusProductionSheetSaved", isError: false, Path.GetFileName(output));
         });
     }
 
@@ -1406,7 +1584,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (IsBusy) return;
         if (!services.TransferService.IsSupported)
         {
-            SetStatus(Loc["TransferWindowsOnly"], isError: false);
+            SetLocalizedStatus("TransferWindowsOnly", isError: false);
             return;
         }
         if (artworkPath is null || !Capabilities.CanEditRegionParams) return;
@@ -1444,7 +1622,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 if (outcome.Update.Stage != DrawStage.Completed || !File.Exists(stagedPes))
                 {
                     DrawIssue failedIssue = outcome.Update.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : outcome.Update.Issue;
-                    SetStatus(FormatDrawIssue(failedIssue), isError: true);
+                    string msg = FormatDrawIssue(failedIssue);
+                    string details = DesktopPesDiagnosticFormatter.FormatFailureDetails(outcome.Update, Loc.GetString, Loc.CurrentCulture);
+                    SetStatus(string.IsNullOrEmpty(details) ? msg : $"{msg} {details}", isError: true);
                     return;
                 }
 
@@ -1520,7 +1700,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-            SetStatus(cancelling ? Loc["StatusCancelled"] : Loc["StatusTimeout"], isError: !cancelling);
+            SetLocalizedStatus(cancelling ? "StatusCancelled" : "StatusTimeout", isError: !cancelling);
         }
         catch (PreviewFailure error)
         {
@@ -1642,8 +1822,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             SelectBlock(-1);
     }
 
-    private void ConfigurePlaybackForDocument(EmbroideryDocument? document) =>
-        Canvas.ConfigureTimeline(document);
+    private void ConfigurePlaybackForDocument(EmbroideryDocument? document, IReadOnlyList<StitchPhase>? phases = null) =>
+        Canvas.ConfigureTimeline(document, phases);
 
     private void RefreshLocalizedChoiceLists()
     {
@@ -1759,6 +1939,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (newDocumentIdentity)
             DocumentId = Guid.NewGuid();
+        objectPlanVersion++;
+        if (activeSimulationCts is { } simCts)
+        {
+            try { simCts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
         history.Clear();
         regionSettings.Clear();
         objectLayers.Clear();
@@ -1766,11 +1952,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         reviewedDrawing = null;
         loadedObjectProject = null;
         activeStitchDocument = null;
+        activeStitchPhases = null;
+        stitchScaleBaseline = null;
         sourceArtwork = null;
         artworkPath = null;
         IsPlanStale = false;
         IsPlanSimplified = false;
-        StitchScalePercent = 100m;
+        suppressScaleApply = true;
+        try { StitchScalePercent = 100m; }
+        finally { suppressScaleApply = false; }
         Regions.Clear();
         StitchBlocks.Clear();
         SelectedBlockJumps.Clear();
@@ -1801,7 +1991,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void SetStatus(string text, bool isError)
     {
+        statusMessageKey = null;
+        statusMessageArgs = null;
         StatusMessage = text;
+        IsErrorStatus = isError;
+    }
+
+    private void SetLocalizedStatus(string key, bool isError, params object[] args)
+    {
+        statusMessageKey = key;
+        statusMessageArgs = args;
+        StatusMessage = args.Length > 0 ? Loc.Format(key, args) : Loc[key];
         IsErrorStatus = isError;
     }
 
@@ -1818,6 +2018,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
+        OnPropertyChanged(nameof(CanResetStitchScale));
         OnPropertyChanged(nameof(CanAnalyze));
         OnPropertyChanged(nameof(CanSaveProject));
         OnPropertyChanged(nameof(CanExport));
