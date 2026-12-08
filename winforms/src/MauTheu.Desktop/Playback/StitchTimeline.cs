@@ -11,12 +11,19 @@ public readonly record struct TimelineCommand(StitchCommand Command, StitchPosit
 public readonly record struct PlaybackPosition(int CommandCount, int StitchCount, StitchPosition NeedlePosition,
     int? BlockIndex, int? ThreadIndex, int? SelectedNeedle, StitchCommand? LastCommand, StitchPhase Phase);
 
+/// <summary>The active color block and its presentation swatch.</summary>
+public readonly record struct PlaybackStop(int BlockIndex, int ThreadIndex, string DisplayRgb, bool IsTemporary)
+{
+    public int Number => BlockIndex + 1;
+}
+
 /// <summary>A snapshot of the ordered, absolute commands in a validated Phase C document.</summary>
 public sealed class StitchTimeline
 {
     private readonly ImmutableArray<PlaybackPosition> positions;
     private readonly ImmutableArray<int> stitches;
     private readonly ImmutableArray<int> colorStarts;
+    private readonly ImmutableArray<int> pauseCommands;
 
     // Phase tags, when supplied, must come from this tape and have one entry per command, including controls.
     public StitchTimeline(EmbroideryDocument document, IReadOnlyList<StitchPhase>? phases = null)
@@ -30,6 +37,8 @@ public sealed class StitchTimeline
         var frames = ImmutableArray.CreateBuilder<PlaybackPosition>(count + 1);
         var stitchEnds = ImmutableArray.CreateBuilder<int>();
         var blockStarts = ImmutableArray.CreateBuilder<int>(document.Blocks.Count);
+        var stops = ImmutableArray.CreateBuilder<PlaybackStop>(document.Blocks.Count);
+        var pauses = ImmutableArray.CreateBuilder<int>();
         Threads = document.Threads.ToImmutableArray();
         StitchPosition needle = document.Blocks.FirstOrDefault()?.Entry ?? default;
         int? selectedNeedle = null;
@@ -38,6 +47,8 @@ public sealed class StitchTimeline
         for (int blockIndex = 0; blockIndex < document.Blocks.Count; blockIndex++)
         {
             StitchBlock block = document.Blocks[blockIndex];
+            EmbroideryThread thread = Threads[block.ThreadIndex];
+            stops.Add(new(blockIndex, block.ThreadIndex, StitchDisplayColor.Resolve(thread, blockIndex), thread.Rgb is null));
             blockStarts.Add(commands.Count + 1);
             bool hasMoved = false;
             foreach (StitchPoint point in block.Stitches)
@@ -64,6 +75,8 @@ public sealed class StitchTimeline
                     selectedNeedle = point.Needle;
 
                 commands.Add(new(point.Command, from, to, blockIndex, block.ThreadIndex, selectedNeedle, phase));
+                if (point.Command == StitchCommand.Stop)
+                    pauses.Add(commands.Count);
                 needle = to;
                 frames.Add(new(commands.Count, stitchEnds.Count, needle, blockIndex, block.ThreadIndex,
                     selectedNeedle, point.Command, phase));
@@ -74,10 +87,13 @@ public sealed class StitchTimeline
         positions = frames.MoveToImmutable();
         stitches = stitchEnds.ToImmutable();
         colorStarts = blockStarts.MoveToImmutable();
+        Stops = stops.MoveToImmutable();
+        pauseCommands = pauses.ToImmutable();
     }
 
     public ImmutableArray<TimelineCommand> Commands { get; }
     public ImmutableArray<EmbroideryThread> Threads { get; }
+    public ImmutableArray<PlaybackStop> Stops { get; }
     public int CommandCount => Commands.Length;
     public int StitchCount => stitches.Length;
 
@@ -91,4 +107,11 @@ public sealed class StitchTimeline
 
     internal int ColorStart(int block) => colorStarts[block];
     internal int ColorCount => colorStarts.Length;
+
+    internal int? NextPauseAfter(int commandCount)
+    {
+        int index = pauseCommands.BinarySearch(commandCount + 1);
+        if (index < 0) index = ~index;
+        return index < pauseCommands.Length ? pauseCommands[index] : null;
+    }
 }

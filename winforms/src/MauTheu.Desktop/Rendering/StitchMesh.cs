@@ -27,8 +27,7 @@ internal sealed class StitchMesh : IDisposable
     public StitchMesh(StitchTimeline timeline)
     {
         this.timeline = timeline;
-        colors = timeline.Threads.Select(thread => SKColor.TryParse(thread.Rgb ?? thread.DisplayRgb, out SKColor rgb)
-            ? rgb : new SKColor(132, 144, 164)).ToArray();
+        colors = timeline.Stops.Select(stop => SKColor.Parse(stop.DisplayRgb)).ToArray();
         batches = new Batch[(timeline.CommandCount + CommandsPerBatch - 1) / CommandsPerBatch];
         for (int index = 0; index < batches.Length; index++)
         {
@@ -128,7 +127,7 @@ internal sealed class StitchMesh : IDisposable
         {
             TimelineCommand command = timeline.Commands[index];
             if (command.Command != StitchCommand.Stitch || command.From == command.To) continue;
-            AddThread(positions, shades, vertex, command, colors[command.ThreadIndex]);
+            AddThread(positions, shades, vertex, command, colors[command.BlockIndex]);
             vertex += VerticesPerStitch;
         }
         ushort[] indices = batch.Segments == CommandsPerBatch ? Triangles : Triangles[..(batch.Segments * IndicesPerStitch)];

@@ -3,6 +3,7 @@ using MauTheu.Application;
 using MauTheu.Desktop.Playback;
 using MauTheu.Desktop.Rendering;
 using MauTheu.Domain;
+using MauTheu.Infrastructure;
 using SkiaSharp;
 using Xunit;
 
@@ -136,6 +137,102 @@ public sealed class DesktopRenderRasterTests
         Assert.NotEqual(CanvasPalette.Light.Background, Pixel(full, scene, 5, 0));
         Assert.Equal(CanvasPalette.Light.Background, Pixel(rewound, scene, 5, 0));
         Assert.Equal(Pixel(full, scene, -5, 0), Pixel(rewound, scene, -5, 0));
+    }
+
+    [Theory]
+    [InlineData(ThreadColorOrigin.NativeRgb)]
+    [InlineData(ThreadColorOrigin.Assigned)]
+    public void KnownRgbWinsOverTheDisplayHintAndPaletteInTrueView(ThreadColorOrigin origin)
+    {
+        EmbroideryThread known = new("#D347AF", origin, DisplayRgb: "#39AA24");
+        EmbroideryDocument document = HorizontalStops([known]);
+        var timeline = new StitchTimeline(document);
+        Assert.Equal("#D347AF", StitchDisplayColor.Resolve(known, 0));
+        Assert.False(Assert.Single(timeline.Stops).IsTemporary);
+        Assert.Equal("#39AA24", StitchDisplayColor.Resolve(new(null, DisplayRgb: "#39AA24"), 0));
+        CanvasScene scene = CanvasScene.Create(timeline: timeline);
+        using SKBitmap image = Draw(scene, new(CanvasViewMode.TrueView, CanvasViewport.Fit));
+        SKColor swatch = Pixel(image, scene, 4, 0);
+        Assert.True(swatch.Red > swatch.Green + 40 && swatch.Blue > swatch.Green + 40, swatch.ToString());
+    }
+
+    [DesktopRenderCodecFact]
+    public async Task ImportedDstWithoutSidecarsUsesStopSwatchesInTrueViewAndSplitWithoutAssigningRgb()
+    {
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("desktop-render-dst-");
+        await using var worker = new PersistentPythonWorker(new PythonWorkerOptions(
+            Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_RUNNER")!,
+            Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_PYTHON")) { EnableOneShotFallback = false });
+        var codec = new PersistentPythonEmbroideryCodec(worker);
+        try
+        {
+            string path = Path.Combine(temp.FullName, "unknown.dst");
+            string[] expected = ["#2563EB", "#DC2626", "#16A34A", "#D97706", "#7C3AED", "#0891B2"];
+            EmbroideryDocument seed = HorizontalStops(expected.Select(_ => new EmbroideryThread(null)).ToArray());
+            var files = await codec.ExportAsync(seed, path, new(), CancellationToken.None);
+            Assert.Equal(path, Assert.Single(files.Paths));
+            Assert.False(File.Exists(Path.ChangeExtension(path, ".edr")));
+            Assert.False(File.Exists(Path.ChangeExtension(path, ".inf")));
+            EmbroideryDocument imported = await codec.ImportAsync(path, CancellationToken.None);
+            var timeline = new StitchTimeline(imported);
+            Assert.Equal(expected, timeline.Stops.Select(stop => stop.DisplayRgb));
+            Assert.All(timeline.Commands, command => Assert.Equal(StitchPhase.Unknown, command.Phase));
+
+            CanvasScene scene = CanvasScene.Create(timeline: timeline);
+            CanvasRenderState trueView = new(CanvasViewMode.TrueView, CanvasViewport.Fit);
+            using SKBitmap image = Draw(scene, trueView);
+            using SKBitmap split = Draw(scene, trueView with { Mode = CanvasViewMode.Split, SplitPosition = 0.1 });
+            EmbroideryDocument known = imported with
+            {
+                Threads = expected.Select(color => new EmbroideryThread(color, ThreadColorOrigin.Assigned)).ToArray()
+            };
+            CanvasScene reference = CanvasScene.Create(timeline: new(known));
+            using SKBitmap referenceImage = Draw(reference, trueView);
+            for (int stop = 0; stop < expected.Length; stop++)
+            {
+                SKColor pixel = Pixel(image, scene, 4, stop * 2);
+                Assert.NotEqual(CanvasPalette.Light.Background, pixel);
+                Assert.Equal(Pixel(referenceImage, reference, 4, stop * 2), pixel);
+                Assert.Equal(pixel, Pixel(split, scene, 4, stop * 2));
+            }
+
+            var projectStore = new ZipEmbroideryProjectStore();
+            string projectPath = Path.Combine(temp.FullName, "roundtrip.mtheu");
+            await projectStore.SaveAsync(imported, projectPath, false, CancellationToken.None);
+            EmbroideryDocument reopened = await projectStore.LoadAsync(projectPath, CancellationToken.None);
+            Assert.All(reopened.Threads, thread => { Assert.Null(thread.Rgb); Assert.Null(thread.DisplayRgb); });
+            string exportPath = Path.Combine(temp.FullName, "color-export.dst");
+            var error = await Assert.ThrowsAsync<EmbroideryCodecException>(() => codec.ExportAsync(imported, exportPath,
+                new(Sidecar: CompanionColors.Edr), CancellationToken.None));
+            Assert.Contains(error.Warnings, warning => warning.Contains("no assigned RGB", StringComparison.Ordinal));
+            Assert.False(File.Exists(exportPath));
+            Assert.False(File.Exists(Path.ChangeExtension(exportPath, ".edr")));
+        }
+        finally { temp.Delete(recursive: true); }
+    }
+
+    private static EmbroideryDocument HorizontalStops(IReadOnlyList<EmbroideryThread> threads)
+    {
+        var blocks = new StitchBlock[threads.Count];
+        for (int stop = 0; stop < blocks.Length; stop++)
+        {
+            decimal y = stop * 2;
+            var commands = new List<StitchPoint>();
+            if (stop > 0) commands.Add(new(8, y - 2, StitchCommand.ColorChange));
+            commands.AddRange([new(0, y, StitchCommand.Jump), new(8, y, StitchCommand.Stitch)]);
+            if (stop == blocks.Length - 1) commands.Add(new(8, y, StitchCommand.End));
+            blocks[stop] = new(stop, commands);
+        }
+        return new(DocumentMode.IndustrialStitch, SourceFormat.Dst) { Threads = threads, Blocks = blocks };
+    }
+
+    private sealed class DesktopRenderCodecFactAttribute : FactAttribute
+    {
+        public DesktopRenderCodecFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_RUNNER")))
+                Skip = "Set MAUTHEU_PHASE1_RUNNER to exercise the real DST codec fixture.";
+        }
     }
 
     private static StitchTimeline Tape(params StitchBlock[] blocks) => new(new(DocumentMode.ColoredStitch, SourceFormat.Pes)

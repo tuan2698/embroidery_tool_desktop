@@ -91,6 +91,80 @@ public sealed class DesktopRenderPlaybackTests
         Assert.Equal(StitchPhase.Cover, tagged.AtStitch(2).Phase);
         Assert.Equal(StitchPhase.Unknown, tagged.AtCommand(3).Phase);
         Assert.Throws<ArgumentException>(() => new StitchTimeline(document, [StitchPhase.Cover]));
+
+        var player = new StitchPlayer(tagged);
+        player.SeekStitch(1);
+        Assert.Equal(StitchPhase.Underlay, player.Frame.Position.Phase);
+        player.SeekCommandCount(3);
+        Assert.Equal(StitchPhase.Unknown, player.Frame.Position.Phase);
+        player.SeekStitch(2);
+        Assert.Equal(StitchPhase.Cover, player.Frame.Position.Phase);
+    }
+
+    [Fact]
+    public void PlaybackFrameUsesTheOrderedDocumentClockAcrossEventsAndSpeedChanges()
+    {
+        var player = new StitchPlayer(new(CreateTape())) { StitchesPerMinute = 120 };
+        Assert.Equal(1, player.Frame.ActiveStop?.Number);
+        Assert.Equal(TimeSpan.Zero, player.Frame.CurrentDuration);
+        Assert.Equal(TimeSpan.FromSeconds(4.5), player.Frame.TotalDuration);
+
+        player.SeekCommandCount(3);
+        Assert.Equal(StitchCommand.Trim, player.Frame.Position.LastCommand);
+        Assert.Equal(TimeSpan.FromSeconds(1.5), player.Frame.CurrentDuration);
+        player.SeekCommandCount(4);
+        Assert.Equal(StitchCommand.Jump, player.Frame.Position.LastCommand);
+        Assert.Equal(1, player.Frame.Position.StitchCount);
+        Assert.Equal(TimeSpan.FromSeconds(2), player.Frame.CurrentDuration);
+
+        player.Play();
+        Assert.True(player.Advance(TimeSpan.FromHours(1)));
+        Assert.Equal(StitchCommand.Stop, player.Frame.Position.LastCommand);
+        Assert.Equal(1, player.Frame.ActiveStop?.Number);
+        Assert.Equal(TimeSpan.FromSeconds(3), player.Frame.CurrentDuration);
+        Assert.False(player.IsPlaying);
+        Assert.False(player.Advance(TimeSpan.FromHours(1)));
+        Assert.Equal(TimeSpan.FromSeconds(3), player.Frame.CurrentDuration);
+
+        player.StitchesPerMinute = 240;
+        Assert.Equal(TimeSpan.FromSeconds(1.5), player.Frame.CurrentDuration);
+        Assert.Equal(TimeSpan.FromSeconds(2.25), player.Frame.TotalDuration);
+        player.Play();
+        Assert.True(player.Advance(TimeSpan.FromMilliseconds(250)));
+        Assert.Equal(StitchCommand.NeedleSet, player.Frame.Position.LastCommand);
+        Assert.Equal(2, player.Frame.ActiveStop?.Number);
+        Assert.Equal("#3161CF", player.Frame.ActiveStop?.DisplayRgb);
+        Assert.Equal(TimeSpan.FromSeconds(1.75), player.Frame.CurrentDuration);
+        player.SeekCommandCount(player.Timeline.CommandCount);
+        Assert.Equal(player.Frame.TotalDuration, player.Frame.CurrentDuration);
+    }
+
+    [Fact]
+    public void ColorChangesUseStopOrderEvenWhenMultipleStopsReferenceOneUnassignedThread()
+    {
+        string[] expected = ["#2563EB", "#DC2626", "#16A34A", "#D97706", "#7C3AED", "#0891B2", "#DB2777", "#4F46E5", "#2563EB"];
+        EmbroideryThread thread = new(null);
+        var document = new EmbroideryDocument(DocumentMode.IndustrialStitch, SourceFormat.Dst)
+        {
+            Threads = [thread],
+            Blocks = expected.Select((_, index) => new StitchBlock(0,
+                index == 0 ? [new(0, 0, StitchCommand.Jump)] : [new(0, 0, StitchCommand.ColorChange)])).ToArray()
+        };
+        DocumentEdits.Validate(document);
+        var player = new StitchPlayer(new(document));
+        Assert.Equal(expected, player.Timeline.Stops.Select(stop => stop.DisplayRgb));
+        Assert.All(player.Timeline.Stops, stop => Assert.True(stop.IsTemporary));
+
+        player.SeekCommandCount(2);
+        Assert.Equal(StitchCommand.ColorChange, player.Frame.Position.LastCommand);
+        Assert.Equal(2, player.Frame.ActiveStop?.Number);
+        Assert.Equal(0, player.Frame.ActiveStop?.ThreadIndex);
+        Assert.Equal("#DC2626", player.Frame.ActiveStop?.DisplayRgb);
+        Assert.Equal(0, player.Frame.Position.StitchCount);
+        player.StepColor(1);
+        Assert.Equal("#16A34A", player.Frame.ActiveStop?.DisplayRgb);
+        Assert.Null(thread.Rgb);
+        Assert.Null(thread.DisplayRgb);
     }
 
     [Fact]
@@ -105,6 +179,8 @@ public sealed class DesktopRenderPlaybackTests
         player.StepColor(1);
         Assert.False(player.IsPlaying);
         AssertPosition(player, 0, 0, default, null);
+        Assert.Null(player.Frame.ActiveStop);
+        Assert.Equal(TimeSpan.Zero, player.Frame.TotalDuration);
     }
 
     private static EmbroideryDocument CreateTape()

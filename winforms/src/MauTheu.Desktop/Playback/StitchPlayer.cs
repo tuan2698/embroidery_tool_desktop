@@ -1,12 +1,15 @@
-using MauTheu.Domain;
-
 namespace MauTheu.Desktop.Playback;
+
+/// <summary>The cursor, active color stop, and document time at the selected simulation pace.</summary>
+public readonly record struct PlaybackFrame(PlaybackPosition Position, PlaybackStop? ActiveStop,
+    TimeSpan CurrentDuration, TimeSpan TotalDuration);
 
 /// <summary>Advances playback on the caller's clock. The tape remains immutable.</summary>
 public sealed class StitchPlayer
 {
     private double commandCredit;
     private double stitchesPerMinute = 750;
+    private int? nextPauseCommand;
 
     public StitchPlayer(StitchTimeline timeline)
     {
@@ -18,6 +21,9 @@ public sealed class StitchPlayer
     public StitchTimeline Timeline { get; }
     public PlaybackPosition Position { get; private set; }
     public bool IsPlaying { get; private set; }
+    public PlaybackFrame Frame => new(Position,
+        Timeline.Stops.IsEmpty ? null : Timeline.Stops[Position.BlockIndex ?? 0],
+        DurationAt(Position.CommandCount), DurationAt(Timeline.CommandCount));
 
     /// <summary>Nominal machine pace. Each recorded action is shown for one beat.</summary>
     public double StitchesPerMinute
@@ -33,8 +39,9 @@ public sealed class StitchPlayer
 
     public void Play()
     {
-        if (Position.CommandCount < Timeline.CommandCount)
-            IsPlaying = true;
+        if (IsPlaying || Position.CommandCount >= Timeline.CommandCount) return;
+        nextPauseCommand = Timeline.NextPauseAfter(Position.CommandCount);
+        IsPlaying = true;
     }
 
     public void Pause()
@@ -85,10 +92,9 @@ public sealed class StitchPlayer
         commandCredit += elapsed.TotalMinutes * stitchesPerMinute;
         int start = Position.CommandCount;
         int target = start + (int)Math.Min(Timeline.CommandCount - start, Math.Floor(commandCredit));
-        for (int index = start; index < target; index++)
+        if (nextPauseCommand is { } pause && pause <= target)
         {
-            if (Timeline.Commands[index].Command != StitchCommand.Stop) continue;
-            Position = Timeline.AtCommand(index + 1);
+            Position = Timeline.AtCommand(pause);
             Pause();
             return true;
         }
@@ -96,5 +102,12 @@ public sealed class StitchPlayer
         Position = Timeline.AtCommand(target);
         if (target == Timeline.CommandCount) Pause();
         return target != start;
+    }
+
+    private TimeSpan DurationAt(int commandCount)
+    {
+        if (commandCount == 0) return TimeSpan.Zero;
+        double ticks = commandCount * (TimeSpan.TicksPerMinute / stitchesPerMinute);
+        return ticks >= long.MaxValue ? TimeSpan.MaxValue : TimeSpan.FromTicks((long)Math.Round(ticks));
     }
 }

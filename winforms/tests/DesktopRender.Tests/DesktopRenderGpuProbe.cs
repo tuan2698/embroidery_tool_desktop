@@ -14,7 +14,7 @@ using SkiaSharp;
 namespace DesktopRender.Tests;
 
 // Run with dotnet run -c Release --project winforms/tests/DesktopRender.Tests -- --gpu-probe.
-// This is an opt-in, visible native-window probe. dotnet test only runs the independent raster and timeline tests.
+// This is an opt-in, visible native-window probe. dotnet test runs the independent functional tests.
 internal sealed class DesktopRenderGpuProbe : Application
 {
     private const int Rows = 180;
@@ -82,7 +82,7 @@ internal sealed class DesktopRenderGpuProbe : Application
         TimeSpan previous = TimeSpan.Zero;
         SKRect canvasBounds = SKRect.Create((float)canvas.Bounds.Width, (float)canvas.Bounds.Height);
         SKRect world = canvas.Scene!.Bounds;
-        canvas.InspectFrame = (surface, matrix, viewport) => VerifyThreadPixel(surface, matrix, viewport, world, canvasBounds, start);
+        canvas.InspectFrame = (surface, matrix, viewport) => VerifyThreadPixels(surface, matrix, viewport, world, canvasBounds, start);
 
         void Tick(TimeSpan _)
         {
@@ -104,7 +104,8 @@ internal sealed class DesktopRenderGpuProbe : Application
                     player.Play();
                 }
                 player.Advance(now - previous);
-                canvas.PlaybackCommandCount = player.Position.CommandCount;
+                PlaybackFrame frame = player.Frame;
+                canvas.PlaybackCommandCount = frame.Position.CommandCount;
             }
             else if (seconds >= PlaybackEnd + 0.3)
             {
@@ -112,7 +113,7 @@ internal sealed class DesktopRenderGpuProbe : Application
                 bool pan = Summarize("pan+zoom", samples, start, PanStart, PanEnd, playback: false, timeline);
                 bool playback = Summarize("playback", samples, start, PlaybackStart, PlaybackEnd, playback: true, timeline);
                 bool visible = Volatile.Read(ref sampleVerified) != 0;
-                if (!visible) Console.Error.WriteLine("The expected synthetic thread pixel could not be read from the GPU surface.");
+                if (!visible) Console.Error.WriteLine("The expected fallback and known thread pixels could not be read from the GPU surface.");
                 desktop.Shutdown(pan && playback && visible && sewn >= 30_000 ? 0 : 2);
                 return;
             }
@@ -122,21 +123,27 @@ internal sealed class DesktopRenderGpuProbe : Application
         window.RequestAnimationFrame(Tick);
     }
 
-    private void VerifyThreadPixel(SKSurface surface, SKMatrix matrix, CanvasViewport viewport, SKRect world, SKRect client, long start)
+    private void VerifyThreadPixels(SKSurface surface, SKMatrix matrix, CanvasViewport viewport, SKRect world, SKRect client, long start)
     {
         if (Volatile.Read(ref sampleVerified) != 0 || Stopwatch.GetElapsedTime(start).TotalSeconds is < 1 or >= 2.8) return;
         CanvasTransform transform = CanvasTransform.Create(world, client, viewport);
-        const float row74Y = (74 - (Rows - 1) / 2f) * 0.62f;
-        SKPoint point = matrix.MapPoint(transform.Origin.X, transform.Origin.Y + transform.Scale * row74Y);
         using var pixels = new SKBitmap(5, 5);
-        if (!surface.ReadPixels(pixels.Info, pixels.GetPixels(), pixels.RowBytes, (int)point.X - 2, (int)point.Y - 2)) return;
-        foreach (SKColor pixel in pixels.Pixels)
+        SKColor? blue = ReadThread(26, pixel => pixel.Blue > pixel.Red + 55 && pixel.Blue > pixel.Green + 50);
+        SKColor? red = ReadThread(46, pixel => pixel.Red > pixel.Green + 65 && pixel.Red > pixel.Blue + 65);
+        SKColor? yellow = ReadThread(74, pixel => pixel.Red > pixel.Blue + 35 && pixel.Green > pixel.Blue + 15);
+        if (blue is null || red is null || yellow is null) return;
+        Volatile.Write(ref sampleVerified, 1);
+        Console.WriteLine($"GPU warmup samples: fallback blue {blue}, fallback red {red}, assigned yellow {yellow}");
+
+        SKColor? ReadThread(int row, Func<SKColor, bool> matches)
         {
-            if (pixel.Red <= pixel.Blue + 35 || pixel.Green <= pixel.Blue + 15) continue;
-            Volatile.Write(ref sampleVerified, 1);
-            Console.WriteLine(string.Create(MetricCulture,
-                $"GPU warmup sample: yellow synthetic thread pixel {pixel} at ({point.X:F1}, {point.Y:F1})"));
-            break;
+            float y = (row - (Rows - 1) / 2f) * 0.62f;
+            SKPoint point = matrix.MapPoint(transform.Origin.X, transform.Origin.Y + transform.Scale * y);
+            if (!surface.ReadPixels(pixels.Info, pixels.GetPixels(), pixels.RowBytes, (int)point.X - 2, (int)point.Y - 2))
+                return null;
+            foreach (SKColor pixel in pixels.Pixels)
+                if (matches(pixel)) return pixel;
+            return null;
         }
     }
 
@@ -173,8 +180,12 @@ internal sealed class DesktopRenderGpuProbe : Application
     private static EmbroideryDocument CreateSample()
     {
         const int rowsPerColor = 30;
-        string[] palette = ["#206E81", "#488C96", "#DDA052", "#B15657", "#7562A3", "#30667B"];
-        EmbroideryThread[] threads = palette.Select(rgb => new EmbroideryThread(rgb, ThreadColorOrigin.Assigned)).ToArray();
+        EmbroideryThread[] threads =
+        [
+            new(null), new(null), new("#DDA052", ThreadColorOrigin.Assigned, DisplayRgb: "#35AA80"),
+            new("#B15657", ThreadColorOrigin.Assigned), new("#7562A3", ThreadColorOrigin.Assigned),
+            new("#30667B", ThreadColorOrigin.Assigned)
+        ];
         var blocks = new List<StitchBlock>(threads.Length);
         StitchPosition needle = default;
         for (int stage = 0; stage < threads.Length; stage++)
@@ -196,7 +207,7 @@ internal sealed class DesktopRenderGpuProbe : Application
             if (stage == threads.Length - 1) commands.Add(new(needle.XMm, needle.YMm, StitchCommand.End));
             blocks.Add(new(stage, commands, entry));
         }
-        EmbroideryDocument document = new(DocumentMode.ColoredStitch, SourceFormat.Pes) { Threads = threads, Blocks = blocks };
+        EmbroideryDocument document = new(DocumentMode.IndustrialStitch, SourceFormat.Dst) { Threads = threads, Blocks = blocks };
         DocumentEdits.Validate(document);
         return document;
     }
