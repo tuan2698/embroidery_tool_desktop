@@ -43,6 +43,7 @@ internal sealed partial class MainForm : Form
     private PreviewFailure? artworkFailure;
     private PreviewFailure? analysisFailure;
     private DrawIssue transferIssue;
+    private int exportDiagnosticCount;
     private string? exportedFileName;
     private string? selectedArtworkMessage;
 
@@ -258,6 +259,7 @@ internal sealed partial class MainForm : Form
         regionSettings.Clear();
         artworkFailure = analysisFailure = null;
         transferIssue = DrawIssue.None;
+        exportDiagnosticCount = 0;
         inputErrorKey = null;
         setup.SetArtwork(path);
         preview.ResetArtwork();
@@ -309,6 +311,7 @@ internal sealed partial class MainForm : Form
         reviewedDrawing = null;
         analysisFailure = null;
         transferIssue = DrawIssue.None;
+        exportDiagnosticCount = 0;
         inputErrorKey = null;
         preview.MarkStale();
         statusKey = artworkPath is null ? "Welcome" : "Ready";
@@ -341,6 +344,7 @@ internal sealed partial class MainForm : Form
         preview.MarkStale();
         analysisFailure = null;
         transferIssue = DrawIssue.None;
+        exportDiagnosticCount = 0;
         inputErrorKey = null;
         statusKey = "Analyzing";
         UpdateControls();
@@ -440,6 +444,7 @@ internal sealed partial class MainForm : Form
         preview.SetPlan(plan);
         preview.SelectRegion(id, showPlan: true);
         transferIssue = DrawIssue.None;
+        exportDiagnosticCount = 0;
         statusKey = "RegionSettingsApplied";
         UpdateFeedback();
     }
@@ -486,6 +491,7 @@ internal sealed partial class MainForm : Form
         if (!outlines && !extension.Equals(".pes", StringComparison.OrdinalIgnoreCase))
         {
             transferIssue = DrawIssue.None;
+        exportDiagnosticCount = 0;
             statusKey = peDesign ? "ExportPeExtension" : "ExportExtension";
             UpdateFeedback();
             return;
@@ -504,6 +510,7 @@ internal sealed partial class MainForm : Form
         pesOperation = operation;
         exporting = true;
         transferIssue = DrawIssue.None;
+        exportDiagnosticCount = 0;
         analysisFailure = null;
         inputErrorKey = null;
         statusKey = "Analyzing";
@@ -565,6 +572,7 @@ internal sealed partial class MainForm : Form
         CancellationToken token = operation.Token;
         analysisFailure = null;
         transferIssue = DrawIssue.None;
+        exportDiagnosticCount = 0;
         inputErrorKey = null;
         statusKey = exporting ? "ExportPreparing" : "DrawPreparing";
         UpdateControls();
@@ -594,6 +602,7 @@ internal sealed partial class MainForm : Form
                 transferIssue = output.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : output.Issue;
                 return;
             }
+            exportDiagnosticCount = output.ExportDiagnostics.Count;
             if (outputPath is not null)
             {
                 transferIssue = SavePes(pes, outputPath, overwrite);
@@ -717,12 +726,14 @@ internal sealed partial class MainForm : Form
             "ExportSaved" or "ExportPeSaved" => Ui.Format(statusKey, exportedFileName ?? ""),
             _ => Ui.Text(statusKey)
         };
+        if (exportDiagnosticCount > 0 && statusKey is "ExportSaved" or "DrawImported")
+            statusText = $"{statusText} {Ui.Format("PesExportDiagnosticsNotice", exportDiagnosticCount)}";
         string status = transferIssue != DrawIssue.None
             ? Ui.Format(transferIssue == DrawIssue.TargetWindow ? "DrawTargetUnavailable" : "DrawIssue" + transferIssue,
                 Ui.Target(setup.Target))
             : operationFailure ? Ui.Failure(failure!)
             : analysis is null && (imageFailure || widthFailure) ? "" : statusText;
-        setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None
+        setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None || exportDiagnosticCount > 0
             || statusKey is "AnalysisTimeout" or "DrawTransferTimeout" or "ExportExtension" or "ExportPeExtension" or "ExportPeFailure");
         preview.SetSourceMessage(selectedArtworkMessage ?? "EmptyCanvas");
     }

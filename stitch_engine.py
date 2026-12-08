@@ -18,7 +18,8 @@ import numpy as np
 
 from artwork_import import (MAX_FILE_BYTES, ArtworkError, decode_pixels, decode_source,
                             rasterize_svg, read_svg_document)
-from mau_theu import MAX_REGIONS, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError, extract_regions, segment_colors
+from mau_theu import (MAX_REGIONS, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError,
+                      extract_regions, measure_region, segment_colors)
 
 
 MAX_COLOR_CLUSTERS = 12
@@ -913,6 +914,87 @@ def _merge_lossy_fringes(image, labels):
     return changed
 
 
+def _recover_compact_details(image, color_map, regions, width_mm, min_area_mm2):
+    """Protect enclosed high-contrast compact details (e.g. eyes/dots) just below 0.24 mm^2 at small widths.
+
+    Does not globally lower min_area_mm2 and skips isolated exterior specks or low-contrast speckles.
+    """
+    if len(regions) >= MAX_REGIONS or min_area_mm2 <= 0.12:
+        return
+    fg = (color_map >= 0).astype(np.uint8)
+    _, _, artwork_width, _ = cv2.boundingRect(fg)
+    if artwork_width <= 0:
+        return
+    scale = width_mm / artwork_width
+    min_area_px = max(3, math.ceil(min_area_mm2 / scale ** 2))
+    existing = {(r["color_index"], r["box"]) for r in regions}
+    added = []
+    kernel3 = np.ones((3, 3), np.uint8)
+
+    for color_index in range(int(color_map.max()) + 1):
+        color_mask = (color_map == color_index).astype(np.uint8)
+        if not color_mask.any():
+            continue
+        bgr = tuple(int(channel) for channel in np.median(image[color_mask > 0, :3], axis=0))
+        _, components, stats, centroids = cv2.connectedComponentsWithStats(color_mask, connectivity=8)
+        areas_px = stats[:, cv2.CC_STAT_AREA]
+        areas_mm = areas_px * scale ** 2
+        widths_mm = stats[:, cv2.CC_STAT_WIDTH] * scale
+        heights_mm = stats[:, cv2.CC_STAT_HEIGHT] * scale
+        densities = areas_px / np.maximum(stats[:, cv2.CC_STAT_WIDTH] * stats[:, cv2.CC_STAT_HEIGHT], 1)
+        candidates = np.flatnonzero(
+            (areas_px >= 4) & (areas_px < min_area_px)
+            & (areas_mm >= 0.12) & (areas_mm < min_area_mm2)
+            & (np.minimum(widths_mm, heights_mm) >= 0.35)
+            & (np.maximum(widths_mm, heights_mm) >= 0.40)
+            & (densities >= 0.45)
+        )
+        for index in candidates:
+            if index == 0:
+                continue
+            x, y, w, h, _ = stats[index]
+            box = (int(x), int(y), int(w), int(h))
+            if (color_index, box) in existing:
+                continue
+            rows = slice(max(y - 1, 0), y + h + 1)
+            cols = slice(max(x - 1, 0), x + w + 1)
+            local = (components[rows, cols] == index).astype(np.uint8)
+            ring = (cv2.dilate(local, kernel3) != 0) & (local == 0)
+            ring_total = int(np.count_nonzero(ring))
+            if ring_total == 0:
+                continue
+            adjacent_fg = ring & (color_map[rows, cols] >= 0)
+            fg_count = int(np.count_nonzero(adjacent_fg))
+            # Require majority contact with surrounding foreground so isolated background specks stay filtered.
+            if fg_count < 0.60 * ring_total:
+                continue
+            neighbor_bgr = np.median(image[rows, cols, :3][adjacent_fg], axis=0)
+            if float(np.linalg.norm(neighbor_bgr - np.asarray(bgr, dtype=np.float32))) < 75.0:
+                continue
+            mask = (components[y:y + h, x:x + w] == index).astype(np.uint8)
+            features, distance = measure_region(mask, scale)
+            candidates_y, candidates_x = np.where(distance >= 0.8 * distance.max())
+            center_x, center_y = centroids[index]
+            closest = int(np.argmin((candidates_x + x - center_x) ** 2 + (candidates_y + y - center_y) ** 2))
+            added.append({
+                "box": box,
+                "anchor": (int(x + candidates_x[closest]), int(y + candidates_y[closest])),
+                "features": features,
+                "mask": mask,
+                "color_index": color_index,
+                "bgr": bgr,
+            })
+            existing.add((color_index, box))
+            if len(regions) + len(added) >= MAX_REGIONS:
+                break
+        if len(regions) + len(added) >= MAX_REGIONS:
+            break
+
+    if added:
+        regions.extend(added)
+        regions.sort(key=lambda region: (region["box"][1], region["box"][0]))
+
+
 def artwork_regions(args):
     suffix = args.image.suffix.lower()
     document = _svg_document(args.image) if suffix == ".svg" else None
@@ -938,12 +1020,16 @@ def artwork_regions(args):
     try:
         _, regions = extract_regions(options, image, color_map=color_map, recover_thin=recover_thin,
                                      complexity_area_px=3 if raster else None)
+        if recover_thin:
+            _recover_compact_details(image, color_map, regions, args.width_mm, args.min_area_mm2)
     except TooManyRegionsError:
         if raster:
             compact = compact_color_map(image, color_count, background_color=background_color)
             if compact is not None:
                 try:
                     _, regions = extract_regions(options, image, color_map=compact, recover_thin=recover_thin)
+                    if recover_thin:
+                        _recover_compact_details(image, compact, regions, args.width_mm, args.min_area_mm2)
                     for region in regions:
                         region["compact"] = True
                     return image, regions, len({r["color_index"] for r in regions}), True

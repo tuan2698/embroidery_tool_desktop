@@ -31,13 +31,18 @@ public enum DrawIssue
     RunnerUnavailable, WindowsRequired, CalibrationMissing, CalibrationMismatch, ColorMissing,
     TargetWindow, FocusLost, WindowMoved, HotkeysBusy, InputBlocked, PositionBlocked,
     ConfirmationTimeout, AutomationFailed, PesUnavailable, ImportUnavailable, TransferNotConfirmed,
-    PesPresetMismatch, PesEmptyTatami, PesSaveFailed, PesRegionSettingsMismatch, PesEmptyEditedRegion
+    PesPresetMismatch, PesEmptyTatami, PesSaveFailed, PesRegionSettingsMismatch, PesEmptyEditedRegion,
+    PesNoValidStitches
 }
+
+public sealed record ExportDiagnostic(string Code, int Region, string Color, string Stitch,
+    string? EffectiveStitch, string Reason, string Action);
 
 public sealed record DrawUpdate(DrawStage Stage, int Completed = 0, int Region = 0, bool Partial = false,
     DrawIssue Issue = DrawIssue.None, string? Color = null, bool IsRunColor = false, decimal? TatamiRowSpacingMm = null)
 {
     public int EditedRegionCount { get; init; }
+    public IReadOnlyList<ExportDiagnostic> ExportDiagnostics { get; init; } = [];
 }
 
 public interface IDrawingEngine

@@ -409,7 +409,8 @@ def satin_route(mask, scale, *, occupied=None, offset=(0, 0), bounds=None, min_w
     return route if not any(graph.values()) else ()
 
 
-def join_covered_fills(regions, size, scale, border, model, border_owner=None):
+def join_covered_fills(regions, size, scale, border, model, border_owner=None, border_region_owner=None,
+                       base_owner=None):
     """Join broad fills through short corridors that the final satin will cover."""
     maximum_gap = 4.0 / scale
     for base in sorted(regions.copy(), key=lambda r: -r["features"][0]):
@@ -446,12 +447,21 @@ def join_covered_fills(regions, size, scale, border, model, border_owner=None):
                 canvas |= bridge
                 canvas[y:y+h, x:x+w] |= other["mask"]
                 other["absorbed"] = True
+                if base_owner is not None and "_uid" in other and "_uid" in base:
+                    base_owner[base_owner == other["_uid"]] = base["_uid"]
                 under = set(base.get("under_borders", ())) | set(other.get("under_borders", ()))
                 if border_owner is not None:
                     owners = np.unique(border_owner[bridge != 0])
                     under |= {int(o) for o in owners if int(o) >= 0 and int(o) != base["color_index"]}
                 if under:
                     base["under_borders"] = under
+                under_uids = set(base.get("under_border_uids", ())) | set(other.get("under_border_uids", ()))
+                if border_region_owner is not None:
+                    reg_owners = np.unique(border_region_owner[bridge != 0])
+                    base_uid = base.get("_uid")
+                    under_uids |= {int(o) for o in reg_owners if int(o) >= 0 and int(o) != base_uid}
+                if under_uids:
+                    base["under_border_uids"] = under_uids
                 candidates = [r for r in candidates if r is not other]
                 joined = True
                 break
@@ -462,7 +472,10 @@ def join_covered_fills(regions, size, scale, border, model, border_owner=None):
     regions[:] = [r for r in regions if not r.get("absorbed")]
 
 
-def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam_overlap_mm=0.45):
+def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam_overlap_mm=0.45,
+                    base_owner=None):
+    for idx, region in enumerate(regions):
+        region.setdefault("_uid", idx)
     candidates = []
     occupied = np.zeros(size, np.uint8)
     minimum_typical = 0.22 if small and pes else 0.35
@@ -485,6 +498,7 @@ def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam
         occupied[y:y+h, x:x+w] |= region["mask"]
     border = np.zeros(size, np.uint8)
     border_owner = np.full(size, -1, np.int32)
+    border_region_owner = np.full(size, -1, np.int32)
     for region in candidates:
         x, y, w, h = region["box"]
         length = region["features"][3]
@@ -499,6 +513,7 @@ def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam
             m = region["mask"] != 0
             border[y:y+h, x:x+w][m] = 1
             border_owner[y:y+h, x:x+w][m] = region["color_index"]
+            border_region_owner[y:y+h, x:x+w][m] = region["_uid"]
     if not border.any():
         return
     # Grow fills only beneath a planned satin border, preserving the exterior and holes.
@@ -519,12 +534,17 @@ def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam
             under = {int(o) for o in owners if int(o) >= 0 and int(o) != region["color_index"]}
             if under:
                 region["under_borders"] = region.get("under_borders", set()) | under
+            reg_owners = np.unique(border_region_owner[top:bottom, left:right][grown != 0])
+            under_uids = {int(o) for o in reg_owners if int(o) >= 0 and int(o) != region["_uid"]}
+            if under_uids:
+                region["under_border_uids"] = region.get("under_border_uids", set()) | under_uids
         mask |= grown
         dx, dy, nw, nh = cv2.boundingRect(mask)
         if nw > 0 and nh > 0:
             region.update(mask=mask[dy:dy+nh, dx:dx+nw], box=(left+dx, top+dy, nw, nh))
     if pes or any(r.get("compact") for r in regions):
-        join_covered_fills(regions, size, scale, border, model, border_owner=border_owner)
+        join_covered_fills(regions, size, scale, border, model, border_owner=border_owner,
+                           border_region_owner=border_region_owner, base_owner=base_owner)
 
 
 def smooth_fill_seams(regions, size, scale):
@@ -570,6 +590,306 @@ def smooth_fill_seams(regions, size, scale):
             region.update(mask=mask[dy:dy+h, dx:dx+w], box=(left+dx, top+dy, w, h))
         kept.append(region)
     regions[:] = kept
+
+
+def _region_owner_map(regions, size):
+    """Map each foreground raster pixel to its owning region _uid before dilation."""
+    owner = np.full(size, -1, np.int32)
+    for idx, region in enumerate(regions):
+        uid = region.setdefault("_uid", idx)
+        x, y, w, h = region["box"]
+        owner[y:y+h, x:x+w][region["mask"] != 0] = uid
+    return owner
+
+
+def _is_run_finishing_border(region):
+    """Distinguish true RUN finishing strokes/outlines from compact dots or tiny seam slivers."""
+    if region.get("fine_line"):
+        return True
+    if len(region["features"]) < 6:
+        return True
+    area, _, wide, length, _, density = region["features"]
+    # Compact solid dots (e.g., round eye highlights) are fills, not finishing outlines.
+    if density >= 0.52 and length < 2.2 * max(wide, 1e-6):
+        return False
+    # Tiny seam slivers (< 1.2 mm^2 and < 2.0 mm long) along adjacent fills are not finishing outlines.
+    if area < 1.2 and length < 2.0:
+        return False
+    return True
+
+
+def _is_thin_border_geometry(region, scale, stitch="SATIN"):
+    """Detect thin outline/ring borders that shrank below prepare_borders thresholds."""
+    if stitch == "TATAMI" or len(region["features"]) < 6:
+        return False
+    _, typical, wide, length, _, density = region["features"]
+    if wide > 3.0 or density > 0.44 or typical > 1.2:
+        return False
+    if wide > 0.14 * max(length, 1e-6):
+        return False
+    if length >= 5.0 * max(wide, 1e-6):
+        return True
+    families = contours_of(region["mask"])
+    return any(cv2.contourArea(hole) * scale ** 2 > 0.08 for _, holes in families for hole in holes)
+
+
+def _collect_region_layer_edges(regions, region_stitches, size, scale, *, base_owner=None, is_letter_route=None,
+                                is_short_run_dot=None):
+    """Build per-region fill-before-border precedence edges from real geometric contact or overlap."""
+    for idx, region in enumerate(regions):
+        region.setdefault("_uid", idx)
+    uid_to_idx = {r["_uid"]: idx for idx, r in enumerate(regions)}
+    before_edges = {r["_uid"]: set() for r in regions}
+
+    is_border = []
+    is_thin_only = []
+    is_fill = []
+    for idx, (region, stitch) in enumerate(zip(regions, region_stitches)):
+        has_route = "route" in region
+        has_letter = bool(is_letter_route[idx]) if is_letter_route is not None else False
+        short_dot = bool(is_short_run_dot[idx]) if is_short_run_dot is not None else False
+        is_run = (stitch == "RUN" or bool(region.get("fine_line"))) and _is_run_finishing_border(region)
+        thin_geom = (not has_route and not has_letter and not is_run and not short_dot
+                     and _is_thin_border_geometry(region, scale, stitch))
+        border_flag = has_route or has_letter or is_run or thin_geom
+        is_border.append(border_flag)
+        is_thin_only.append(thin_geom)
+        is_fill.append(not border_flag and not short_dot and stitch != "RUN" and not region.get("fine_line"))
+
+    # 1. Explicit tuck edges recorded during prepare_borders and join_covered_fills.
+    for f_idx, region in enumerate(regions):
+        if not is_fill[f_idx]:
+            continue
+        f_uid = region["_uid"]
+        for b_uid in region.get("under_border_uids", ()):
+            if b_uid in uid_to_idx and b_uid != f_uid:
+                before_edges[f_uid].add(b_uid)
+
+    # 2. Direct geometric contact or mask overlap between fill regions and finishing borders.
+    owner = base_owner if base_owner is not None else _region_owner_map(regions, size)
+    kernel3 = np.ones((3, 3), np.uint8)
+    fill_indices = [idx for idx, fill_flag in enumerate(is_fill) if fill_flag]
+    height, width = size
+
+    for b_idx, border_flag in enumerate(is_border):
+        if not border_flag:
+            continue
+        b_reg = regions[b_idx]
+        b_uid = b_reg["_uid"]
+        bx, by, bw, bh = b_reg["box"]
+        left, top = max(0, bx - 1), max(0, by - 1)
+        right, bottom = min(width, bx + bw + 1), min(height, by + bh + 1)
+        win_owner = owner[top:bottom, left:right]
+        b_orig = (win_owner == b_uid).astype(np.uint8)
+        if not b_orig.any():
+            b_orig = np.zeros((bottom - top, right - left), np.uint8)
+            b_orig[by - top:by - top + bh, bx - left:bx - left + bw] = (b_reg["mask"] != 0).astype(np.uint8)
+        b_px_count = int(np.count_nonzero(b_orig))
+        min_contact = 1 if b_px_count < 25 else 2
+        touch_zone = (cv2.dilate(b_orig, kernel3) != 0) & (b_orig == 0)
+        touching_uids = win_owner[touch_zone]
+        touching_uids = touching_uids[(touching_uids >= 0) & (touching_uids != b_uid)]
+        if len(touching_uids):
+            uniq, counts = np.unique(touching_uids, return_counts=True)
+            for f_uid_raw, count in zip(uniq, counts):
+                f_uid = int(f_uid_raw)
+                f_idx = uid_to_idx.get(f_uid)
+                if f_idx is None or not is_fill[f_idx] or int(count) < min_contact:
+                    continue
+                if is_thin_only[b_idx]:
+                    if not (regions[f_idx]["features"][0] > b_reg["features"][0]
+                            or region_stitches[f_idx] == "TATAMI"):
+                        continue
+                before_edges[f_uid].add(b_uid)
+
+        # Also check current mask overlap (e.g. after dilation/tucking).
+        for f_idx in fill_indices:
+            f_reg = regions[f_idx]
+            f_uid = f_reg["_uid"]
+            if b_uid in before_edges[f_uid]:
+                continue
+            fx, fy, fw, fh = f_reg["box"]
+            ix0, iy0 = max(bx, fx), max(by, fy)
+            ix1, iy1 = min(bx + bw, fx + fw), min(by + bh, fy + fh)
+            if ix0 >= ix1 or iy0 >= iy1:
+                continue
+            b_sub = b_reg["mask"][iy0 - by:iy1 - by, ix0 - bx:ix1 - bx]
+            f_sub = f_reg["mask"][iy0 - fy:iy1 - fy, ix0 - fx:ix1 - fx]
+            if np.any((b_sub != 0) & (f_sub != 0)):
+                if is_thin_only[b_idx]:
+                    if not (f_reg["features"][0] > b_reg["features"][0]
+                            or region_stitches[f_idx] == "TATAMI"):
+                        continue
+                before_edges[f_uid].add(b_uid)
+
+    return before_edges, is_border
+
+
+def _order_objects(uids, item_color, item_tier, color_priority_fn, before_edges):
+    """Order objects in contiguous color batches while honoring per-object precedence edges.
+
+    Preserves single-block-per-color grouping whenever acyclic; permits same-color A->B->A
+    only when required by mutual cross-color object precedence constraints.
+    """
+    uid_set = set(uids)
+    outgoing = {u: set() for u in uids}
+    indegree = {u: 0 for u in uids}
+    ext_indegree = {u: 0 for u in uids}
+    for src, dsts in before_edges.items():
+        if src not in uid_set:
+            continue
+        src_color = item_color[src]
+        for dst in dsts:
+            if dst in uid_set and dst != src and dst not in outgoing[src]:
+                outgoing[src].add(dst)
+                indegree[dst] += 1
+                if item_color[dst] != src_color:
+                    ext_indegree[dst] += 1
+
+    remaining = set(uids)
+    remaining_by_color = {}
+    for u in uids:
+        remaining_by_color.setdefault(item_color[u], set()).add(u)
+    ready = {u for u in uids if indegree[u] == 0}
+    color_keys = {c: color_priority_fn(c) for c in remaining_by_color}
+
+    def place(u):
+        remaining.remove(u)
+        ready.discard(u)
+        c_u = item_color[u]
+        remaining_by_color[c_u].remove(u)
+        if not remaining_by_color[c_u]:
+            del remaining_by_color[c_u]
+        for nxt in outgoing[u]:
+            if nxt not in remaining:
+                continue
+            indegree[nxt] = max(0, indegree[nxt] - 1)
+            if item_color[nxt] != c_u:
+                ext_indegree[nxt] = max(0, ext_indegree[nxt] - 1)
+            if indegree[nxt] == 0:
+                ready.add(nxt)
+
+    batches = []
+    while remaining:
+        if not ready:
+            fallback = min(remaining, key=lambda u: (item_tier[u], color_keys[item_color[u]], u))
+            indegree[fallback] = 0
+            ext_indegree[fallback] = 0
+            ready.add(fallback)
+        ready_colors = {item_color[u] for u in ready}
+        unblocked = [c for c in ready_colors
+                     if all(ext_indegree[v] == 0 for v in remaining_by_color[c])]
+        if unblocked:
+            chosen_color = min(unblocked, key=lambda c: color_keys[c])
+            splitting = False
+        else:
+            def split_key(c):
+                c_ready = [u for u in ready if item_color[u] == c]
+                min_tier = min(item_tier[u] for u in c_ready)
+                unblocks_other = any(
+                    any(item_color[nxt] != c and nxt in remaining for nxt in outgoing[u])
+                    for u in c_ready
+                )
+                return (0 if unblocks_other else 1, min_tier, color_keys[c])
+            chosen_color = min(ready_colors, key=split_key)
+            splitting = True
+
+        batch = []
+        while True:
+            c_ready = [u for u in ready if item_color[u] == chosen_color]
+            if not c_ready:
+                break
+            if splitting and any(ext_indegree[v] > 0 for v in remaining_by_color.get(chosen_color, ())):
+                # While splitting color A (A->B->A), drain ready fills and objects that unblock other
+                # colors now, deferring unrelated higher-tier borders to the closing pass of color A.
+                eligible = [
+                    u for u in c_ready
+                    if item_tier[u] == 0 or any(nxt in remaining for nxt in outgoing[u])
+                ]
+                if not eligible and batch:
+                    break
+                step = eligible if eligible else c_ready
+            else:
+                step = c_ready
+            step.sort(key=lambda u: (item_tier[u], u))
+            progressed = False
+            for u in step:
+                if u in remaining:
+                    batch.append(u)
+                    place(u)
+                    progressed = True
+            if not progressed:
+                break
+        if batch:
+            batches.append((chosen_color, batch))
+    return batches
+
+
+def _estimate_region_ranks(regions, region_stitches, size, scale, *, base_owner=None):
+    """Estimate per-region sewing rank matching create_shapes per-object precedence ordering."""
+    for idx, region in enumerate(regions):
+        region.setdefault("_uid", idx)
+    before_edges, is_border = _collect_region_layer_edges(
+        regions, region_stitches, size, scale, base_owner=base_owner
+    )
+    color_key = {}
+    color_fill_area = {}
+    fill_counts = {}
+    run_counts = {}
+    border_colors = set()
+    item_color = {}
+    item_tier = {}
+
+    for idx, (region, stitch) in enumerate(zip(regions, region_stitches)):
+        uid = region["_uid"]
+        ci = region["color_index"]
+        item_color[uid] = ci
+        if ci not in color_key:
+            if "bgr" in region:
+                b, g, r = region["bgr"]
+                color_key[ci] = f"#{r:02X}{g:02X}{b:02X}"
+            else:
+                color_key[ci] = f"{ci:06d}"
+        if "route" in region:
+            border_colors.add(ci)
+            item_tier[uid] = 3
+        else:
+            color_fill_area[ci] = color_fill_area.get(ci, 0.0) + float(region["features"][0])
+            if stitch == "RUN" or region.get("fine_line"):
+                run_counts[ci] = run_counts.get(ci, 0) + 1
+                item_tier[uid] = 1
+            elif is_border[idx]:
+                fill_counts[ci] = fill_counts.get(ci, 0) + 1
+                item_tier[uid] = 2
+            else:
+                fill_counts[ci] = fill_counts.get(ci, 0) + 1
+                item_tier[uid] = 0
+
+    run_colors = {
+        ci for ci, rc in run_counts.items()
+        if rc >= fill_counts.get(ci, 0) and color_fill_area.get(ci, 0.0) < 120.0
+    } - border_colors
+
+    def _tier(ci):
+        if ci in border_colors:
+            return 3
+        if ci in run_colors:
+            return 1
+        return 0
+
+    is_compact = any(r.get("compact") for r in regions)
+    if is_compact:
+        priority_fn = lambda ci: (_tier(ci), color_key[ci])
+    else:
+        priority_fn = lambda ci: (_tier(ci), -color_fill_area.get(ci, 0.0), color_key[ci])
+
+    uids = [r["_uid"] for r in regions]
+    batches = _order_objects(uids, item_color, item_tier, priority_fn, before_edges)
+    ranks = {}
+    for batch_rank, (_, batch) in enumerate(batches):
+        for uid in batch:
+            ranks[uid] = batch_rank
+    return ranks
 
 
 def _estimate_color_ranks(regions, region_stitches):
@@ -630,7 +950,34 @@ def _estimate_color_ranks(regions, region_stitches):
     return {ci: rank for rank, ci in enumerate(ordered)}
 
 
-def overlap_pes_fills(regions, size, scale, model, override, seam_overlap_mm=0.45):
+def _effective_stitch(region, model, override, *, pes=False, small_auto=False, fill_angle=None):
+    """Predict effective stitch type consistently across overlap_pes_fills and create_shapes."""
+    if "route" in region:
+        return "SATIN"
+    if region.get("fine_line"):
+        return "RUN"
+    if override != "auto":
+        return override
+    stitch = classify(model, region["features"])[0]
+    if len(region["features"]) < 6:
+        return stitch
+    _, typical, wide, length, _, density = region["features"]
+    if pes and override == "auto" and stitch == "RUN" and typical >= 3 and wide >= 6.5:
+        stitch = "TATAMI"
+    elif (small_auto and stitch == "RUN" and typical >= 0.28 and wide >= 0.60
+          and density >= 0.24 and length <= 10.0 * wide):
+        stitch = "SATIN"
+    elif (pes and small_auto and stitch == "RUN" and "route" not in region
+          and typical >= 0.50 and wide >= 1.15):
+        stitch = "SATIN"
+    elif (fill_angle is None and "route" not in region
+          and stitch == "RUN" and typical >= 0.70 and wide >= 1.15):
+        stitch = "SATIN"
+    return stitch
+
+
+def overlap_pes_fills(regions, size, scale, model, override, seam_overlap_mm=0.45, *, base_owner=None,
+                      small_auto=False, fill_angle=None):
     """Extend earlier-sewn fill edges under adjacent later-sewn colors without entering unstitched space."""
     if seam_overlap_mm is None or seam_overlap_mm <= 0:
         return
@@ -644,18 +991,18 @@ def overlap_pes_fills(regions, size, scale, model, override, seam_overlap_mm=0.4
     if base_radius < 1 or not regions:
         return
 
-    region_stitches = []
-    for region in regions:
-        if "route" in region:
-            region_stitches.append("SATIN")
-        elif region.get("fine_line"):
-            region_stitches.append("RUN")
-        else:
-            region_stitches.append(classify(model, region["features"])[0] if override == "auto" else override)
+    for idx, region in enumerate(regions):
+        region.setdefault("_uid", idx)
 
-    color_rank = _estimate_color_ranks(regions, region_stitches)
+    region_stitches = [
+        _effective_stitch(region, model, override, pes=True, small_auto=small_auto, fill_angle=fill_angle)
+        for region in regions
+    ]
+
+    region_rank = _estimate_region_ranks(regions, region_stitches, size, scale, base_owner=base_owner)
 
     palette = np.full(size, -1, np.int32)
+    uid_map = np.full(size, -1, np.int32)
     rank_map = np.full(size, -1, np.int32)
     small_details = np.zeros(size, bool)
     small_solid_area = np.zeros(size, np.float32)
@@ -665,11 +1012,13 @@ def overlap_pes_fills(regions, size, scale, model, override, seam_overlap_mm=0.4
         x, y, w, h = region["box"]
         local = region["mask"] != 0
         ci = region["color_index"]
+        uid = region["_uid"]
         palette[y:y+h, x:x+w][local] = ci
-        rank_map[y:y+h, x:x+w][local] = color_rank[ci]
+        uid_map[y:y+h, x:x+w][local] = uid
+        rank_map[y:y+h, x:x+w][local] = region_rank[uid]
         area = float(region["features"][0])
         typical = float(region["features"][1]) if len(region["features"]) > 1 else 0.0
-        if area <= 8.0 and typical >= 0.65:
+        if area <= 8.0 and typical >= 0.38:
             small_details[y:y+h, x:x+w] |= local
         if (area < 30.0 and stitch != "RUN" and "route" not in region and not region.get("fine_line")):
             small_solid_area[y:y+h, x:x+w][local] = area
@@ -684,7 +1033,8 @@ def overlap_pes_fills(regions, size, scale, model, override, seam_overlap_mm=0.4
         if "route" in region or region.get("fine_line") or stitch == "RUN":
             continue
         ci = region["color_index"]
-        my_rank = color_rank[ci]
+        uid = region["_uid"]
+        my_rank = region_rank[uid]
         my_area = float(region["features"][0])
         use_broad = broad_radius > base_radius and my_area >= 20.0
         radius = broad_radius if use_broad else base_radius
@@ -781,14 +1131,20 @@ def create_shapes(args, model):
 
     if pes and args.image.suffix.lower() == ".png":
         smooth_fill_seams(regions, (height, width), scale)
+    base_owner = _region_owner_map(regions, (height, width))
     if override == "auto" and fill_angle is None:
         prepare_borders(regions, (height, width), scale, model, small=small_auto, pes=pes,
-                        seam_overlap_mm=seam_overlap_mm)
+                        seam_overlap_mm=seam_overlap_mm, base_owner=base_owner)
     if pes:
         overlap_pes_fills(regions, (height, width), scale, model, override,
-                          seam_overlap_mm=seam_overlap_mm)
+                          seam_overlap_mm=seam_overlap_mm, base_owner=base_owner,
+                          small_auto=small_auto, fill_angle=fill_angle)
 
     ordered = sorted(enumerate(regions, 1), key=lambda item: -item[1]["features"][0])
+    region_pieces = {}
+    final_stitches = []
+    final_letter_routes = []
+    final_short_run_dots = []
     for region_id, region in ordered:
         predicted, confidence = classify(model, region["features"])
         stitch = predicted if override == "auto" else override
@@ -816,6 +1172,8 @@ def create_shapes(args, model):
             return tuple(tuple(float(round(v, 3)) for v in xy) for xy in positions)
 
         pieces = []
+        used_letter_route = False
+        short_run_dot = False
         if "route" in region:
             families = contours_of(mask)
             contour, holes = max(families, key=lambda family: cv2.contourArea(family[0])) if families else (None, [])
@@ -831,22 +1189,28 @@ def create_shapes(args, model):
             else:
                 stitch = "RUN"
         if not pieces and stitch == "RUN":
-            _, typical, wide, _, _, _ = region["features"]
+            _, typical, wide, length, _, density = region["features"]
             # Strokes >= 1.15 mm wide (e.g. bold lettering) cannot be covered by a single 0.30 mm run line.
             if "route" not in region and override == "auto" and fill_angle is None and typical >= 0.70 and wide >= 1.15:
                 families = contours_of(mask)
                 contour, holes = max(families, key=lambda family: cv2.contourArea(family[0])) if families else (None, [])
                 loop = trace_loop(contour, scale, pes=pes) if contour is not None else None
+                stroke_like = length >= 2.2 * wide or density < 0.55 or bool(holes)
                 if loop is not None:
-                    letter_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
-                    if letter_route:
-                        stitch = "SATIN"
-                        inner = [trace_loop(hole, scale, hole=True, pes=pes) for hole in holes]
-                        pieces.append(Shape(region_id, stitch, color, to_mm(loop),
-                                            tuple(to_mm(h) for h in inner if h is not None),
-                                            angle=round(angle_of(mask, True), 3) % 180,
-                                            needle_path=to_mm(letter_route)))
+                    if stroke_like:
+                        letter_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
+                        if letter_route:
+                            stitch = "SATIN"
+                            used_letter_route = True
+                            inner = [trace_loop(hole, scale, hole=True, pes=pes) for hole in holes]
+                            pieces.append(Shape(region_id, stitch, color, to_mm(loop),
+                                                tuple(to_mm(h) for h in inner if h is not None),
+                                                angle=round(angle_of(mask, True), 3) % 180,
+                                                needle_path=to_mm(letter_route)))
+                        else:
+                            stitch = "SATIN"
                     else:
+                        # Compact solid blobs (e.g. round cheeks/eyes) need wall-to-wall polygon SATIN, not a centerline strip.
                         stitch = "SATIN"
             if stitch == "RUN":
                 paths = running_paths(mask, scale)
@@ -856,6 +1220,7 @@ def create_shapes(args, model):
                         pieces.append(Shape(region_id, stitch, color, to_mm(path)))
                 if not pieces:
                     stitch = "SATIN"
+                    short_run_dot = True
 
         if stitch != "RUN" and not pieces:
             families = contours_of(mask)
@@ -867,7 +1232,7 @@ def create_shapes(args, model):
                 hull_area_px = cv2.contourArea(cv2.convexHull(contour_c))
                 solidity = (area_px / hull_area_px) if hull_area_px > 1e-6 else 1.0
                 pca_angle = angle_of(mask, True)
-                if solidity < 0.84 or longest_satin_span(mask, pca_angle, scale) > max(wide * 1.45, 5.5):
+                if solidity < 0.84 or (length >= 2.5 * wide and longest_satin_span(mask, pca_angle, scale) > max(wide * 1.45, 5.5)):
                     loop = trace_loop(contour_c, scale, pes=pes)
                     if loop is not None:
                         curved_route = satin_route(mask, scale, bounds=(height, width), offset=(x, y), min_width_mm=0.0)
@@ -907,6 +1272,10 @@ def create_shapes(args, model):
                     pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                         tuple(to_mm(points) for points in inner if points is not None), angle))
 
+        region_pieces[region["_uid"]] = list(pieces)
+        final_stitches.append(stitch)
+        final_letter_routes.append(used_letter_route)
+        final_short_run_dots.append(short_run_dot)
         if stitch == "RUN" or "route" in region or any(p.needle_path for p in pieces):
             outline_shapes.extend(pieces)
         else:
@@ -1020,36 +1389,70 @@ def create_shapes(args, model):
             ordered_group.append(s)
         return ordered_group, cur_exit
 
-    index_to_hex = {}
-    before_edges = {c: set() for c in by_color}
-    for _, reg in ordered:
-        b, g, r = reg["bgr"]
-        index_to_hex[reg["color_index"]] = f"#{r:02X}{g:02X}{b:02X}"
-    for _, reg in ordered:
-        b, g, r = reg["bgr"]
-        c_fill = f"#{r:02X}{g:02X}{b:02X}"
-        if c_fill not in before_edges:
+    ordered_regions = [reg for _, reg in ordered]
+    before_edges, is_border_flags = _collect_region_layer_edges(
+        ordered_regions,
+        final_stitches,
+        (height, width),
+        scale,
+        base_owner=base_owner,
+        is_letter_route=final_letter_routes,
+        is_short_run_dot=final_short_run_dots,
+    )
+    active_uids = []
+    item_color = {}
+    item_tier = {}
+    for idx, reg in enumerate(ordered_regions):
+        uid = reg["_uid"]
+        pcs = region_pieces.get(uid, ())
+        if not pcs:
             continue
-        for border_idx in reg.get("under_borders", ()):
-            c_border = index_to_hex.get(border_idx)
-            if c_border and c_border != c_fill and c_border in before_edges:
-                before_edges[c_fill].add(c_border)
+        active_uids.append(uid)
+        b, g, r = reg["bgr"]
+        c_hex = f"#{r:02X}{g:02X}{b:02X}"
+        item_color[uid] = c_hex
+        if "route" in reg:
+            item_tier[uid] = 3
+        elif final_letter_routes[idx]:
+            item_tier[uid] = 2
+        elif final_stitches[idx] == "RUN" or reg.get("fine_line"):
+            item_tier[uid] = 1
+        elif is_border_flags[idx]:
+            item_tier[uid] = 2
+        else:
+            item_tier[uid] = 0
 
     is_compact = any(r.get("compact") for r in regions)
     if is_compact:
-        color_order = _order_colors(by_color, lambda c: (_color_tier(c), c), before_edges)
+        color_priority_fn = lambda c: (_color_tier(c), c)
     else:
-        color_order = _order_colors(by_color, lambda c: (_color_tier(c), -color_fill_area.get(c, 0.0), c), before_edges)
+        color_priority_fn = lambda c: (_color_tier(c), -color_fill_area.get(c, 0.0), c)
 
+    batches = _order_objects(active_uids, item_color, item_tier, color_priority_fn, before_edges)
     shapes = []
-    for c in color_order:
-        group = by_color[c]
-        fills, last_exit = _order_by_entry_exit([s for s in group if not s.needle_path and s.stitch != "RUN"])
-        runs, last_exit = _order_by_entry_exit([s for s in group if not s.needle_path and s.stitch == "RUN"],
-                                               start_from=last_exit)
-        borders, _ = _order_by_entry_exit([s for s in group if s.needle_path], start_from=last_exit)
+    for _, batch_uids in batches:
+        batch_fills = []
+        batch_runs = []
+        batch_thin_borders = []
+        batch_borders = []
+        for uid in batch_uids:
+            tier = item_tier[uid]
+            for s in region_pieces[uid]:
+                if s.needle_path:
+                    batch_borders.append(s)
+                elif s.stitch == "RUN":
+                    batch_runs.append(s)
+                elif tier > 0:
+                    batch_thin_borders.append(s)
+                else:
+                    batch_fills.append(s)
+        fills, last_exit = _order_by_entry_exit(batch_fills)
+        runs, last_exit = _order_by_entry_exit(batch_runs, start_from=last_exit)
+        thin_borders, last_exit = _order_by_entry_exit(batch_thin_borders, start_from=last_exit)
+        borders, _ = _order_by_entry_exit(batch_borders, start_from=last_exit)
         shapes.extend(fills)
         shapes.extend(runs)
+        shapes.extend(thin_borders)
         shapes.extend(borders)
 
     if is_compact:

@@ -261,6 +261,27 @@ public sealed class DrawingTests
             new DrawUpdate(DrawStage.Checking), 3);
         Assert.Equal(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.ColorMissing, Color: "#123456", IsRunColor: true),
             missingColor);
+
+        DrawUpdate completedWithDiagnostics = PythonDrawingEngine.Decode(
+            """{"stage":"completed","completed":3,"partial":false,"export_diagnostics":[{"code":"pes_stitch_fallback","region":2,"color":"#1B5A93","stitch":"SATIN","effective_stitch":"RUN","reason":"no_fill_rows","action":"review_fallback"}]}""",
+            last, 3);
+        Assert.Equal(DrawStage.Completed, completedWithDiagnostics.Stage);
+        ExportDiagnostic diag = Assert.Single(completedWithDiagnostics.ExportDiagnostics);
+        Assert.Equal("pes_stitch_fallback", diag.Code);
+        Assert.Equal(2, diag.Region);
+        Assert.Equal("#1B5A93", diag.Color);
+        Assert.Equal("SATIN", diag.Stitch);
+        Assert.Equal("RUN", diag.EffectiveStitch);
+        Assert.Equal("no_fill_rows", diag.Reason);
+        Assert.Equal("review_fallback", diag.Action);
+
+        DrawUpdate noValidStitches = PythonDrawingEngine.Decode(
+            """{"stage":"failed","completed":0,"partial":false,"code":"pes_no_valid_stitches","color":"#1B5A93","export_diagnostics":[{"code":"pes_region_omitted","region":1,"color":"#1B5A93","stitch":"RUN","effective_stitch":null,"reason":"no_grid_motion","action":"increase_size_or_edit_region"}]}""",
+            new DrawUpdate(DrawStage.Checking), 1);
+        Assert.Equal(DrawStage.Failed, noValidStitches.Stage);
+        Assert.Equal(DrawIssue.PesNoValidStitches, noValidStitches.Issue);
+        Assert.Equal("#1B5A93", noValidStitches.Color);
+        Assert.Single(noValidStitches.ExportDiagnostics);
     }
 
     [DrawingPythonTheory]

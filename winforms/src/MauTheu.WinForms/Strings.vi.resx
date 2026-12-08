@@ -105,6 +105,12 @@
   <data name="DrawIssuePesEmptyTatami" xml:space="preserve">
     <value>Có hình Tatami quá nhỏ để tạo mũi. Hãy thử tăng chiều rộng mẫu hoặc đổi loại mũi.</value>
   </data>
+  <data name="DrawIssuePesNoValidStitches" xml:space="preserve">
+    <value>Không sinh được mũi khâu hợp lệ ở khổ này. Hãy tăng chiều rộng mẫu hoặc rà soát các vùng nhỏ.</value>
+  </data>
+  <data name="PesExportDiagnosticsNotice" xml:space="preserve">
+    <value>(Có {0} cảnh báo vùng nhỏ; hãy xem trước PES trước khi thêu.)</value>
+  </data>
   <data name="NoteCotton" xml:space="preserve">
     <value>Bắt đầu với lớp lót nhẹ theo bề rộng vùng.</value>
   </data>

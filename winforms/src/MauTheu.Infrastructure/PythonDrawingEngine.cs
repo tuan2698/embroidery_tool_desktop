@@ -234,8 +234,31 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             ? rowSpacing.GetDecimal() : null;
         return new DrawUpdate(stage, completed, region, partial, issue, color, run, spacing)
         {
-            EditedRegionCount = root.TryGetProperty("edited_region_count", out JsonElement edits) ? edits.GetInt32() : 0
+            EditedRegionCount = root.TryGetProperty("edited_region_count", out JsonElement edits) ? edits.GetInt32() : 0,
+            ExportDiagnostics = DecodeDiagnostics(root)
         };
+    }
+
+    private static IReadOnlyList<ExportDiagnostic> DecodeDiagnostics(JsonElement root)
+    {
+        if (!root.TryGetProperty("export_diagnostics", out JsonElement list) || list.ValueKind != JsonValueKind.Array)
+            return [];
+        List<ExportDiagnostic> result = [];
+        foreach (JsonElement item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid export diagnostic entry.");
+            string code = item.GetProperty("code").GetString() ?? "";
+            int diagRegion = item.GetProperty("region").GetInt32();
+            string diagColor = item.GetProperty("color").GetString() ?? "";
+            string stitch = item.GetProperty("stitch").GetString() ?? "";
+            string? effectiveStitch = item.TryGetProperty("effective_stitch", out JsonElement eff)
+                && eff.ValueKind == JsonValueKind.String ? eff.GetString() : null;
+            string reason = item.GetProperty("reason").GetString() ?? "";
+            string action = item.GetProperty("action").GetString() ?? "";
+            result.Add(new ExportDiagnostic(code, diagRegion, diagColor, stitch, effectiveStitch, reason, action));
+        }
+        return result;
     }
 
     private static DrawIssue Issue(string? code) => code switch
@@ -257,6 +280,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         "pes_export_unavailable" => DrawIssue.PesUnavailable,
         "pes_empty_tatami" => DrawIssue.PesEmptyTatami,
         "pes_empty_edited_region" => DrawIssue.PesEmptyEditedRegion,
+        "pes_no_valid_stitches" => DrawIssue.PesNoValidStitches,
         _ => DrawIssue.AutomationFailed
     };
 }

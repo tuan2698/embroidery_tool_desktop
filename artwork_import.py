@@ -37,7 +37,9 @@ class ArtworkError(ValueError):
         self.parameters = parameters
 
 
-def _read_bytes(path, limit=MAX_FILE_BYTES):
+def _read_bytes(path, limit=None):
+    if limit is None:
+        limit = MAX_FILE_BYTES
     if not S_ISREG(path.stat().st_mode):
         raise ValueError("Artwork phải là tệp thông thường.")
     with path.open("rb") as source:
@@ -71,11 +73,21 @@ def _srgb_rgba(image):
     return converted
 
 
+def _raster_format_for_data(suffix, data):
+    """Return the Pillow format for a raster suffix, allowing valid JPEG bytes saved as .png."""
+    kind = RASTER_FORMATS[suffix]
+    if kind == "PNG" and data.startswith(b"\xff\xd8\xff"):
+        return "JPEG"
+    return kind
+
+
 def read_raster(data, expected_format, *, max_side=PREVIEW_SIDE):
     """Decode frame zero and return an 8-bit, straight-alpha BGRA array."""
     from PIL import Image, ImageCms, ImageOps
 
     with Image.open(BytesIO(data), formats=[expected_format]) as source:
+        if source.format != expected_format:
+            raise ValueError(f"Định dạng ảnh thực tế ({source.format}) không khớp {expected_format}.")
         if source.width * source.height > MAX_SOURCE_PIXELS:
             raise ValueError("Ảnh raster vượt giới hạn 32 triệu pixel.")
         source.seek(0)
@@ -383,7 +395,7 @@ def decode_source(path, *, width_mm=None, raster_max_side=PREVIEW_SIDE, svg_docu
     try:
         if suffix in RASTER_FORMATS:
             data = _read_bytes(path)
-            kind = RASTER_FORMATS[suffix]
+            kind = _raster_format_for_data(suffix, data)
             image = read_raster(data, kind, max_side=raster_max_side)
             # VP8X is an extended container and can wrap either VP8 or VP8L.
             lossy = kind == "JPEG" or (kind == "WEBP" and _webp_is_lossy(data))
