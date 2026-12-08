@@ -1,16 +1,687 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MauTheu.Desktop.ViewModels"
+        xmlns:views="using:MauTheu.Desktop.Views"
+        xmlns:domain="using:MauTheu.Domain"
         x:Class="MauTheu.Desktop.Views.MainWindow"
-        Title="Mẫu Thêu"
-        Width="1360"
-        Height="840"
-        MinWidth="960"
-        MinHeight="620"
-        Background="{DynamicResource ShellBackgroundBrush}">
-  <Border Padding="16">
-    <TextBlock Text="MauTheu Desktop Shell"
-               Foreground="{DynamicResource ShellTextBrush}"
-               VerticalAlignment="Center"
-               HorizontalAlignment="Center" />
-  </Border>
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Loc[AppTitle]}"
+        Width="1400"
+        Height="860"
+        MinWidth="980"
+        MinHeight="640"
+        Background="{DynamicResource ShellBackgroundBrush}"
+        Foreground="{DynamicResource ShellTextBrush}">
+
+  <Window.Resources>
+    <views:HexToBrushConverter x:Key="HexToBrush" />
+    <views:VisibilityOpacityConverter x:Key="VisOpacity" />
+  </Window.Resources>
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenDocumentCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveProjectCommand}" />
+    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
+    <KeyBinding Gesture="Meta+O" Command="{Binding OpenDocumentCommand}" />
+    <KeyBinding Gesture="Meta+S" Command="{Binding SaveProjectCommand}" />
+    <KeyBinding Gesture="Meta+Z" Command="{Binding UndoCommand}" />
+    <KeyBinding Gesture="Meta+Shift+Z" Command="{Binding RedoCommand}" />
+  </Window.KeyBindings>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <!-- Row 0: Top Command Bar -->
+    <Border Grid.Row="0"
+            Background="{DynamicResource ShellSurfaceBrush}"
+            BorderBrush="{DynamicResource ShellBorderBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="12,8">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource ShellAccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Mẫu Thêu" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0" />
+
+          <Button Name="OpenFileButton"
+                  Content="{Binding Loc[OpenFile]}"
+                  ToolTip.Tip="{Binding Loc[OpenFileTip]}"
+                  Command="{Binding OpenDocumentCommand}" />
+          <Button Name="SaveProjectButton"
+                  Content="{Binding Loc[SaveProject]}"
+                  IsEnabled="{Binding CanSaveProject}"
+                  Command="{Binding SaveProjectCommand}" />
+          <Button Name="ExportButton"
+                  Content="{Binding Loc[ExportAction]}"
+                  IsEnabled="{Binding CanExport}"
+                  Command="{Binding ExportCommand}"
+                  Classes="Primary" />
+          <Button Name="SimulateButton"
+                  Content="{Binding Loc[OpenGeneratedStitches]}"
+                  IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                  IsEnabled="{Binding CanGenerateSimulation}"
+                  Command="{Binding GenerateStitchesForSimulationCommand}" />
+          <Button Name="ExportSvgButton"
+                  Content="{Binding Loc[ExportSvgOutlines]}"
+                  IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                  IsEnabled="{Binding CanExportSvgOutline}"
+                  Command="{Binding ExportSvgOutlinesCommand}" />
+          <Button Name="TransferButton"
+                  Content="{Binding Loc[TransferToSoftware]}"
+                  IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                  IsEnabled="{Binding CanTransfer}"
+                  ToolTip.Tip="{Binding Loc[TransferWindowsOnly]}"
+                  Command="{Binding TransferToSoftwareCommand}" />
+
+          <Border Width="1" Height="20" Background="{DynamicResource ShellBorderBrush}" Margin="4,0" />
+          <Button Name="UndoButton" Content="{Binding Loc[Undo]}" IsEnabled="{Binding CanUndo}" Command="{Binding UndoCommand}" />
+          <Button Name="RedoButton" Content="{Binding Loc[Redo]}" IsEnabled="{Binding CanRedo}" Command="{Binding RedoCommand}" />
+        </StackPanel>
+
+        <!-- Center Document Mode Badge -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+          <Border Name="ModeBadgeObject"
+                  IsVisible="{Binding Capabilities.IsObjectMode}"
+                  Background="{DynamicResource BadgeObjectBgBrush}"
+                  CornerRadius="12" Padding="10,4">
+            <TextBlock Text="{Binding Capabilities.ModeBadgeText}"
+                       Foreground="{DynamicResource BadgeObjectTextBrush}"
+                       FontWeight="SemiBold" FontSize="11" />
+          </Border>
+          <Border Name="ModeBadgeColored"
+                  IsVisible="{Binding Capabilities.IsColoredStitchMode}"
+                  Background="{DynamicResource BadgeColoredBgBrush}"
+                  CornerRadius="12" Padding="10,4">
+            <TextBlock Text="{Binding Capabilities.ModeBadgeText}"
+                       Foreground="{DynamicResource BadgeColoredTextBrush}"
+                       FontWeight="SemiBold" FontSize="11" />
+          </Border>
+          <Border Name="ModeBadgeIndustrial"
+                  IsVisible="{Binding Capabilities.IsIndustrialStitchMode}"
+                  Background="{DynamicResource BadgeIndustrialBgBrush}"
+                  CornerRadius="12" Padding="10,4">
+            <TextBlock Text="{Binding Capabilities.ModeBadgeText}"
+                       Foreground="{DynamicResource BadgeIndustrialTextBrush}"
+                       FontWeight="SemiBold" FontSize="11" />
+          </Border>
+        </StackPanel>
+
+        <!-- Right Quick Controls: Wilcom Guide, Theme, Language -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="{Binding Loc[WilcomWorkflow]}" Command="{Binding ShowWilcomGuideCommand}" />
+          <Button Name="ThemeToggleButton" Content="{Binding ThemeToggleLabel}" Command="{Binding ToggleThemeCommand}" />
+          <Button Name="LanguageToggleButton" Content="{Binding Loc.LanguageCode}" Command="{Binding ToggleLanguageCommand}" MinWidth="44" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Row 1: 3-Column Workspace -->
+    <Grid Grid.Row="1" ColumnDefinitions="310,4,*,4,340">
+      <!-- Column 0: Left Setup & Material + Target Format Profile -->
+      <Border Grid.Column="0"
+              Background="{DynamicResource ShellSurfaceBrush}"
+              BorderBrush="{DynamicResource ShellBorderBrush}"
+              BorderThickness="0,0,1,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="12" Margin="12">
+            <!-- Source Card -->
+            <Border Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="8" Padding="10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Loc[SourceDocument]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" FontWeight="SemiBold" />
+                <TextBlock Name="DocumentTitleText"
+                           Text="{Binding DocumentDisplayName, FallbackValue='—'}"
+                           FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding HasDocument}" />
+                <TextBlock Text="{Binding Loc[NoDocument]}"
+                           Foreground="{DynamicResource ShellMutedTextBrush}"
+                           IsVisible="{Binding !HasDocument}" />
+                <TextBlock Name="ModeBannerText"
+                           Text="{Binding Capabilities.ModeBannerText}"
+                           FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
+
+                <!-- Import-only format notice (e.g., HUS) -->
+                <Border Name="ReadOnlyFormatBanner"
+                        IsVisible="{Binding Capabilities.IsReadOnlySourceFormat}"
+                        Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,6">
+                  <TextBlock Text="{Binding Capabilities.ReadOnlySourceNotice}"
+                             Foreground="{DynamicResource ShellWarningTextBrush}"
+                             FontSize="11" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Industrial companion missing notice (e.g., DST without EDR) -->
+                <Border Name="CompanionMissingBanner"
+                        IsVisible="{Binding Capabilities.ShowsCompanionMissingNotice}"
+                        Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,6">
+                  <TextBlock Text="{Binding Capabilities.CompanionMissingNotice}"
+                             Foreground="{DynamicResource ShellWarningTextBrush}"
+                             FontSize="11" TextWrapping="Wrap" />
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <!-- Parametric Object Mode Setup -->
+            <StackPanel Name="ObjectModeSetupPanel"
+                        IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                        Spacing="10">
+              <TextBlock Text="{Binding Loc[PanelSetup]}" FontWeight="SemiBold" FontSize="13" />
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Loc[TargetSoftware]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                <ComboBox SelectedIndex="{Binding TargetSoftwareIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem Content="{Binding Loc[Wilcom]}" />
+                  <ComboBoxItem Content="{Binding Loc[PeDesign]}" />
+                </ComboBox>
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Loc[DesignWidthMm]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                <NumericUpDown Value="{Binding DesignWidthMm}" Minimum="1" Maximum="400" Increment="1" FormatString="0.0" />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Loc[FabricLabel]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                <ComboBox ItemsSource="{Binding FabricOptions}"
+                          SelectedItem="{Binding SelectedFabricOption}"
+                          HorizontalAlignment="Stretch" />
+                <Border Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="6" Padding="8,6">
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding FabricMetricsSummary}" FontSize="11" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding FabricNoteText}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <Expander Header="{Binding Loc[AdvancedOptions]}" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="8" Margin="0,6,0,0">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Loc[StitchType]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                    <ComboBox SelectedIndex="{Binding StitchOverrideIndex}" HorizontalAlignment="Stretch">
+                      <ComboBoxItem Content="{Binding Loc[Automatic]}" />
+                      <ComboBoxItem Content="{Binding Loc[Tatami]}" />
+                      <ComboBoxItem Content="{Binding Loc[Satin]}" />
+                      <ComboBoxItem Content="{Binding Loc[Run]}" />
+                    </ComboBox>
+                  </StackPanel>
+                  <CheckBox Content="{Binding Loc[FixedDirection]}"
+                            IsChecked="{Binding UseFixedAngle}"
+                            IsEnabled="{Binding CanEditFixedAngle}" />
+                  <StackPanel Spacing="4" IsEnabled="{Binding CanEditAngleInput}">
+                    <TextBlock Text="{Binding Loc[AngleDegrees]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                    <NumericUpDown Value="{Binding FixedAngleDegrees}" Minimum="0" Maximum="179" Increment="5" FormatString="0" />
+                  </StackPanel>
+                </StackPanel>
+              </Expander>
+
+              <Button Name="AnalyzeButton"
+                      Content="{Binding AnalyzeButtonLabel}"
+                      Command="{Binding AnalyzeOrStopCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Classes="Primary" />
+            </StackPanel>
+
+            <!-- Stitch Mode Tools (Colored & Industrial) -->
+            <StackPanel Name="StitchModeToolsPanel"
+                        IsVisible="{Binding Capabilities.CanEditStitchBlocks}"
+                        Spacing="10">
+              <TextBlock Text="{Binding Loc[StitchModeTools]}" FontWeight="SemiBold" FontSize="13" />
+
+              <!-- Scale Preview + ±20% Warning -->
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Loc[ScalePreviewLabel]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                <NumericUpDown Name="StitchScaleInput" Value="{Binding StitchScalePercent}" Minimum="50" Maximum="200" Increment="5" FormatString="0" />
+                <Border Name="ScaleWarningBanner"
+                        IsVisible="{Binding IsStitchScaleRisky}"
+                        Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,6">
+                  <TextBlock Text="{Binding StitchScaleNoticeText}"
+                             Foreground="{DynamicResource ShellWarningTextBrush}"
+                             FontSize="11" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock Text="{Binding StitchScaleNoticeText}"
+                           IsVisible="{Binding !IsStitchScaleRisky}"
+                           FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <!-- Thread Chart Matcher -->
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Loc[ThreadChartLabel]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <ComboBox Grid.Column="0" ItemsSource="{Binding ThreadChartBrands}" SelectedItem="{Binding SelectedThreadBrand}" HorizontalAlignment="Stretch" />
+                  <Button Grid.Column="1" Content="{Binding Loc[MatchThreadAction]}" Command="{Binding MatchSelectedBlockThreadCommand}" />
+                </Grid>
+                <ListBox ItemsSource="{Binding ThreadMatches}"
+                         SelectedItem="{Binding SelectedThreadMatch}"
+                         MaxHeight="110"
+                         IsVisible="{Binding HasThreadMatches}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ThreadMatchRowViewModel">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" CornerRadius="3"
+                                Background="{Binding Rgb, Converter={StaticResource HexToBrush}}"
+                                BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" />
+                        <TextBlock Text="{Binding DisplayLabel}" FontSize="11" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <Button Content="{Binding Loc[ApplyThreadMatch]}"
+                        Command="{Binding ApplySelectedThreadMatchCommand}"
+                        IsVisible="{Binding HasThreadMatches}"
+                        HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Hoop Preset (Shared) -->
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding Loc[QuickHoop]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+              <ComboBox ItemsSource="{Binding HoopPresets}" SelectedItem="{Binding SelectedHoopOption}" HorizontalAlignment="Stretch" />
+              <Border IsVisible="{Binding HasHoopWarning}" Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,6">
+                <TextBlock Text="{Binding HoopWarningText}" Foreground="{DynamicResource ShellWarningTextBrush}" FontSize="11" TextWrapping="Wrap" />
+              </Border>
+            </StackPanel>
+
+            <!-- Format-Aware Target Export Profile -->
+            <Border Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="8" Padding="10">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding Loc[TargetFormatProfile]}" FontWeight="SemiBold" FontSize="12" />
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Loc[TargetFormatLabel]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                  <ComboBox Name="TargetFormatCombo"
+                            ItemsSource="{Binding WritableExportFormats}"
+                            SelectedItem="{Binding SelectedExportFormat}"
+                            HorizontalAlignment="Stretch" />
+                </StackPanel>
+
+                <!-- PES Version (only when PES target selected) -->
+                <StackPanel Name="PesVersionPanel"
+                            IsVisible="{Binding Capabilities.TargetSupportsPesVersion}"
+                            Spacing="4">
+                  <TextBlock Text="{Binding Loc[PesVersionLabel]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                  <ComboBox SelectedIndex="{Binding SelectedPesVersionIndex}" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="{Binding Loc[PesV6Label]}" />
+                    <ComboBoxItem Content="{Binding Loc[PesV1Label]}" />
+                  </ComboBox>
+                </StackPanel>
+
+                <!-- Companion Color Sidecar (only when TargetCapabilities.SupportsCompanionColors) -->
+                <StackPanel Name="CompanionSidecarPanel"
+                            IsVisible="{Binding Capabilities.TargetSupportsCompanionColors}"
+                            Spacing="4">
+                  <TextBlock Text="{Binding Loc[CompanionFileLabel]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                  <ComboBox SelectedIndex="{Binding SelectedCompanionIndex}" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="{Binding Loc[CompanionNone]}" />
+                    <ComboBoxItem Content="{Binding Loc[CompanionEdr]}" />
+                    <ComboBoxItem Content="{Binding Loc[CompanionInf]}" />
+                  </ComboBox>
+                </StackPanel>
+
+                <!-- Palette quantization warning -->
+                <Border Name="PaletteWarningBanner"
+                        IsVisible="{Binding Capabilities.TargetShowsPaletteWarning}"
+                        Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,6">
+                  <TextBlock Text="{Binding Capabilities.TargetPaletteWarningText}"
+                             Foreground="{DynamicResource ShellWarningTextBrush}" FontSize="11" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Hardware max stitch length info & violation warning -->
+                <TextBlock IsVisible="{Binding Capabilities.TargetHasMaxStitchLimit}"
+                           Text="{Binding Capabilities.TargetMaxStitchNotice}"
+                           FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
+                <Border IsVisible="{Binding HasMaxStitchWarning}"
+                        Background="{DynamicResource ShellErrorBgBrush}" CornerRadius="6" Padding="8,6">
+                  <TextBlock Text="{Binding MaxStitchWarningText}"
+                             Foreground="{DynamicResource ShellErrorTextBrush}" FontSize="11" TextWrapping="Wrap" />
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Content="{Binding Loc[ExportAction]}" IsEnabled="{Binding CanExport}" Command="{Binding ExportCommand}" />
+                  <Button Content="{Binding Loc[ProductionSheetPdf]}" IsEnabled="{Binding CanExportProductionPdf}" Command="{Binding ExportProductionSheetCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" />
+
+      <!-- Column 2: Center Canvas + Floating Toolbar + Stitch Simulator -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource ShellCanvasBrush}">
+        <!-- Canvas Mode & Tool Strip -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource ShellSurfaceBrush}"
+                BorderBrush="{DynamicResource ShellBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="10,6">
+          <WrapPanel Orientation="Horizontal" ItemHeight="30">
+            <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
+              <Button Content="{Binding Loc[ViewSource]}" Command="{Binding SetViewModeCommand}" CommandParameter="Source" />
+              <Button Content="{Binding Loc[ViewVector]}" Command="{Binding SetViewModeCommand}" CommandParameter="Vector" />
+              <Button Content="{Binding Loc[ViewTrueView]}" Command="{Binding SetViewModeCommand}" CommandParameter="TrueView" />
+              <Button Content="{Binding Loc[ViewSplit]}" Command="{Binding SetViewModeCommand}" CommandParameter="Split" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
+              <Button Content="-" Command="{Binding ZoomOutCommand}" MinWidth="28" />
+              <TextBlock Text="{Binding Canvas.ZoomLabel}" VerticalAlignment="Center" MinWidth="44" TextAlignment="Center" FontSize="12" />
+              <Button Content="+" Command="{Binding ZoomInCommand}" MinWidth="28" />
+              <Button Content="{Binding Loc[FitCanvas]}" Command="{Binding FitCanvasCommand}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
+              <CheckBox Content="{Binding Loc[ShowDirections]}" IsChecked="{Binding Canvas.ShowDirections}" />
+              <CheckBox Content="{Binding Loc[ShowTravel]}" IsChecked="{Binding Canvas.ShowTravel}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                        IsVisible="{Binding Capabilities.CanEditRegionParams}">
+              <ToggleButton Name="HideRegionToolButton"
+                            Content="{Binding Loc[HideTool]}"
+                            ToolTip.Tip="{Binding Loc[HideToolTip]}"
+                            IsChecked="{Binding Canvas.IsHideRegionToolActive}" />
+              <Button Name="ShowAllHiddenButton"
+                      Content="{Binding ShowAllRegionsLabel}"
+                      IsVisible="{Binding HasHiddenRegions}"
+                      Command="{Binding ShowAllHiddenRegionsCommand}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                        IsVisible="{Binding Canvas.IsSplitMode}" Margin="12,0,0,0">
+              <TextBlock Text="{Binding Loc[SplitSliderLabel]}" FontSize="11" VerticalAlignment="Center" />
+              <Slider Value="{Binding Canvas.SplitPosition}" Minimum="0" Maximum="1" Width="110" VerticalAlignment="Center" />
+            </StackPanel>
+          </WrapPanel>
+        </Border>
+
+        <!-- Stale / Simplified Banners -->
+        <StackPanel Grid.Row="1" Spacing="4" Margin="8,4,8,0">
+          <Border IsVisible="{Binding IsPlanStale}" Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,4">
+            <TextBlock Text="{Binding Loc[StaleBanner]}" Foreground="{DynamicResource ShellWarningTextBrush}" FontSize="11" />
+          </Border>
+          <Border IsVisible="{Binding IsPlanSimplified}" Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="6" Padding="8,4">
+            <TextBlock Text="{Binding Loc[SimplifiedBanner]}" Foreground="{DynamicResource ShellMutedTextBrush}" FontSize="11" />
+          </Border>
+        </StackPanel>
+
+        <!-- Main Canvas Host (wired to EmbroideryCanvas on renderer integration) -->
+        <Border Grid.Row="2" Name="CanvasHost" Margin="8" CornerRadius="8"
+                Background="{DynamicResource ShellCanvasBrush}"
+                BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" ClipToBounds="True">
+          <Grid>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8"
+                        IsVisible="{Binding !HasDocument}">
+              <TextBlock Text="{Binding Loc[EmptyCanvasHint]}"
+                         Foreground="{DynamicResource ShellMutedTextBrush}"
+                         FontSize="14" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
+              <Button Content="{Binding Loc[OpenFile]}" Command="{Binding OpenDocumentCommand}" HorizontalAlignment="Center" />
+            </StackPanel>
+            <ContentControl Name="CanvasSurfacePresenter" IsVisible="{Binding HasDocument}" />
+          </Grid>
+        </Border>
+
+        <!-- Bottom Stitch Simulator Bar -->
+        <Border Grid.Row="3"
+                Background="{DynamicResource ShellSurfaceBrush}"
+                BorderBrush="{DynamicResource ShellBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="12,8">
+          <Grid>
+            <TextBlock Text="{Binding Loc[SimulatorUnavailable]}"
+                       IsVisible="{Binding !Canvas.HasPlaybackTimeline}"
+                       FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10"
+                  IsVisible="{Binding Canvas.HasPlaybackTimeline}">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                <Button Content="{Binding Loc[SimulatorReset]}" Command="{Binding ResetPlaybackCommand}" />
+                <Button Content="{Binding Loc[SimulatorStepBack]}" Command="{Binding StepPlaybackBackwardCommand}" />
+                <Button Content="{Binding Loc[SimulatorPlay]}" IsVisible="{Binding !Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" Classes="Primary" />
+                <Button Content="{Binding Loc[SimulatorPause]}" IsVisible="{Binding Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" />
+                <Button Content="{Binding Loc[SimulatorStepForward]}" Command="{Binding StepPlaybackForwardCommand}" />
+              </StackPanel>
+              <Slider Grid.Column="1"
+                      Minimum="0"
+                      Maximum="{Binding Canvas.TotalPlaybackCommands}"
+                      Value="{Binding Canvas.PlaybackCommandCount}"
+                      VerticalAlignment="Center" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Canvas.CurrentPlaybackStitch, StringFormat='{}{0:N0}'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                <TextBlock Text="/" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Canvas.TotalPlaybackStitches, StringFormat='{}{0:N0}'}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding Canvas.StitchesPerMinute}" Minimum="60" Maximum="6000" Increment="150" FormatString="0" Width="96" />
+                <TextBlock Text="{Binding Loc[SimulatorSpeed]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <GridSplitter Grid.Column="3" Background="Transparent" ResizeDirection="Columns" />
+
+      <!-- Column 4: Right Panel — Format-Aware Sequence & Inspector -->
+      <Border Grid.Column="4"
+              Background="{DynamicResource ShellSurfaceBrush}"
+              BorderBrush="{DynamicResource ShellBorderBrush}"
+              BorderThickness="1,0,0,0">
+        <TabControl SelectedIndex="{Binding RightPanelTabIndex}" Margin="6">
+          <!-- Tab 1: Sequence -->
+          <TabItem Header="{Binding Loc[TabSequence]}">
+            <Grid>
+              <!-- Object Mode Regions Sequence -->
+              <Grid RowDefinitions="Auto,*" IsVisible="{Binding Capabilities.CanEditRegionParams}" Margin="4,8,4,4">
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
+                  <Button Content="{Binding Loc[MoveUp]}" Command="{Binding MoveSelectedRegionUpCommand}" />
+                  <Button Content="{Binding Loc[MoveDown]}" Command="{Binding MoveSelectedRegionDownCommand}" />
+                  <Button Content="{Binding ShowAllRegionsLabel}" IsVisible="{Binding HasHiddenRegions}" Command="{Binding ShowAllHiddenRegionsCommand}" />
+                </StackPanel>
+
+                <ListBox Grid.Row="1" Name="RegionsListBox"
+                         ItemsSource="{Binding Regions}"
+                         SelectedItem="{Binding SelectedRegionRow}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RegionRowViewModel">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Opacity="{Binding IsVisible, Converter={StaticResource VisOpacity}}">
+                        <Border Grid.Column="0" Width="16" Height="16" CornerRadius="4"
+                                Background="{Binding ThreadColor, Converter={StaticResource HexToBrush}}"
+                                BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding RegionLabel}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBlock Text="{Binding ThreadColor}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                          </StackPanel>
+                          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}">
+                            <Run Text="{Binding PredictionLabel}" />
+                            <Run Text=" → " />
+                            <Run Text="{Binding AppliedLabel}" />
+                            <Run Text=" (" />
+                            <Run Text="{Binding ShapeCount}" />
+                            <Run Text=")" />
+                          </TextBlock>
+                        </StackPanel>
+                        <Button Grid.Column="2"
+                                Content="{Binding VisibilityActionLabel}"
+                                FontSize="11"
+                                Padding="8,2"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleRegionVisibilityCommand}"
+                                CommandParameter="{Binding RegionId}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Grid>
+
+              <!-- Stitch Mode Color Blocks Sequence -->
+              <Grid RowDefinitions="Auto,*" IsVisible="{Binding Capabilities.CanEditStitchBlocks}" Margin="4,8,4,4">
+                <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button Content="{Binding Loc[MoveUp]}" Command="{Binding MoveSelectedBlockUpCommand}" Margin="0,0,6,6" />
+                  <Button Content="{Binding Loc[MoveDown]}" Command="{Binding MoveSelectedBlockDownCommand}" Margin="0,0,6,6" />
+                  <Button Content="{Binding Loc[AssignColor]}" Command="{Binding AssignSelectedBlockColorCommand}" Margin="0,0,6,6" />
+                  <Button Content="{Binding Loc[RedigitizeBlock]}" Command="{Binding RedigitizeSelectedBlockCommand}" Margin="0,0,6,6" />
+                </WrapPanel>
+
+                <ListBox Grid.Row="1" Name="BlocksListBox"
+                         ItemsSource="{Binding StitchBlocks}"
+                         SelectedItem="{Binding SelectedBlockRow}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StitchBlockRowViewModel">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Border Grid.Column="0" Width="16" Height="16" CornerRadius="4"
+                                Background="{Binding SwatchHex, Converter={StaticResource HexToBrush}}"
+                                BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding StopLabel}" FontWeight="SemiBold" FontSize="12" />
+                            <TextBlock Text="{Binding ColorLabel}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                            <TextBlock Text="{Binding NeedleLabel}" FontSize="11" Foreground="{DynamicResource ShellAccentBrush}"
+                                       IsVisible="{Binding NeedleLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          </StackPanel>
+                          <TextBlock Text="{Binding BrandCodeLabel}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}"
+                                     IsVisible="{Binding BrandCodeLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding StitchCount, StringFormat='{}{0:N0}'}" FontSize="11" VerticalAlignment="Center" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Grid>
+            </Grid>
+          </TabItem>
+
+          <!-- Tab 2: Inspector -->
+          <TabItem Header="{Binding Loc[TabInspector]}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12" Margin="6,10,6,6">
+                <!-- Object Mode Region Inspector -->
+                <StackPanel Name="ObjectInspectorPanel"
+                            IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                            Spacing="10">
+                  <TextBlock Text="{Binding Loc[SelectItemPrompt]}"
+                             IsVisible="{Binding !RegionInspector.HasRegion}"
+                             Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
+
+                  <StackPanel IsVisible="{Binding RegionInspector.HasRegion}" Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Border Width="18" Height="18" CornerRadius="4"
+                              Background="{Binding RegionInspector.ThreadColor, Converter={StaticResource HexToBrush}}"
+                              BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" />
+                      <TextBlock Text="{Binding RegionInspector.HeaderText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="{Binding Loc[StitchType]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                      <ComboBox ItemsSource="{Binding RegionInspector.AvailableStitches}"
+                                SelectedItem="{Binding RegionInspector.SelectedStitchOption}"
+                                IsEnabled="{Binding RegionInspector.CanChangeStitchType}"
+                                HorizontalAlignment="Stretch" />
+                    </StackPanel>
+
+                    <CheckBox Content="{Binding RegionInspector.SpacingLabel}" IsChecked="{Binding RegionInspector.UseCustomSpacing}" />
+                    <NumericUpDown Value="{Binding RegionInspector.SpacingMm}"
+                                   Minimum="{Binding RegionInspector.MinSpacingMm}"
+                                   Maximum="{Binding RegionInspector.MaxSpacingMm}"
+                                   Increment="0.05" FormatString="0.00"
+                                   IsEnabled="{Binding RegionInspector.UseCustomSpacing}" />
+
+                    <StackPanel IsVisible="{Binding RegionInspector.IsFillStitch}" Spacing="8">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Loc[RegionPull]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                        <NumericUpDown Value="{Binding RegionInspector.PullCompensationMm}" Minimum="0" Maximum="1" Increment="0.05" FormatString="0.00" />
+                      </StackPanel>
+
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Loc[RegionUnderlay]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                        <ComboBox SelectedIndex="{Binding RegionInspector.UnderlayIndex}" HorizontalAlignment="Stretch">
+                          <ComboBoxItem Content="{Binding Loc[RegionUnderlayAuto]}" />
+                          <ComboBoxItem Content="{Binding Loc[RegionUnderlayOn]}" />
+                          <ComboBoxItem Content="{Binding Loc[RegionUnderlayOff]}" />
+                        </ComboBox>
+                      </StackPanel>
+
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Loc[RegionProgression]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
+                        <ComboBox SelectedIndex="{Binding RegionInspector.ProgressionIndex}" HorizontalAlignment="Stretch">
+                          <ComboBoxItem Content="{Binding Loc[FillAutomatic]}" />
+                          <ComboBoxItem Content="{Binding Loc[FillLeftToRight]}" />
+                          <ComboBoxItem Content="{Binding Loc[FillTopToBottom]}" />
+                        </ComboBox>
+                      </StackPanel>
+
+                      <CheckBox Content="{Binding Loc[RegionCustomAngle]}"
+                                IsChecked="{Binding RegionInspector.UseCustomAngle}"
+                                IsEnabled="{Binding RegionInspector.CanEditAngle}" />
+                      <NumericUpDown Value="{Binding RegionInspector.AngleDegrees}"
+                                     Minimum="0" Maximum="179.9" Increment="5" FormatString="0.0"
+                                     IsEnabled="{Binding RegionInspector.UseCustomAngle}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Content="{Binding Loc[RegionApply]}" Command="{Binding ApplyRegionInspectorSettingsCommand}" Classes="Primary" />
+                      <Button Content="{Binding Loc[RegionReset]}" Command="{Binding ResetRegionInspectorSettingsCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- Stitch Mode Block Inspector -->
+                <StackPanel Name="StitchInspectorPanel"
+                            IsVisible="{Binding Capabilities.CanEditStitchBlocks}"
+                            Spacing="10">
+                  <Border Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="6" Padding="8,6">
+                    <TextBlock Text="{Binding Loc[InspectorLockedNotice]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
+                  </Border>
+
+                  <Button Content="{Binding Loc[RedigitizeBlock]}" Command="{Binding RedigitizeSelectedBlockCommand}" HorizontalAlignment="Stretch" />
+
+                  <ItemsControl ItemsSource="{Binding RedigitizeSummaryLines}" IsVisible="{Binding HasRedigitizeSummary}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" FontSize="11" TextWrapping="Wrap" Margin="0,2" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <TextBlock Text="{Binding JumpListHeadingText}" FontWeight="SemiBold" FontSize="12" />
+                  <ListBox ItemsSource="{Binding SelectedBlockJumps}"
+                           SelectedItem="{Binding SelectedJump}"
+                           MaxHeight="180" />
+                  <Button Content="{Binding Loc[RemoveJump]}" Command="{Binding RemoveSelectedJumpCommand}" HorizontalAlignment="Stretch" />
+                </StackPanel>
+
+                <!-- Document Warnings -->
+                <ItemsControl ItemsSource="{Binding DocumentWarnings}" IsVisible="{Binding HasDocumentWarnings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <Border Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,5" Margin="0,2">
+                        <TextBlock Text="{Binding}" Foreground="{DynamicResource ShellWarningTextBrush}" FontSize="11" TextWrapping="Wrap" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+        </TabControl>
+      </Border>
+    </Grid>
+
+    <!-- Row 2: Bottom Status Bar -->
+    <Border Grid.Row="2"
+            Background="{DynamicResource ShellSurfaceBrush}"
+            BorderBrush="{DynamicResource ShellBorderBrush}"
+            BorderThickness="0,1,0,0"
+            Padding="12,6">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock Name="StatusMessageText"
+                   Grid.Column="0"
+                   Text="{Binding StatusMessage}"
+                   FontSize="12"
+                   TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" />
+        <TextBlock Name="MetricsSummaryText"
+                   Grid.Column="1"
+                   Text="{Binding StatusBarMetrics}"
+                   FontSize="12"
+                   Foreground="{DynamicResource ShellMutedTextBrush}"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+  </Grid>
 </Window>
