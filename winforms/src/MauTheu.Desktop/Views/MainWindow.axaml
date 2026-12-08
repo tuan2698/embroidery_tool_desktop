@@ -370,6 +370,7 @@
 
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
               <CheckBox Content="{Binding Loc[ShowDirections]}" IsChecked="{Binding Canvas.ShowDirections}" />
+              <CheckBox Content="{Binding Loc[ShowGrid]}" IsChecked="{Binding Canvas.ShowGrid}" />
               <CheckBox Content="{Binding Loc[ShowTravel]}" IsChecked="{Binding Canvas.ShowTravel}" />
             </StackPanel>
 

@@ -16,6 +16,7 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     [ObservableProperty] private double panY;
     [ObservableProperty] private double splitPosition = 0.5;
     [ObservableProperty] private bool showDirections = true;
+    [ObservableProperty] private bool showGrid;
     [ObservableProperty] private bool showTravel;
     [ObservableProperty] private bool isHideRegionToolActive;
     [ObservableProperty] private int playbackCommandCount = -1;

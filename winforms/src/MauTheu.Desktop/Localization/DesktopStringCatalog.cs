@@ -133,6 +133,7 @@ internal static class DesktopStringCatalog
         ["ViewSplit"] = ("Split View", "So sánh Đôi"),
         ["FitCanvas"] = ("Fit", "Vừa khung"),
         ["ShowDirections"] = ("Directions", "Hướng mũi"),
+        ["ShowGrid"] = ("Grid (mm)", "Lưới mm"),
         ["ShowTravel"] = ("Jumps/Trims", "Nhảy/Cắt chỉ"),
         ["HideTool"] = ("Hide Region Tool", "Công cụ Ẩn vùng"),
         ["HideToolTip"] = ("Click a region on the canvas to hide it (undoable).", "Bấm vào một vùng trên canvas để ẩn vùng nền thừa (hoàn tác được)."),
