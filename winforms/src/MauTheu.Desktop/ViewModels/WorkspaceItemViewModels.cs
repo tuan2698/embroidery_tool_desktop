@@ -14,13 +14,14 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     private readonly LocalizationService loc;
     private bool syncingViewport;
     private bool syncingSlider;
-    private int currentCommandCount;
 
     public CanvasStateViewModel(LocalizationService loc)
     {
         this.loc = loc;
         loc.CultureChanged += (_, _) => RefreshLocalizedReadouts();
     }
+
+    public PlaybackFrame? CurrentFrame { get; private set; }
 
     [ObservableProperty] private CanvasScene scene = CanvasScene.Create();
     [ObservableProperty] private CanvasViewMode viewMode = CanvasViewMode.Vector;
@@ -166,7 +167,7 @@ public sealed partial class CanvasStateViewModel : ObservableObject
         {
             Timeline = null;
             Player = null;
-            currentCommandCount = 0;
+            CurrentFrame = null;
             TotalPlaybackCommands = 0;
             TotalPlaybackStitches = 0;
             CurrentPlaybackStitch = 0;
@@ -182,6 +183,7 @@ public sealed partial class CanvasStateViewModel : ObservableObject
             CurrentPhase = StitchPhase.Unknown;
             CurrentDuration = TimeSpan.Zero;
             TotalDuration = TimeSpan.Zero;
+            OnPropertyChanged(nameof(CurrentFrame));
             OnPropertyChanged(nameof(HasPlaybackTimeline));
             RefreshLocalizedReadouts();
             return;
@@ -259,8 +261,9 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     private void SyncFromPlayer()
     {
         if (Player is null || Timeline is null) return;
-        PlaybackPosition pos = Player.Position;
-        currentCommandCount = pos.CommandCount;
+        PlaybackFrame frame = Player.Frame;
+        CurrentFrame = frame;
+        PlaybackPosition pos = frame.Position;
         IsPlaying = Player.IsPlaying;
         CurrentPlaybackStitch = pos.StitchCount;
         // Renderer contract: -1 renders complete tape; otherwise Position.CommandCount.
@@ -271,28 +274,25 @@ public sealed partial class CanvasStateViewModel : ObservableObject
         PlaybackSliderValue = pos.CommandCount;
         syncingSlider = false;
 
-        int? blockIdx = pos.BlockIndex ?? (Timeline.Commands.Length > 0 ? Timeline.Commands[0].BlockIndex : null);
-        int? threadIdx = pos.ThreadIndex ?? (Timeline.Commands.Length > 0 ? Timeline.Commands[0].ThreadIndex : null);
-        if (blockIdx is { } bi && threadIdx is { } ti && ti >= 0 && ti < Timeline.Threads.Length)
+        if (frame.ActiveStop is { } stop)
         {
-            EmbroideryThread thread = Timeline.Threads[ti];
             HasActiveStop = true;
-            ActiveStopNumber = bi + 1;
-            ActiveStopIsTemporary = thread.Rgb is null && thread.DisplayRgb is null;
-            ActiveStopDisplayRgb = thread.Rgb ?? thread.DisplayRgb ?? ResolveFallbackStopColor(bi);
+            ActiveStopNumber = stop.Number;
+            ActiveStopDisplayRgb = stop.DisplayRgb;
+            ActiveStopIsTemporary = stop.IsTemporary;
         }
         else
         {
             HasActiveStop = false;
             ActiveStopNumber = 0;
-            ActiveStopIsTemporary = false;
             ActiveStopDisplayRgb = "#8490A4";
+            ActiveStopIsTemporary = false;
         }
 
         CurrentPhase = pos.Phase;
-        double spm = Player.StitchesPerMinute;
-        CurrentDuration = spm > 0 ? TimeSpan.FromSeconds(pos.CommandCount * 60.0 / spm) : TimeSpan.Zero;
-        TotalDuration = spm > 0 ? TimeSpan.FromSeconds(Timeline.CommandCount * 60.0 / spm) : TimeSpan.Zero;
+        CurrentDuration = frame.CurrentDuration;
+        TotalDuration = frame.TotalDuration;
+        OnPropertyChanged(nameof(CurrentFrame));
         RefreshLocalizedReadouts();
     }
 
@@ -310,12 +310,6 @@ public sealed partial class CanvasStateViewModel : ObservableObject
         return totalSeconds >= 3600
             ? $"{totalSeconds / 3600}:{(totalSeconds % 3600) / 60:D2}:{totalSeconds % 60:D2}"
             : $"{totalSeconds / 60}:{totalSeconds % 60:D2}";
-    }
-
-    private static string ResolveFallbackStopColor(int index)
-    {
-        string[] palette = ["#2563EB", "#DC2626", "#16A34A", "#D97706", "#7C3AED", "#0891B2", "#DB2777", "#4F46E5"];
-        return palette[((index % palette.Length) + palette.Length) % palette.Length];
     }
 }
 

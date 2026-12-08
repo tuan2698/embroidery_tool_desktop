@@ -1806,7 +1806,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 StitchBlock block = activeStitchDocument.Blocks[i];
                 EmbroideryThread thread = activeStitchDocument.Threads[block.ThreadIndex];
                 bool unassigned = thread.Rgb is null || thread.ColorOrigin == ThreadColorOrigin.Unknown;
-                string swatch = thread.Rgb ?? thread.DisplayRgb ?? FallbackDisplayColor(i);
+                string swatch = StitchDisplayColor.Resolve(thread, i);
                 string colorLabel = thread.Rgb ?? Loc["UnknownThread"];
                 string brandCode = string.Join(' ', new[] { thread.Brand, thread.Code }.Where(v => !string.IsNullOrWhiteSpace(v)));
                 int stitches = block.Stitches.Count(p => p.Command == StitchCommand.Stitch);
@@ -2056,12 +2056,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         DeleteDirectoryQuietly(projectAssetsDirectory);
         projectAssetsDirectory = null;
         services.Dispose();
-    }
-
-    private static string FallbackDisplayColor(int index)
-    {
-        string[] palette = ["#2563EB", "#DC2626", "#16A34A", "#D97706", "#7C3AED", "#0891B2", "#DB2777", "#4F46E5"];
-        return palette[index % palette.Length];
     }
 
     private static void DeleteDirectoryQuietly(string? path)

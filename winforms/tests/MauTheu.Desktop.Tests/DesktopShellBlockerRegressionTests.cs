@@ -219,6 +219,72 @@ public sealed class DesktopShellBlockerRegressionTests
     }
 
     [Fact]
+    public async Task SidecarFreeDstUsesSharedStopDisplayPaletteWithoutMutatingThreadRgbOrPersistingTempColors()
+    {
+        var (vm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("en");
+        using var _ = vm;
+
+        EmbroideryDocument dstDoc = DesktopTestFixtures.CreateIndustrialStitchDocument(SourceFormat.Dst, unassignedColors: true);
+        vm.LoadDocumentForTesting(dstDoc);
+
+        // Sidebar swatches match shared StitchDisplayColor.Resolve per stop
+        Assert.Equal(2, vm.StitchBlocks.Count);
+        Assert.Equal(Playback.StitchDisplayColor.Resolve(dstDoc.Threads[0], 0), vm.StitchBlocks[0].SwatchHex);
+        Assert.Equal(Playback.StitchDisplayColor.Resolve(dstDoc.Threads[1], 1), vm.StitchBlocks[1].SwatchHex);
+        Assert.NotEqual(vm.StitchBlocks[0].SwatchHex, vm.StitchBlocks[1].SwatchHex);
+
+        // Simulator active stop frame uses the same shared temporary palette & updates on step + speed change
+        vm.ResetPlaybackCommand.Execute(null);
+        Assert.NotNull(vm.Canvas.CurrentFrame);
+        Assert.True(vm.Canvas.HasActiveStop);
+        Assert.Equal(1, vm.Canvas.ActiveStopNumber);
+        Assert.Equal(vm.StitchBlocks[0].SwatchHex, vm.Canvas.ActiveStopDisplayRgb);
+        Assert.True(vm.Canvas.ActiveStopIsTemporary);
+        TimeSpan totalAt750 = vm.Canvas.TotalDuration;
+        Assert.True(totalAt750 > TimeSpan.Zero);
+
+        vm.Canvas.StitchesPerMinute = 1500.0;
+        Assert.True(vm.Canvas.TotalDuration < totalAt750);
+
+        vm.StepPlaybackForwardCommand.Execute(null);
+        vm.StepPlaybackColorNextCommand.Execute(null);
+        Assert.Equal(2, vm.Canvas.ActiveStopNumber);
+        Assert.Equal(vm.StitchBlocks[1].SwatchHex, vm.Canvas.ActiveStopDisplayRgb);
+
+        // Document thread RGB remains honestly unassigned (never mutated) and .mtheu does not persist temp display RGB
+        Assert.All(vm.ActiveStitchDocument!.Threads, t =>
+        {
+            Assert.Null(t.Rgb);
+            Assert.Null(t.DisplayRgb);
+            Assert.Equal(ThreadColorOrigin.Unknown, t.ColorOrigin);
+        });
+
+        string tempDir = Directory.CreateTempSubdirectory("mautheu-dst-tempcolor-").FullName;
+        try
+        {
+            string mtheuPath = Path.Combine(tempDir, "dst-unassigned.mtheu");
+            await vm.SaveProjectToPathAsync(mtheuPath, overwrite: true);
+            EmbroideryDocument saved = await new ZipEmbroideryProjectStore().LoadAsync(mtheuPath, CancellationToken.None);
+            Assert.All(saved.Threads, t =>
+            {
+                Assert.Null(t.Rgb);
+                Assert.Null(t.DisplayRgb);
+                Assert.Equal(ThreadColorOrigin.Unknown, t.ColorOrigin);
+            });
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+
+        // Clearing timeline clears VM frame cleanly
+        vm.Canvas.ConfigureTimeline(null);
+        Assert.Null(vm.Canvas.CurrentFrame);
+        Assert.False(vm.Canvas.HasActiveStop);
+        Assert.Equal(TimeSpan.Zero, vm.Canvas.TotalDuration);
+    }
+
+    [Fact]
     public async Task RealRunner_SyntheticHoled4ColorSvg_AnalyzeSimulateHideEditReorderUndoMidRequest()
     {
         string? runner = Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_RUNNER");
