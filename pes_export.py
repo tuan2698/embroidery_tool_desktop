@@ -1555,25 +1555,73 @@ class PesExportDiagnostic:
     action: str
 
 
-class EmptyTatamiRegion(ValueError):
-    def __init__(self, region, color=None):
-        label = f"{region} ({color})" if color else str(region)
-        super().__init__(f"Vùng Tatami {label} không có mũi hợp lệ trong lưới PES. Hãy tăng khổ hoặc chỉnh vùng.")
+class PesExportRejected(ValueError):
+    def __init__(self, message, *, region=None, color=None, diagnostics=()):
+        super().__init__(message)
         self.region = region
+        self.color = color
+        self.diagnostics = tuple(diagnostics)
 
 
-class EmptyEditedRegion(ValueError):
-    def __init__(self, region, color=None):
+class EmptyTatamiRegion(PesExportRejected):
+    code = "pes_empty_tatami"
+
+    def __init__(self, region, color=None, *, diagnostics=()):
         label = f"{region} ({color})" if color else str(region)
-        super().__init__(f"Vùng {label} không có mũi hợp lệ với thông số đã chỉnh. Hãy tăng khổ hoặc chỉnh vùng.")
-        self.region = region
+        super().__init__(
+            f"Vùng Tatami {label} không có mũi hợp lệ trong lưới PES. Hãy tăng khổ hoặc chỉnh vùng.",
+            region=region, color=color, diagnostics=diagnostics,
+        )
 
 
-class NoValidPesStitches(ValueError):
+class EmptyEditedRegion(PesExportRejected):
+    code = "pes_empty_edited_region"
+
+    def __init__(self, region, color=None, *, diagnostics=()):
+        label = f"{region} ({color})" if color else str(region)
+        super().__init__(
+            f"Vùng {label} không có mũi hợp lệ với thông số đã chỉnh. Hãy tăng khổ hoặc chỉnh vùng.",
+            region=region, color=color, diagnostics=diagnostics,
+        )
+
+
+class NoValidPesStitches(PesExportRejected):
+    code = "pes_no_valid_stitches"
+
     def __init__(self, diagnostics):
+        diagnostics = tuple(diagnostics)
         labels = ", ".join(dict.fromkeys(f"{item.region} ({item.color})" for item in diagnostics))
         detail = f" Kiểm tra vùng {labels}." if labels else ""
-        super().__init__(f"Mẫu không có mũi thêu hợp lệ trong lưới PES 0,1 mm.{detail} Hãy tăng khổ hoặc chỉnh vùng.")
+        first = diagnostics[0] if diagnostics else None
+        super().__init__(
+            f"Mẫu không có mũi thêu hợp lệ trong lưới PES 0,1 mm.{detail} Hãy tăng khổ hoặc chỉnh vùng.",
+            region=first.region if first else None, color=first.color if first else None, diagnostics=diagnostics,
+        )
+
+
+class PartialPesExportBlocked(PesExportRejected):
+    code = "pes_partial_export_blocked"
+
+    def __init__(self, first_omitted, diagnostics):
+        super().__init__(
+            "Một số đối tượng không có mũi hợp lệ trong lưới PES. Hãy tăng khổ, chỉnh vùng hoặc duyệt xuất một phần.",
+            region=first_omitted.region, color=first_omitted.color, diagnostics=diagnostics,
+        )
+
+
+def _check_exportable_paths(groups, diagnostics, region_settings, *, allow_partial, legacy_tatami_error):
+    omitted = [item for item in diagnostics if item.code == "pes_region_omitted"]
+    if omitted and not allow_partial:
+        edited = next((item for item in omitted if item.region in region_settings), None)
+        if edited:
+            raise EmptyEditedRegion(edited.region, edited.color, diagnostics=diagnostics)
+        tatami = next((item for item in omitted if item.stitch == "TATAMI"), None)
+        if legacy_tatami_error and tatami:
+            raise EmptyTatamiRegion(tatami.region, tatami.color, diagnostics=diagnostics)
+    if not any(paths for _, paths in groups):
+        raise NoValidPesStitches(diagnostics)
+    if omitted and not allow_partial:
+        raise PartialPesExportBlocked(omitted[0], diagnostics)
 
 
 def build_pes_pattern(
@@ -1592,6 +1640,8 @@ def build_pes_pattern(
     allow_partial=False,
 ):
     """Build a Brother PES v6 EmbPattern directly from planned Shapes."""
+    if type(allow_partial) is not bool:
+        raise ValueError("allow_partial must be a boolean.")
     profile = _resolve_fabric_profile(fabric_profile)
     eff_tatami = (
         tatami_row_spacing_mm
@@ -1630,6 +1680,7 @@ def build_pes_pattern(
     last_emitted = None
     region_settings = region_settings or {}
     diagnostics = [] if diagnostics is None else diagnostics
+    first_diagnostic = len(diagnostics)
 
     selected = {region: settings.progression for region, settings in region_settings.items()
                 if settings.progression != "auto"}
@@ -1673,10 +1724,6 @@ def build_pes_pattern(
             "pes_region_omitted", shape.region, shape.color, shape.stitch,
             None, reason, "increase_size_or_edit_region",
         ))
-        if settings is not None:
-            raise EmptyEditedRegion(shape.region, shape.color)
-        if require_tatami_stitches and not allow_partial and shape.stitch == "TATAMI":
-            raise EmptyTatamiRegion(shape.region, shape.color)
         return []
 
     # Pre-collect contiguous RUN groups of the same color so endpoints chain smoothly.
@@ -1711,6 +1758,8 @@ def build_pes_pattern(
             grouped_entries.append((shape.color, paths))
             i += 1
 
+    _check_exportable_paths(grouped_entries, diagnostics[first_diagnostic:], region_settings,
+                            allow_partial=allow_partial, legacy_tatami_error=require_tatami_stitches)
     max_units = MAX_STITCH_MM * UNITS_PER_MM
     for color, stitch_paths in grouped_entries:
         if not stitch_paths:
@@ -1791,8 +1840,6 @@ def export_pes(
         diagnostics=notices,
         allow_partial=allow_partial,
     )
-    if not any(command & COMMAND_MASK == STITCH for _, _, command in pattern.stitches):
-        raise NoValidPesStitches(notices)
     if diagnostics is None:
         for notice in notices:
             detail = (

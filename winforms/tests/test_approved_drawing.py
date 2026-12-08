@@ -284,8 +284,15 @@ class ReviewedDrawingTests(unittest.TestCase):
                     result = subprocess.run(command, input=json.dumps(review) + "\n", text=True,
                                             capture_output=True, timeout=30)
                     self.assertEqual(1, result.returncode)
-                    self.assertEqual({"stage": "failed", "completed": 0, "partial": False,
-                                      "code": "pes_empty_tatami", "region": 7}, json.loads(result.stdout))
+                    event = json.loads(result.stdout)
+                    self.assertEqual(event, {"stage": "failed", "completed": 0, "partial": False,
+                                             "code": "pes_empty_tatami", "region": 7, "color": "#123456",
+                                             "export_diagnostics": [{
+                                                 "code": "pes_region_omitted", "region": 7, "color": "#123456",
+                                                 "stitch": "TATAMI", "effective_stitch": None,
+                                                 "reason": "no_fill_rows" if angle == 0 else "no_grid_motion",
+                                                 "action": "increase_size_or_edit_region",
+                                             }]})
                     self.assertFalse(output.exists())
 
     def test_region_edits_change_reopened_pes_for_both_targets(self):

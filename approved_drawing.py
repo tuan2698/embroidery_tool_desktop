@@ -116,7 +116,7 @@ def pes_region_settings(shapes, regions):
     overrides = {}
     for entry in regions:
         settings = entry.get("settings")
-        if settings is None:
+        if settings is None or entry["shapes"] == 0:
             continue
         region = entry["region"]
         stitch = stitches.get(region)
@@ -312,9 +312,7 @@ def main():
                     DEFAULT_ROW_STEP_MM,
                     DEFAULT_SATIN_STEP_MM,
                     UNDERLAY_ROW_MM,
-                    EmptyEditedRegion,
-                    EmptyTatamiRegion,
-                    NoValidPesStitches,
+                    PesExportRejected,
                     export_pes,
                 )
             except ModuleNotFoundError as error:
@@ -341,16 +339,14 @@ def main():
                 if (not isinstance(satin_underlay, str)
                         or satin_underlay not in ("auto", "center", "edge", "edge_zigzag", "double_zigzag")):
                     raise DrawError("invalid_plan")
-            detailed_diagnostics = review.get("export_diagnostics", False)
             allow_partial = review.get("allow_partial_export", False)
-            if (type(detailed_diagnostics) is not bool or type(allow_partial) is not bool
-                    or allow_partial and not detailed_diagnostics):
+            if type(review.get("export_diagnostics", False)) is not bool or type(allow_partial) is not bool:
                 raise DrawError("invalid_plan")
             settings = pes_region_settings(shapes, review["regions"])
             diagnostics = []
 
-            def diagnostic_fields():
-                return {"export_diagnostics": [asdict(diagnostic) for diagnostic in diagnostics]} if diagnostics else {}
+            def diagnostic_fields(items):
+                return {"export_diagnostics": [asdict(diagnostic) for diagnostic in items]} if items else {}
 
             try:
                 export_pes(
@@ -367,21 +363,18 @@ def main():
                     diagnostics=diagnostics,
                     allow_partial=allow_partial,
                 )
-            except (EmptyTatamiRegion, EmptyEditedRegion, NoValidPesStitches) as error:
-                code = {
-                    EmptyTatamiRegion: "pes_empty_tatami",
-                    EmptyEditedRegion: "pes_empty_edited_region",
-                    NoValidPesStitches: "pes_no_valid_stitches",
-                }[type(error)]
-                fields = {"region": error.region} if hasattr(error, "region") else {}
-                if diagnostics and detailed_diagnostics:
-                    fields.update(diagnostic_fields(), color=diagnostics[-1].color)
-                raise DrawError(code, str(error), **fields) from error
+            except PesExportRejected as error:
+                fields = diagnostic_fields(error.diagnostics)
+                if error.region is not None:
+                    fields["region"] = error.region
+                if error.color is not None:
+                    fields["color"] = error.color
+                raise DrawError(error.code, str(error), **fields) from error
             completed = len(shapes)
             receipt = {"tatami_row_spacing_mm": spacing} if spacing is not None else {}
             if settings:
                 receipt["edited_region_count"] = len(settings)
-            receipt.update(diagnostic_fields())
+            receipt.update(diagnostic_fields(diagnostics))
             emit("completed", **receipt)
             return 0
 

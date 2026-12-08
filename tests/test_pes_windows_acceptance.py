@@ -12,12 +12,13 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import pyembroidery as emb
 
 from embroidery_codec import dispatch
 from native_shapes import Shape, create_shapes
-from pes_export import EmptyTatamiRegion, FABRIC_PRESETS, export_pes, inspect_pes
+from pes_export import EmptyTatamiRegion, FABRIC_PRESETS, PartialPesExportBlocked, export_pes, inspect_pes
 from stitch_engine import load_model
 
 
@@ -242,6 +243,82 @@ class WindowsPesAcceptanceTests(unittest.TestCase):
                              [("pes_region_omitted", 1, BLUE, None, "no_fill_rows"),
                               ("pes_region_omitted", 2, ROSE, None, "no_fill_rows"),
                               ("pes_region_omitted", 4, ROSE, None, "no_grid_motion")])
+            self.assertEqual(inspect_pes(output)["color_blocks"], [GREEN])
+
+    def test_unedited_satin_and_run_omissions_require_explicit_operation_consent(self):
+        planned = [
+            Shape(1, "SATIN", BLUE, ((.01, .01), (.04, .01), (.04, .04), (.01, .04))),
+            Shape(2, "RUN", ROSE, ((.01, .01), (.04, .04))),
+            Shape(3, "RUN", BLUE, ((-3, -2), (3, -2))),
+            Shape(4, "SATIN", GREEN, ((-2, 1), (2, 1), (2, 1.04), (-2, 1.04)), angle=90),
+        ]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "new" / "target.pes"
+            with patch("pes_export.write_pes", side_effect=AssertionError("Rejected export reached encoder")):
+                with self.assertRaises(PartialPesExportBlocked) as rejected:
+                    export_pes(planned, output)
+            self.assertEqual([item.region for item in rejected.exception.diagnostics], [1, 2, 4])
+            self.assertFalse(output.parent.exists())
+
+            blocked = export_worker(output, planned)
+            self.assertEqual(blocked.returncode, 1)
+            self.assertFalse(output.parent.exists())
+            before_consent = json.loads(blocked.stdout)
+            self.assertEqual((before_consent["stage"], before_consent["code"], before_consent["region"],
+                              before_consent["color"], before_consent["completed"], before_consent["partial"]),
+                             ("failed", "pes_partial_export_blocked", 1, BLUE, 0, False))
+            self.assertEqual([(d["region"], d["code"], d["reason"], d["effective_stitch"])
+                              for d in before_consent["export_diagnostics"]],
+                             [(1, "pes_region_omitted", "no_fill_rows", None),
+                              (2, "pes_region_omitted", "no_grid_motion", None),
+                              (4, "pes_stitch_fallback", "no_fill_rows", "RUN")])
+
+            output.parent.mkdir()
+            output.write_bytes(b"existing PES")
+            companion = output.with_suffix(".edr")
+            companion.write_bytes(b"existing companion")
+            original = [(item.read_bytes(), item.stat().st_ino, item.stat().st_mtime_ns)
+                        for item in (output, companion)]
+            detailed = export_worker(output, planned, export_diagnostics=True, allow_partial_export=False)
+            self.assertEqual(detailed.returncode, 1)
+            self.assertEqual(json.loads(detailed.stdout), before_consent)
+            self.assertEqual(set(output.parent.iterdir()), {output, companion})
+            self.assertEqual([(item.read_bytes(), item.stat().st_ino, item.stat().st_mtime_ns)
+                              for item in (output, companion)], original)
+
+            accepted = export_worker(output, planned, allow_partial_export=True)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            event = json.loads(accepted.stdout)
+            self.assertEqual((event["stage"], event["completed"], event["partial"]), ("completed", 4, False))
+            self.assertEqual(event["export_diagnostics"], before_consent["export_diagnostics"])
+            self.assertEqual(inspect_pes(output)["color_blocks"], [BLUE, GREEN])
+            self.assertEqual(companion.read_bytes(), b"existing companion")
+            retry_without_consent = export_worker(output, planned)
+            self.assertEqual(retry_without_consent.returncode, 1)
+
+    def test_consent_cannot_write_an_empty_plan(self):
+        planned = [Shape(1, "RUN", ROSE, ((.01, .01), (.04, .04)))]
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "new" / "target.pes"
+            for flags in ({}, {"export_diagnostics": True}, {"allow_partial_export": True}):
+                with self.subTest(flags=flags):
+                    result = export_worker(output, planned, **flags)
+                    self.assertEqual(result.returncode, 1)
+                    event = json.loads(result.stdout)
+                    self.assertEqual((event["code"], event["region"], event["color"]),
+                                     ("pes_no_valid_stitches", 1, ROSE))
+                    self.assertEqual(event["export_diagnostics"][0]["reason"], "no_grid_motion")
+                    self.assertFalse(output.parent.exists())
+
+    def test_inactive_review_region_is_not_an_export_omission(self):
+        planned = [Shape(3, "RUN", GREEN, ((-2, -1), (3, -1)))]
+        regions = [{"region": 3, "shapes": 1}, {"region": 9, "shapes": 0, "settings": {"spacing_mm": .5}}]
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "target.pes"
+            result = export_worker(output, planned, regions=regions)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), {"stage": "completed", "completed": 1, "partial": False})
             self.assertEqual(inspect_pes(output)["color_blocks"], [GREEN])
 
     def test_synthetic_head_separates_exposed_stitches_from_travel_in_machine_readback(self):
