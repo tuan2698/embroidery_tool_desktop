@@ -49,7 +49,8 @@ dotnet publish winforms/src/MauTheu.Desktop/MauTheu.Desktop.csproj \
 dotnet test winforms/tests/MauTheu.Desktop.Tests/MauTheu.Desktop.Tests.csproj --nologo
 
 # 2. Toàn bộ test .NET lõi + tích hợp Python thật (truyền Python .venv để không bỏ qua test tích hợp)
-MAUTHEU_TEST_PYTHON="$(pwd)/.venv/bin/python" dotnet test winforms/tests/MauTheu.Tests/MauTheu.Tests.csproj --nologo
+MAUTHEU_PHASE1_RUNNER="$(pwd)" MAUTHEU_PHASE1_PYTHON="$(pwd)/.venv/bin/python" \
+  dotnet test winforms/tests/MauTheu.Tests/MauTheu.Tests.csproj --nologo
 
 # 3. Bộ test Python (Stitch Engine, SVG Vector-First, đa định dạng codec, packaging)
 .venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
