@@ -1359,7 +1359,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
 
                 activeStitchDocument = tape.Document;
-                activeStitchPhases = null;
+                activeStitchPhases = MapStitchPhases(tape.CommandPhases);
                 ConfigurePlaybackForDocument(activeStitchDocument, activeStitchPhases);
                 Canvas.ViewMode = CanvasViewMode.TrueView;
                 NotifySceneChanged();
@@ -2057,6 +2057,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         projectAssetsDirectory = null;
         services.Dispose();
     }
+
+    private static IReadOnlyList<StitchPhase>? MapStitchPhases(IReadOnlyList<StitchPhaseTag>? tags) =>
+        tags?.Select(tag => tag switch
+        {
+            StitchPhaseTag.Underlay => StitchPhase.Underlay,
+            StitchPhaseTag.Cover => StitchPhase.Cover,
+            _ => StitchPhase.Unknown
+        }).ToArray();
 
     private static void DeleteDirectoryQuietly(string? path)
     {

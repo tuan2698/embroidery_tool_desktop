@@ -323,6 +323,24 @@ public sealed class DesktopShellBlockerRegressionTests
             Assert.True(fullStitches > 1000, $"Expected real holed 4-color stitches, got {fullStitches}.");
             Assert.Equal(CanvasViewMode.TrueView, vm.Canvas.ViewMode);
 
+            // Blocker 4: Object-generated tape carries verified Underlay & Cover phases with EN/VI labels
+            var commands = vm.Canvas.Timeline!.Commands;
+            int underlayIdx = Enumerable.Range(0, commands.Length).FirstOrDefault(i => commands[i].Phase == Playback.StitchPhase.Underlay, -1);
+            int coverIdx = Enumerable.Range(0, commands.Length).FirstOrDefault(i => commands[i].Phase == Playback.StitchPhase.Cover, -1);
+            Assert.True(underlayIdx >= 0, "Expected verified Underlay stitches on Object-generated holed 4-color tape.");
+            Assert.True(coverIdx >= 0, "Expected verified Cover stitches on Object-generated holed 4-color tape.");
+
+            vm.Canvas.PlaybackSliderValue = underlayIdx + 1;
+            Assert.Equal(Playback.StitchPhase.Underlay, vm.Canvas.CurrentPhase);
+            Assert.Equal("Underlay", vm.Canvas.CurrentPhaseLabel);
+            vm.ToggleLanguageCommand.Execute(null);
+            Assert.Equal("Lớp lót", vm.Canvas.CurrentPhaseLabel);
+            vm.Canvas.PlaybackSliderValue = coverIdx + 1;
+            Assert.Equal(Playback.StitchPhase.Cover, vm.Canvas.CurrentPhase);
+            Assert.Equal("Lớp phủ", vm.Canvas.CurrentPhaseLabel);
+            vm.ToggleLanguageCommand.Execute(null);
+            Assert.Equal("Cover", vm.Canvas.CurrentPhaseLabel);
+
             // Hide region -> clears stale tape & .mtheu never saves stale stitches
             int firstRegion = vm.EffectivePlan.Regions[0].Region;
             Assert.True(vm.HideRegion(firstRegion));
@@ -337,17 +355,26 @@ public sealed class DesktopShellBlockerRegressionTests
             EmbroideryDocument saved = await new ZipEmbroideryProjectStore().LoadAsync(mtheuPath, CancellationToken.None);
             Assert.Empty(saved.Blocks);
 
-            // Undo restores correlated tape
+            // Undo restores correlated tape AND its verified Underlay/Cover phases
             vm.UndoCommand.Execute(null);
             Assert.Equal(4, vm.EffectivePlan.Regions.Count);
             Assert.NotNull(vm.ActiveStitchDocument);
             Assert.Equal(fullStitches, vm.Canvas.TotalPlaybackStitches);
+            Assert.Contains(vm.Canvas.Timeline!.Commands, c => c.Phase == Playback.StitchPhase.Underlay);
+            Assert.Contains(vm.Canvas.Timeline!.Commands, c => c.Phase == Playback.StitchPhase.Cover);
 
             // Reorder clears tape
             vm.SelectRegion(vm.EffectivePlan.Regions[1].Region);
             vm.MoveSelectedRegionUpCommand.Execute(null);
             Assert.Null(vm.ActiveStitchDocument);
             Assert.Null(vm.Canvas.Timeline);
+
+            // Raw imported machine file (.pes) remains honestly StitchPhase.Unknown
+            string rawPes = Path.Combine(tempDir, "raw-imported.pes");
+            await vm.ExportToPathAsync(rawPes, overwrite: true);
+            await vm.OpenPathAsync(rawPes);
+            Assert.All(vm.Canvas.Timeline!.Commands, c => Assert.Equal(Playback.StitchPhase.Unknown, c.Phase));
+            Assert.Equal("Stage: Unknown", vm.Canvas.CurrentPhaseLabel);
         }
         finally
         {

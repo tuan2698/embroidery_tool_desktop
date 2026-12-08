@@ -67,6 +67,13 @@ internal static class DesktopGuiProofRunner
                 Console.Error.WriteLine($"[GUI-PROOF] FAIL: Stitch tape generation failed: {vm.StatusMessage}");
                 return 3;
             }
+            int underlayCount = vm.Canvas.Timeline.Commands.Count(c => c.Phase == Playback.StitchPhase.Underlay);
+            int coverCount = vm.Canvas.Timeline.Commands.Count(c => c.Phase == Playback.StitchPhase.Cover);
+            if (underlayCount == 0 || coverCount == 0)
+            {
+                Console.Error.WriteLine($"[GUI-PROOF] FAIL: Expected verified Underlay/Cover provenance on Object tape (underlay={underlayCount}, cover={coverCount}).");
+                return 8;
+            }
             vm.Canvas.Zoom = 1.4;
             vm.ToggleThemeCommand.Execute(null); // Light -> Dark
             vm.ToggleLanguageCommand.Execute(null); // EN -> VI
@@ -76,28 +83,33 @@ internal static class DesktopGuiProofRunner
                 return 4;
             }
             vm.Canvas.ViewMode = CanvasViewMode.TrueView;
+            // Seek to an actual Cover stitch so Simulator bar displays verified Cover stage & stop readout
+            int coverIdx = vm.Canvas.Timeline.Commands.IndexOf(vm.Canvas.Timeline.Commands.First(c => c.Phase == Playback.StitchPhase.Cover));
+            if (coverIdx >= 0) vm.Canvas.PlaybackSliderValue = coverIdx + 1;
             await WaitForRenderAsync(window);
             SaveWindowPng(window, Path.Combine(outputDirectory, "02-object-trueview-dark-vi.png"));
 
-            // 3. Split View (Before/After) + Playback step
+            // 3. Split View (Before/After) + Playback step (seek to an actual Underlay stitch)
             vm.Canvas.ViewMode = CanvasViewMode.Split;
             vm.Canvas.SplitPosition = 0.5;
-            vm.ResetPlaybackCommand.Execute(null);
-            for (int i = 0; i < 20; i++) vm.StepPlaybackForwardCommand.Execute(null);
+            int underlayIdx = vm.Canvas.Timeline.Commands.IndexOf(vm.Canvas.Timeline.Commands.First(c => c.Phase == Playback.StitchPhase.Underlay));
+            vm.Canvas.PlaybackSliderValue = underlayIdx >= 0 ? underlayIdx + 1 : 20;
             await WaitForRenderAsync(window);
             SaveWindowPng(window, Path.Combine(outputDirectory, "03-object-split-dark-vi.png"));
 
-            // 4. Hide region via canvas click + Undo verification
+            // 4. Hide region via canvas click -> clears stale tape; Undo restores correlated tape without altering zoom
             vm.Canvas.ViewMode = CanvasViewMode.Vector;
             vm.Canvas.IsHideRegionToolActive = true;
             int hideTarget = vm.EffectivePlan.Regions[0].Region;
             vm.HandleCanvasRegionPicked(hideTarget);
             int afterHide = vm.EffectivePlan.Regions.Count;
+            bool tapeClearedOnHide = vm.ActiveStitchDocument is null && vm.Canvas.Timeline is null;
             vm.UndoCommand.Execute(null);
             int afterUndo = vm.EffectivePlan.Regions.Count;
-            if (afterHide != initialRegions - 1 || afterUndo != initialRegions)
+            bool tapeRestoredOnUndo = vm.ActiveStitchDocument is not null && vm.Canvas.Timeline is not null;
+            if (afterHide != initialRegions - 1 || afterUndo != initialRegions || !tapeClearedOnHide || !tapeRestoredOnUndo)
             {
-                Console.Error.WriteLine($"[GUI-PROOF] FAIL: Hide/Undo mismatch ({initialRegions} -> {afterHide} -> {afterUndo}).");
+                Console.Error.WriteLine($"[GUI-PROOF] FAIL: Hide/Undo mismatch ({initialRegions}->{afterHide}->{afterUndo}, cleared={tapeClearedOnHide}, restored={tapeRestoredOnUndo}).");
                 return 5;
             }
 
@@ -131,6 +143,16 @@ internal static class DesktopGuiProofRunner
                     Console.Error.WriteLine($"[GUI-PROOF] FAIL: Expected Industrial mode + companion missing notice for {dstFile}.");
                     return 7;
                 }
+                if (vm.ActiveStitchDocument!.Threads.Any(t => t.Rgb is not null || t.DisplayRgb is not null))
+                {
+                    Console.Error.WriteLine("[GUI-PROOF] FAIL: Sidecar-free DST mutated thread RGB.");
+                    return 9;
+                }
+                if (vm.Canvas.Timeline!.Commands.Any(c => c.Phase != Playback.StitchPhase.Unknown))
+                {
+                    Console.Error.WriteLine("[GUI-PROOF] FAIL: Imported raw DST must remain StitchPhase.Unknown.");
+                    return 10;
+                }
                 vm.Canvas.ViewMode = CanvasViewMode.TrueView;
                 vm.Canvas.ShowTravel = true;
                 await WaitForRenderAsync(window);
@@ -143,7 +165,7 @@ internal static class DesktopGuiProofRunner
 
             string distinctBackends = string.Join(",", backends.Distinct());
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"[GUI-PROOF] PASS: frames={framesDrawn} backends={distinctBackends} objectRegions={initialRegions} hideUndo={initialRegions}->{afterHide}->{afterUndo} outputDir={outputDirectory}"));
+                $"[GUI-PROOF] PASS: frames={framesDrawn} backends={distinctBackends} objectRegions={initialRegions} underlay={underlayCount} cover={coverCount} hideUndo={initialRegions}->{afterHide}->{afterUndo} outputDir={outputDirectory}"));
             return framesDrawn > 0 ? 0 : 6;
         }
         catch (Exception error)
