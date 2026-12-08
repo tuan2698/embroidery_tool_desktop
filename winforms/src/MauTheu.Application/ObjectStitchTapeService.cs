@@ -8,6 +8,18 @@ public sealed record ObjectStitchTapeResult(
     bool PartialExportConfirmed = false)
 {
     public bool Succeeded => Document is not null && ExportUpdate.Stage == DrawStage.Completed;
+
+    /// <summary>
+    /// Verified per-command phase tags aligned 1:1 with Document.Blocks.SelectMany(b => b.Stitches)
+    /// in playback order. Non-STITCH commands and ambiguous/untraced stitches are StitchPhaseTag.Unknown.
+    /// Null when Document is null or authoritative coordinate/block alignment was unavailable/unverified.
+    /// </summary>
+    public IReadOnlyList<StitchPhaseTag>? CommandPhases { get; init; }
+
+    /// <summary>
+    /// Authoritative verification summary for CommandPhases alignment against the read-back EmbroideryDocument.
+    /// </summary>
+    public StitchPhaseAlignmentSummary? PhaseAlignment { get; init; }
 }
 
 public interface IObjectStitchTapeService
@@ -42,8 +54,13 @@ public sealed class ObjectStitchTapeService(IPesExportEngine pesExportEngine, IE
         string stagedPes = Path.Combine(staging, "pattern.pes");
         try
         {
+            TracingPesExportAdapter? tracingAdapter = pesExportEngine is IPesExportWithTraceEngine traced
+                ? new TracingPesExportAdapter(traced)
+                : null;
+            IPesExportEngine effectiveEngine = tracingAdapter ?? pesExportEngine;
+
             PesExportOutcome outcome = await PesExportWorkflow.ExportReviewedAsync(
-                pesExportEngine,
+                effectiveEngine,
                 review,
                 stagedPes,
                 confirmPartialExportAsync,
@@ -71,11 +88,35 @@ public sealed class ObjectStitchTapeService(IPesExportEngine pesExportEngine, IE
                     : "pattern";
             EmbroideryDocument named = generated with { Name = resolvedName };
             DocumentEdits.Validate(named);
-            return new ObjectStitchTapeResult(named, outcome.Update, outcome.PartialExportConfirmed);
+
+            var (commandPhases, alignment) = StitchPhaseAligner.Align(named, tracingAdapter?.LastPhaseTrace);
+            return new ObjectStitchTapeResult(named, outcome.Update, outcome.PartialExportConfirmed)
+            {
+                CommandPhases = commandPhases,
+                PhaseAlignment = alignment
+            };
         }
         finally
         {
             DeleteDirectoryIfPresent(staging);
+        }
+    }
+
+    private sealed class TracingPesExportAdapter(IPesExportWithTraceEngine inner) : IPesExportEngine
+    {
+        public StitchPhaseTrace? LastPhaseTrace { get; private set; }
+
+        public async Task<DrawUpdate> ExportAsync(
+            ReviewedDrawing review,
+            string outputFile,
+            CancellationToken cancellationToken,
+            bool allowPartialExport = false)
+        {
+            LastPhaseTrace = null;
+            PesExportWithTraceResult result = await inner.ExportWithPhaseTraceAsync(
+                review, outputFile, cancellationToken, allowPartialExport).ConfigureAwait(false);
+            LastPhaseTrace = result.PhaseTrace;
+            return result.Update;
         }
     }
 

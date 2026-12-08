@@ -6,7 +6,7 @@ using MauTheu.Domain;
 
 namespace MauTheu.Infrastructure;
 
-public sealed class PersistentPythonDrawingEngine : IDrawingEngine, IPesExportEngine
+public sealed class PersistentPythonDrawingEngine : IDrawingEngine, IPesExportWithTraceEngine
 {
     private readonly PersistentPythonWorker worker;
     private readonly PythonDrawingEngine oneShot;
@@ -26,12 +26,23 @@ public sealed class PersistentPythonDrawingEngine : IDrawingEngine, IPesExportEn
         oneShot.DrawAsync(review, options, progress, cancellationToken);
 
     public async Task<DrawUpdate> ExportAsync(ReviewedDrawing review, string outputFile,
-        CancellationToken cancellationToken, bool allowPartialExport = false)
+        CancellationToken cancellationToken, bool allowPartialExport = false) =>
+        (await ExportCoreAsync(review, outputFile, cancellationToken, allowPartialExport, includePhaseTrace: false)
+            .ConfigureAwait(false)).Update;
+
+    public Task<PesExportWithTraceResult> ExportWithPhaseTraceAsync(ReviewedDrawing review, string outputFile,
+        CancellationToken cancellationToken, bool allowPartialExport = false) =>
+        ExportCoreAsync(review, outputFile, cancellationToken, allowPartialExport, includePhaseTrace: true);
+
+    private async Task<PesExportWithTraceResult> ExportCoreAsync(ReviewedDrawing review, string outputFile,
+        CancellationToken cancellationToken, bool allowPartialExport, bool includePhaseTrace)
     {
         ArgumentNullException.ThrowIfNull(review);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputFile);
 
         string encodedReview = PythonDrawingEngine.Encode(review, options: null, allowPartialExport);
+        if (includePhaseTrace)
+            encodedReview = StitchPhaseTraceContract.WithIncludePhaseTrace(encodedReview);
         using JsonDocument reviewDoc = JsonDocument.Parse(encodedReview);
         object payload = new
         {
@@ -51,20 +62,29 @@ public sealed class PersistentPythonDrawingEngine : IDrawingEngine, IPesExportEn
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return new DrawUpdate(DrawStage.Stopped);
+            return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Stopped), null);
         }
         catch (TimeoutException error)
         {
             Trace.TraceWarning("Persistent PES export timed out: {0}", error.Message);
-            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.AutomationFailed);
+            return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.AutomationFailed), null);
         }
         catch (WorkerTransportException error)
         {
             // Never retry or fall back a side-effectful file write after it has been dispatched.
             if (!error.Dispatched && allowPreDispatchFallback)
-                return await oneShot.ExportAsync(review, outputFile, cancellationToken, allowPartialExport).ConfigureAwait(false);
+            {
+                if (includePhaseTrace)
+                    return await oneShot.ExportWithPhaseTraceAsync(review, outputFile, cancellationToken, allowPartialExport)
+                        .ConfigureAwait(false);
+                DrawUpdate fallbackUpdate = await oneShot.ExportAsync(review, outputFile, cancellationToken, allowPartialExport)
+                    .ConfigureAwait(false);
+                return new PesExportWithTraceResult(fallbackUpdate, null);
+            }
             Trace.TraceWarning("Persistent PES export transport failure (dispatched={0}): {1}", error.Dispatched, error.Message);
-            return new DrawUpdate(DrawStage.Failed, Issue: error.Dispatched ? DrawIssue.AutomationFailed : DrawIssue.RunnerUnavailable);
+            return new PesExportWithTraceResult(
+                new DrawUpdate(DrawStage.Failed, Issue: error.Dispatched ? DrawIssue.AutomationFailed : DrawIssue.RunnerUnavailable),
+                null);
         }
 
         DrawUpdate initial = new(DrawStage.Checking);
@@ -77,18 +97,21 @@ public sealed class PersistentPythonDrawingEngine : IDrawingEngine, IPesExportEn
                     initial,
                     review.Plan.Shapes.Count);
                 if (completed.Stage == DrawStage.Completed && completed.TatamiRowSpacingMm != review.TatamiRowSpacingMm)
-                    return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesPresetMismatch);
+                    return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesPresetMismatch), null);
                 if (completed.Stage == DrawStage.Completed && completed.EditedRegionCount != review.EditedRegionCount)
-                    return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesRegionSettingsMismatch);
-                return completed;
+                    return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesRegionSettingsMismatch), null);
+                StitchPhaseTrace? trace = includePhaseTrace && completed.Stage == DrawStage.Completed
+                    ? StitchPhaseTraceContract.DecodeOptional(outcome.Response.Result)
+                    : null;
+                return new PesExportWithTraceResult(completed, trace);
             }
 
-            return DecodeFailedExport(outcome.Response.Error!, initial, review.Plan.Shapes.Count);
+            return new PesExportWithTraceResult(DecodeFailedExport(outcome.Response.Error!, initial, review.Plan.Shapes.Count), null);
         }
         catch (Exception error) when (error is InvalidDataException or JsonException or KeyNotFoundException or FormatException)
         {
             Trace.TraceWarning("Persistent PES export decode failure: {0}", error.Message);
-            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.AutomationFailed);
+            return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.AutomationFailed), null);
         }
     }
 

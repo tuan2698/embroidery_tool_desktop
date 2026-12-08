@@ -313,6 +313,7 @@ def main():
                     DEFAULT_SATIN_STEP_MM,
                     UNDERLAY_ROW_MM,
                     PesExportRejected,
+                    encode_phase_trace,
                     export_pes,
                 )
             except ModuleNotFoundError as error:
@@ -340,10 +341,14 @@ def main():
                         or satin_underlay not in ("auto", "center", "edge", "edge_zigzag", "double_zigzag")):
                     raise DrawError("invalid_plan")
             allow_partial = review.get("allow_partial_export", False)
-            if type(review.get("export_diagnostics", False)) is not bool or type(allow_partial) is not bool:
+            include_phase_trace = review.get("include_phase_trace", False)
+            if (type(review.get("export_diagnostics", False)) is not bool
+                    or type(allow_partial) is not bool
+                    or type(include_phase_trace) is not bool):
                 raise DrawError("invalid_plan")
             settings = pes_region_settings(shapes, review["regions"])
             diagnostics = []
+            phase_trace = [] if include_phase_trace else None
 
             def diagnostic_fields(items):
                 return {"export_diagnostics": [asdict(diagnostic) for diagnostic in items]} if items else {}
@@ -362,6 +367,7 @@ def main():
                     region_settings=settings,
                     diagnostics=diagnostics,
                     allow_partial=allow_partial,
+                    phase_trace=phase_trace,
                 )
             except PesExportRejected as error:
                 fields = diagnostic_fields(error.diagnostics)
@@ -375,6 +381,8 @@ def main():
             if settings:
                 receipt["edited_region_count"] = len(settings)
             receipt.update(diagnostic_fields(diagnostics))
+            if include_phase_trace:
+                receipt["stitch_phase_trace"] = encode_phase_trace(phase_trace)
             emit("completed", **receipt)
             return 0
 

@@ -292,6 +292,7 @@ class WorkerState:
                 DEFAULT_SATIN_STEP_MM,
                 UNDERLAY_ROW_MM,
                 PesExportRejected,
+                encode_phase_trace,
                 export_pes,
             )
         except ModuleNotFoundError as error:
@@ -321,13 +322,17 @@ class WorkerState:
                         or satin_underlay not in ("auto", "center", "edge", "edge_zigzag", "double_zigzag")):
                     raise approved_drawing.DrawError("invalid_plan")
             allow_partial = review.get("allow_partial_export", False)
-            if type(review.get("export_diagnostics", False)) is not bool or type(allow_partial) is not bool:
+            include_phase_trace = review.get("include_phase_trace", False)
+            if (type(review.get("export_diagnostics", False)) is not bool
+                    or type(allow_partial) is not bool
+                    or type(include_phase_trace) is not bool):
                 raise approved_drawing.DrawError("invalid_plan")
             settings = approved_drawing.pes_region_settings(shapes, review["regions"])
         except approved_drawing.DrawError as error:
             raise WorkerRequestError(error.code, str(error), parameters=error.parameters) from error
 
         diagnostics = []
+        phase_trace = [] if include_phase_trace else None
 
         def diagnostic_fields(items):
             return {"export_diagnostics": [asdict(item) for item in items]} if items else {}
@@ -346,6 +351,7 @@ class WorkerState:
                 region_settings=settings,
                 diagnostics=diagnostics,
                 allow_partial=allow_partial,
+                phase_trace=phase_trace,
             )
         except PesExportRejected as error:
             fields = diagnostic_fields(error.diagnostics)
@@ -367,6 +373,8 @@ class WorkerState:
         if settings:
             receipt["edited_region_count"] = len(settings)
         receipt.update(diagnostic_fields(diagnostics))
+        if include_phase_trace:
+            receipt["stitch_phase_trace"] = encode_phase_trace(phase_trace)
         return receipt
 
     def handle_codec(self, payload: dict) -> dict:

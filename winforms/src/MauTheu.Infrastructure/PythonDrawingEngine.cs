@@ -7,7 +7,7 @@ using MauTheu.Domain;
 
 namespace MauTheu.Infrastructure;
 
-public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine, IPesExportEngine
+public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine, IPesExportWithTraceEngine
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
     private readonly string? pythonExecutable;
@@ -19,14 +19,20 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
 
     public Task<DrawUpdate> DrawAsync(ReviewedDrawing review, DrawingOptions options,
         IProgress<DrawUpdate> progress, CancellationToken cancellationToken) =>
-        RunAsync(review, options, null, progress, cancellationToken, allowPartialExport: false);
+        RunAsync(review, options, null, progress, cancellationToken, allowPartialExport: false, includePhaseTrace: false)
+            .ContinueWith(static task => task.GetAwaiter().GetResult().Update, TaskContinuationOptions.ExecuteSynchronously);
 
     public Task<DrawUpdate> ExportAsync(ReviewedDrawing review, string outputFile,
         CancellationToken cancellationToken, bool allowPartialExport = false) =>
-        RunAsync(review, null, outputFile, null, cancellationToken, allowPartialExport);
+        RunAsync(review, null, outputFile, null, cancellationToken, allowPartialExport, includePhaseTrace: false)
+            .ContinueWith(static task => task.GetAwaiter().GetResult().Update, TaskContinuationOptions.ExecuteSynchronously);
 
-    private async Task<DrawUpdate> RunAsync(ReviewedDrawing review, DrawingOptions? options, string? outputFile,
-        IProgress<DrawUpdate>? progress, CancellationToken cancellationToken, bool allowPartialExport)
+    public Task<PesExportWithTraceResult> ExportWithPhaseTraceAsync(ReviewedDrawing review, string outputFile,
+        CancellationToken cancellationToken, bool allowPartialExport = false) =>
+        RunAsync(review, null, outputFile, null, cancellationToken, allowPartialExport, includePhaseTrace: true);
+
+    private async Task<PesExportWithTraceResult> RunAsync(ReviewedDrawing review, DrawingOptions? options, string? outputFile,
+        IProgress<DrawUpdate>? progress, CancellationToken cancellationToken, bool allowPartialExport, bool includePhaseTrace)
     {
         ProcessStartInfo command = BuildCommand(runnerDirectory, review.Request.Software, pythonExecutable);
         if (outputFile is not null)
@@ -35,16 +41,16 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             command.ArgumentList.Add(outputFile);
         }
         if (!File.Exists(command.FileName) || !File.Exists(Path.Combine(runnerDirectory, "approved_drawing.py")))
-            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable);
+            return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable), null);
 
         Process? started;
         try { started = Process.Start(command); }
         catch (Win32Exception)
         {
-            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable);
+            return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable), null);
         }
         if (started is null)
-            return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable);
+            return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.RunnerUnavailable), null);
 
         using Process process = started;
         Task<string> diagnostics = process.StandardError.ReadToEndAsync();
@@ -53,18 +59,29 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         DrawUpdate last = new(DrawStage.Checking);
         try
         {
-            await process.StandardInput.WriteLineAsync(Encode(review, options, allowPartialExport).AsMemory(), cancellationToken).ConfigureAwait(false);
+            string encodedPayload = Encode(review, options, allowPartialExport);
+            if (includePhaseTrace && outputFile is not null)
+                encodedPayload = StitchPhaseTraceContract.WithIncludePhaseTrace(encodedPayload);
+            await process.StandardInput.WriteLineAsync(encodedPayload.AsMemory(), cancellationToken).ConfigureAwait(false);
             await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
             stopping = StopOnRequestAsync(process, cancellationToken, finished.Token);
 
             DrawUpdate? terminal = null;
+            StitchPhaseTrace? terminalTrace = null;
             while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
             {
                 if (terminal is not null)
                     throw new InvalidDataException("Unexpected message after the drawing result.");
                 DrawUpdate next = Decode(line, last, review.Plan.Shapes.Count);
                 if (next.Stage is DrawStage.Completed or DrawStage.Stopped or DrawStage.Failed)
+                {
                     terminal = next;
+                    if (includePhaseTrace && next.Stage == DrawStage.Completed)
+                    {
+                        using JsonDocument traceDoc = JsonDocument.Parse(line);
+                        terminalTrace = StitchPhaseTraceContract.DecodeOptional(traceDoc.RootElement);
+                    }
+                }
                 else
                 {
                     last = next;
@@ -76,33 +93,33 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             {
                 if (outputFile is not null && terminal.Stage == DrawStage.Completed
                     && terminal.TatamiRowSpacingMm != review.TatamiRowSpacingMm)
-                    return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesPresetMismatch);
+                    return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesPresetMismatch), null);
                 if (outputFile is not null && terminal.Stage == DrawStage.Completed
                     && terminal.EditedRegionCount != review.EditedRegionCount)
-                    return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesRegionSettingsMismatch);
-                return terminal;
+                    return new PesExportWithTraceResult(new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesRegionSettingsMismatch), null);
+                return new PesExportWithTraceResult(terminal, terminalTrace);
             }
 
-            return last with
+            return new PesExportWithTraceResult(last with
             {
                 Stage = cancellationToken.IsCancellationRequested ? DrawStage.Stopped : DrawStage.Failed,
                 Issue = cancellationToken.IsCancellationRequested ? DrawIssue.None : DrawIssue.AutomationFailed,
                 Partial = last.Partial || last.Stage is DrawStage.ConfirmBlank or DrawStage.Drawing
-            };
+            }, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return last with { Stage = DrawStage.Stopped };
+            return new PesExportWithTraceResult(last with { Stage = DrawStage.Stopped }, null);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or JsonException
                                       or InvalidOperationException or KeyNotFoundException or FormatException)
         {
             Trace.TraceWarning("Drawing protocol failure after {0} objects: {1}", last.Completed, error.GetType().Name);
-            return last with
+            return new PesExportWithTraceResult(last with
             {
                 Stage = DrawStage.Failed, Issue = DrawIssue.AutomationFailed,
                 Partial = last.Partial || last.Stage is DrawStage.ConfirmBlank or DrawStage.Drawing
-            };
+            }, null);
         }
         finally
         {

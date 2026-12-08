@@ -42,6 +42,26 @@ UNDERLAY_TO_COVER_TRAVEL_MM = 35.0
 SATIN_SPLIT_MIN_MM = 6.5
 SATIN_SPLIT_MAX_MM = 10.0
 SATIN_SPLIT_FRACTIONS = (0.35, 0.65, 0.50)
+PHASE_UNKNOWN = "unknown"
+PHASE_UNDERLAY = "underlay"
+PHASE_COVER = "cover"
+_PHASE_WIRE_CODES = {
+    PHASE_UNDERLAY: "U",
+    PHASE_COVER: "C",
+    PHASE_UNKNOWN: "?",
+}
+
+
+def encode_phase_trace(phase_trace):
+    """Encode emitted (block_index, x_units, y_units, phase) entries for opt-in preview alignment."""
+    return {
+        "version": 1,
+        "units_per_mm": int(UNITS_PER_MM),
+        "entries": [
+            [int(blk), int(x_u), int(y_u), _PHASE_WIRE_CODES.get(ph, "?")]
+            for blk, x_u, y_u, ph in phase_trace
+        ],
+    }
 
 
 @dataclass(frozen=True)
@@ -757,21 +777,33 @@ def _closed_loop_run(loop, step_mm=EDGE_RUN_STEP_MM, start_near=None):
 
 def _chain_blocks_inside_polygon(raw_paths_rot, loops, max_travel_mm=4.0, allow_reverse=True,
                                  pull_mm=0, ordered=False, edge_travel=False, inset_loops=None,
-                                 prefer_y_dir=0, *, prepared=None):
+                                 prefer_y_dir=0, *, prepared=None, path_phases=None, merged_phases_out=None):
     """Connect adjacent fill blocks strictly inside the polygon.
 
     When edge_travel=False (default), connects only over short straight bridges (<= max_travel_mm).
     When edge_travel=True, uses hidden inset Edge-Travel Dijkstra to route around holes/concavities
     with 0 internal TRIMs while never crossing holes or exiting the polygon.
     """
+    track_phases = path_phases is not None and merged_phases_out is not None
     if len(raw_paths_rot) <= 1:
+        if track_phases:
+            merged_phases_out.extend(list(ph) for ph in path_phases)
         return raw_paths_rot
-    remaining = [list(p) for p in raw_paths_rot if len(p) >= 2]
-    if not remaining:
-        return []
+    if track_phases:
+        paired = [(list(p), list(ph)) for p, ph in zip(raw_paths_rot, path_phases) if len(p) >= 2]
+        if not paired:
+            return []
+        remaining = [p for p, _ in paired]
+        remaining_phases = [ph for _, ph in paired]
+    else:
+        remaining = [list(p) for p in raw_paths_rot if len(p) >= 2]
+        if not remaining:
+            return []
+        remaining_phases = None
     prep = prepared if prepared is not None else _PreparedLoops(loops)
     travel_graph = None
     merged = [remaining.pop(0)]
+    merged_phases = [remaining_phases.pop(0)] if track_phases else None
     while remaining:
         end_pt = merged[-1][-1]
         if ordered:
@@ -799,11 +831,19 @@ def _chain_blocks_inside_polygon(raw_paths_rot, loops, max_travel_mm=4.0, allow_
                     best_idx, best_rev, best_dist, best_inside = idx, rev, d, inside
 
         nxt = remaining.pop(best_idx)
+        nxt_ph = remaining_phases.pop(best_idx) if track_phases else None
         if best_rev:
             nxt.reverse()
+            if track_phases:
+                nxt_ph.reverse()
         if best_inside:
-            merged[-1].extend(_subdivide_segment(end_pt, nxt[0], 2.5))
+            bridge = _subdivide_segment(end_pt, nxt[0], 2.5)
+            merged[-1].extend(bridge)
             merged[-1].extend(nxt[1:])
+            if track_phases:
+                bridge_tag = merged_phases[-1][-1] if merged_phases[-1][-1] == nxt_ph[0] else PHASE_UNKNOWN
+                merged_phases[-1].extend([bridge_tag] * len(bridge))
+                merged_phases[-1].extend(nxt_ph[1:])
         elif edge_travel:
             if prep.segment_inside(end_pt, nxt[0], step_mm=0.25, pull_mm=pull_mm):
                 travel = _subdivide_segment(end_pt, nxt[0], 2.2)
@@ -820,10 +860,20 @@ def _chain_blocks_inside_polygon(raw_paths_rot, loops, max_travel_mm=4.0, allow_
             if travel is not None:
                 merged[-1].extend(travel)
                 merged[-1].extend(nxt[1:])
+                if track_phases:
+                    bridge_tag = merged_phases[-1][-1] if merged_phases[-1][-1] == nxt_ph[0] else PHASE_UNKNOWN
+                    merged_phases[-1].extend([bridge_tag] * len(travel))
+                    merged_phases[-1].extend(nxt_ph[1:])
             else:
                 merged.append(nxt)
+                if track_phases:
+                    merged_phases.append(nxt_ph)
         else:
             merged.append(nxt)
+            if track_phases:
+                merged_phases.append(nxt_ph)
+    if track_phases:
+        merged_phases_out.extend(merged_phases)
     return merged
 
 
@@ -1148,7 +1198,8 @@ def _build_satin_underlay_waypoints(block, mode):
 
 def _satin_region_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_SATIN_STEP_MM, *,
                             underlay=None, pull_mm=0, protect_turns=False, progression="auto",
-                            satin_underlay="auto", prev_exit_xy=None, next_outline=None):
+                            satin_underlay="auto", prev_exit_xy=None, next_outline=None,
+                            phase_out=None):
     loops = [_rotate_points(outline, -angle_deg)]
     for hole in holes:
         if len(hole) >= 3:
@@ -1190,9 +1241,12 @@ def _satin_region_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_SATIN
         if (next_outline is not None and len(next_outline) >= 1)
         else None
     )
+    track_phases = phase_out is not None
     raw_paths = []
+    raw_phases = [] if track_phases else None
     for block in blocks:
         pts_rot = []
+        phases_rot = [] if track_phases else None
         block_span = abs(block[-1][1] - block[0][1]) if len(block) >= 2 else 0.0
         block_area = sum((x1 - x0) * row_step_mm for _, _, x0, x1 in block)
         is_micro_satin = (underlay is None) and (block_span < 2.4 or block_area < 4.5)
@@ -1212,15 +1266,23 @@ def _satin_region_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_SATIN
             u_waypoints = _build_satin_underlay_waypoints(block, mode)
             if u_waypoints:
                 pts_rot.append(u_waypoints[0])
+                if track_phases:
+                    phases_rot.append(PHASE_UNDERLAY)
                 for nxt in u_waypoints[1:]:
                     if math.hypot(nxt[0] - pts_rot[-1][0], nxt[1] - pts_rot[-1][1]) < 1e-6:
                         continue
                     if protect_turns and not prep.segment_inside(pts_rot[-1], nxt, step_mm=0.25):
                         if len(pts_rot) >= 2:
                             raw_paths.append(pts_rot)
+                            if track_phases:
+                                raw_phases.append(phases_rot)
                         pts_rot = [nxt]
+                        if track_phases:
+                            phases_rot = [PHASE_UNDERLAY]
                     else:
                         pts_rot.append(nxt)
+                        if track_phases:
+                            phases_rot.append(PHASE_UNDERLAY)
 
         rev_sweep = False
         flip_lr = False
@@ -1270,17 +1332,42 @@ def _satin_region_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_SATIN
                     and not prep.segment_inside(pts_rot[-1], first_pt, step_mm=0.25, pull_mm=pull_mm)):
                 if len(pts_rot) >= 2:
                     raw_paths.append(pts_rot)
+                    if track_phases:
+                        raw_phases.append(phases_rot)
                 pts_rot = []
+                if track_phases:
+                    phases_rot = []
             if pts_rot:
-                pts_rot.extend(_emit_satin_span(pts_rot[-1], first_pt, row_idx_in_block * 2, alternate_dir=True))
+                span_in = _emit_satin_span(pts_rot[-1], first_pt, row_idx_in_block * 2, alternate_dir=True)
+                pts_rot.extend(span_in)
+                if track_phases:
+                    # Transition span from underlay exit to first cover rail is ambiguous travel;
+                    # subsequent cover-to-cover return spans belong to cover.
+                    span_in_tag = PHASE_UNKNOWN if phases_rot[-1] == PHASE_UNDERLAY else PHASE_COVER
+                    phases_rot.extend([span_in_tag] * len(span_in))
             else:
                 pts_rot.append(first_pt)
-            pts_rot.extend(_emit_satin_span(first_pt, second_pt, row_idx_in_block * 2 + 1, alternate_dir=True))
+                if track_phases:
+                    phases_rot.append(PHASE_COVER)
+            span_out = _emit_satin_span(first_pt, second_pt, row_idx_in_block * 2 + 1, alternate_dir=True)
+            pts_rot.extend(span_out)
+            if track_phases:
+                phases_rot.extend([PHASE_COVER] * len(span_out))
         if len(pts_rot) >= 2:
             raw_paths.append(pts_rot)
+            if track_phases:
+                raw_phases.append(phases_rot)
     # Preserve underlay-before-cover orientation on structured satin blocks.
-    chained = _chain_blocks_inside_polygon(raw_paths, loops, allow_reverse=False, pull_mm=pull_mm,
-                                            ordered=progression != "auto", prepared=prep)
+    chained = _chain_blocks_inside_polygon(
+        raw_paths,
+        loops,
+        allow_reverse=False,
+        pull_mm=pull_mm,
+        ordered=progression != "auto",
+        prepared=prep,
+        path_phases=raw_phases,
+        merged_phases_out=phase_out,
+    )
     return [_rotate_points(p, angle_deg) for p in chained]
 
 
@@ -1320,13 +1407,22 @@ def _shape_stitch_paths(
     satin_underlay="auto",
     prev_exit_xy=None,
     next_outline=None,
+    phase_out=None,
 ):
     if shape.needle_path and settings is None:
-        return _needle_path_mm(shape.needle_path)
+        result = _needle_path_mm(shape.needle_path)
+        if phase_out is not None:
+            # Precomputed needle_path combines centerline/satin without per-point phase tags;
+            # leave provenance Unknown rather than guessing.
+            phase_out.extend([[PHASE_UNKNOWN] * len(p) for p in result])
+        return result
     edited = settings is not None
     settings = settings or StitchSettings()
     if shape.stitch == "RUN":
-        return _run_path_mm(shape.outline, settings.spacing_mm or DEFAULT_RUN_STEP_MM)
+        result = _run_path_mm(shape.outline, settings.spacing_mm or DEFAULT_RUN_STEP_MM)
+        if phase_out is not None:
+            phase_out.extend([[PHASE_COVER] * len(p) for p in result])
+        return result
     angle = settings.angle_degrees
     if angle is None and settings.progression != "auto":
         angle = 90 if settings.progression == "left_to_right" else 0
@@ -1351,6 +1447,7 @@ def _shape_stitch_paths(
             satin_underlay=satin_underlay,
             prev_exit_xy=prev_exit_xy,
             next_outline=next_outline,
+            phase_out=phase_out,
         )
 
     effective_progression = settings.progression
@@ -1377,6 +1474,8 @@ def _shape_stitch_paths(
         inset_loops=all_inset_loops or None,
     )
     if not cover or settings.underlay is False:
+        if phase_out is not None:
+            phase_out.extend([[PHASE_COVER] * len(p) for p in cover])
         return cover
     underlay = _tatami_underlay_paths(
         shape,
@@ -1399,6 +1498,8 @@ def _shape_stitch_paths(
             inset_loops=all_inset_loops or None,
         )
     if not underlay:
+        if phase_out is not None:
+            phase_out.extend([[PHASE_COVER] * len(p) for p in cover])
         return cover
 
     loops = [shape.outline, *shape.holes]
@@ -1443,25 +1544,43 @@ def _shape_stitch_paths(
                 join,
                 np.asarray(cover[0][1:], dtype=np.float64),
             ))
+            joined_phases = (
+                [PHASE_UNDERLAY] * len(underlay[-1])
+                + [PHASE_UNKNOWN] * len(join)
+                + [PHASE_COVER] * len(cover[0][1:])
+            )
         else:
             joined = np.vstack((
                 np.asarray(underlay[-1], dtype=np.float64),
                 np.asarray(cover[0][1:], dtype=np.float64),
             ))
+            joined_phases = (
+                [PHASE_UNDERLAY] * len(underlay[-1])
+                + [PHASE_COVER] * len(cover[0][1:])
+            )
+        if phase_out is not None:
+            phase_out.extend([[PHASE_UNDERLAY] * len(p) for p in underlay[:-1]])
+            phase_out.append(joined_phases)
+            phase_out.extend([[PHASE_COVER] * len(p) for p in cover[1:]])
         return underlay[:-1] + [joined] + cover[1:]
+    if phase_out is not None:
+        phase_out.extend([[PHASE_UNDERLAY] * len(p) for p in underlay])
+        phase_out.extend([[PHASE_COVER] * len(p) for p in cover])
     return underlay + cover
 
 
-def _emit_stitch(pattern, last_emitted, x, y):
+def _emit_stitch(pattern, last_emitted, x, y, *, phase_trace=None, block_index=0, phase=PHASE_UNKNOWN):
     """Emit a STITCH only when coordinates move, preventing zero-length duplicate STITCH commands."""
     pt = (int(x), int(y))
     if last_emitted is not None and pt == last_emitted:
         return last_emitted
     pattern.add_stitch_absolute(STITCH, pt[0], pt[1])
+    if phase_trace is not None:
+        phase_trace.append((block_index, pt[0], pt[1], phase))
     return pt
 
 
-def _add_lock_stitches(pattern, last_emitted, start_xy, next_xy):
+def _add_lock_stitches(pattern, last_emitted, start_xy, next_xy, *, phase_trace=None, block_index=0, phase=PHASE_UNKNOWN):
     """Add non-degenerate (>=0.30 mm) tie-in/tie-off lock stitches without zero-length duplicates."""
     sx, sy = start_xy
     nx, ny = next_xy
@@ -1474,21 +1593,30 @@ def _add_lock_stitches(pattern, last_emitted, start_xy, next_xy):
     ly = round(sy + dy / dist * step)
     if (lx, ly) == (sx, sy) or math.hypot(lx - sx, ly - sy) < 2.8:
         return last_emitted
-    last_emitted = _emit_stitch(pattern, last_emitted, lx, ly)
-    last_emitted = _emit_stitch(pattern, last_emitted, sx, sy)
+    last_emitted = _emit_stitch(pattern, last_emitted, lx, ly,
+                                phase_trace=phase_trace, block_index=block_index, phase=phase)
+    last_emitted = _emit_stitch(pattern, last_emitted, sx, sy,
+                                phase_trace=phase_trace, block_index=block_index, phase=phase)
     return last_emitted
 
 
-def _quantized_paths(paths):
+def _quantized_paths(paths, *, path_phases=None, phases_out=None):
+    track_phases = path_phases is not None and phases_out is not None
     result = []
-    for path in paths:
+    for path_idx, path in enumerate(paths):
         points = []
-        for x, y in np.rint(np.asarray(path, dtype=np.float64) * UNITS_PER_MM).astype(int):
+        q_phases = [] if track_phases else None
+        raw_phases = path_phases[path_idx] if track_phases else None
+        for pt_idx, (x, y) in enumerate(np.rint(np.asarray(path, dtype=np.float64) * UNITS_PER_MM).astype(int)):
             point = (int(x), int(y))
             if not points or points[-1] != point:
                 points.append(point)
+                if track_phases:
+                    q_phases.append(raw_phases[pt_idx])
         if len(points) >= 2:
             result.append(points)
+            if track_phases:
+                phases_out.append(q_phases)
     return result
 
 
@@ -1638,6 +1766,7 @@ def build_pes_pattern(
     region_settings=None,
     diagnostics=None,
     allow_partial=False,
+    phase_trace=None,
 ):
     """Build a Brother PES v6 EmbPattern directly from planned Shapes."""
     if type(allow_partial) is not bool:
@@ -1681,6 +1810,7 @@ def build_pes_pattern(
     region_settings = region_settings or {}
     diagnostics = [] if diagnostics is None else diagnostics
     first_diagnostic = len(diagnostics)
+    track_phases = phase_trace is not None
 
     selected = {region: settings.progression for region, settings in region_settings.items()
                 if settings.progression != "auto"}
@@ -1695,8 +1825,9 @@ def build_pes_pattern(
             ordered_parts[region] = iter(sorted(group, key=lambda shape: min(point[axis] for point in shape.outline)))
         shapes = [next(ordered_parts[shape.region]) if shape.region in ordered_parts else shape for shape in shapes]
 
-    def grid_paths(shape, *, next_outline=None):
+    def grid_paths(shape, *, next_outline=None, phases_out=None):
         settings = region_settings.get(shape.region)
+        raw_phases = [] if phases_out is not None else None
         paths = _shape_stitch_paths(
             shape,
             eff_tatami,
@@ -1708,10 +1839,13 @@ def build_pes_pattern(
             satin_underlay=eff_satin_underlay,
             prev_exit_xy=prev_exit_xy,
             next_outline=next_outline,
+            phase_out=raw_phases,
         )
-        valid = _quantized_paths(paths)
+        valid = _quantized_paths(paths, path_phases=raw_phases, phases_out=phases_out)
         if valid:
             return valid
+        if phases_out is not None:
+            phases_out.clear()
         reason = "no_grid_motion" if paths or shape.stitch == "RUN" else "no_fill_rows"
         fallback = _thin_satin_centerline(shape) if settings is None else []
         if fallback:
@@ -1719,6 +1853,8 @@ def build_pes_pattern(
                 "pes_stitch_fallback", shape.region, shape.color, shape.stitch,
                 "RUN", reason, "review_fallback",
             ))
+            if phases_out is not None:
+                phases_out.extend([[PHASE_COVER] * len(p) for p in fallback])
             return fallback
         diagnostics.append(PesExportDiagnostic(
             "pes_region_omitted", shape.region, shape.color, shape.stitch,
@@ -1728,6 +1864,7 @@ def build_pes_pattern(
 
     # Pre-collect contiguous RUN groups of the same color so endpoints chain smoothly.
     grouped_entries = []
+    grouped_phases = [] if track_phases else None
     prev_color = None
     prev_exit_xy = None
     i = 0
@@ -1746,22 +1883,28 @@ def build_pes_pattern(
             if chained_runs and len(chained_runs[-1]) >= 1:
                 prev_exit_xy = tuple(axis / UNITS_PER_MM for axis in chained_runs[-1][-1])
             grouped_entries.append((color, chained_runs))
+            if track_phases:
+                grouped_phases.append([[PHASE_COVER] * len(p) for p in chained_runs])
         else:
             next_outline = (
                 shapes[i + 1].outline
                 if (i + 1 < len(shapes) and shapes[i + 1].color == shape.color)
                 else None
             )
-            paths = grid_paths(shape, next_outline=next_outline)
+            shape_phases = [] if track_phases else None
+            paths = grid_paths(shape, next_outline=next_outline, phases_out=shape_phases)
             if paths:
                 prev_exit_xy = tuple(axis / UNITS_PER_MM for axis in paths[-1][-1])
             grouped_entries.append((shape.color, paths))
+            if track_phases:
+                grouped_phases.append(shape_phases)
             i += 1
 
     _check_exportable_paths(grouped_entries, diagnostics[first_diagnostic:], region_settings,
                             allow_partial=allow_partial, legacy_tatami_error=require_tatami_stitches)
     max_units = MAX_STITCH_MM * UNITS_PER_MM
-    for color, stitch_paths in grouped_entries:
+    block_index = 0
+    for entry_idx, (color, stitch_paths) in enumerate(grouped_entries):
         if not stitch_paths:
             continue
         if current_color is None:
@@ -1771,12 +1914,16 @@ def build_pes_pattern(
             if last_xy is not None:
                 pattern.add_command(TRIM)
             pattern.add_command(COLOR_CHANGE)
+            block_index += 1
             pattern.add_thread(EmbThread(_hex_to_rgb_int(color)))
             current_color = color
             last_xy = None
             last_emitted = None
 
-        for pts in stitch_paths:
+        entry_phases = grouped_phases[entry_idx] if track_phases else None
+        for path_idx, pts in enumerate(stitch_paths):
+            pts_phases = entry_phases[path_idx] if entry_phases is not None else None
+            start_phase = pts_phases[1] if (pts_phases is not None and len(pts_phases) > 1) else PHASE_UNKNOWN
             start_xy = pts[0]
             if start_xy != last_xy:
                 if last_xy is not None and math.dist(start_xy, last_xy) > TRIM_THRESHOLD_MM * UNITS_PER_MM:
@@ -1784,23 +1931,40 @@ def build_pes_pattern(
                 pattern.add_stitch_absolute(JUMP, start_xy[0], start_xy[1])
                 last_emitted = None
 
-            last_emitted = _emit_stitch(pattern, last_emitted, start_xy[0], start_xy[1])
-            last_emitted = _add_lock_stitches(pattern, last_emitted, start_xy, pts[1])
+            last_emitted = _emit_stitch(
+                pattern, last_emitted, start_xy[0], start_xy[1],
+                phase_trace=phase_trace, block_index=block_index, phase=start_phase,
+            )
+            last_emitted = _add_lock_stitches(
+                pattern, last_emitted, start_xy, pts[1],
+                phase_trace=phase_trace, block_index=block_index, phase=start_phase,
+            )
             prev = start_xy
-            for xi, yi in pts[1:]:
+            for pt_idx, (xi, yi) in enumerate(pts[1:], 1):
                 if (xi, yi) == prev:
                     continue
+                seg_phase = pts_phases[pt_idx] if pts_phases is not None else PHASE_UNKNOWN
                 dist_u = math.hypot(xi - prev[0], yi - prev[1])
                 if dist_u > max_units:
                     steps = math.ceil(dist_u / max_units)
                     for step_idx in range(1, steps + 1):
                         sx = round(prev[0] + (xi - prev[0]) * step_idx / steps)
                         sy = round(prev[1] + (yi - prev[1]) * step_idx / steps)
-                        last_emitted = _emit_stitch(pattern, last_emitted, sx, sy)
+                        last_emitted = _emit_stitch(
+                            pattern, last_emitted, sx, sy,
+                            phase_trace=phase_trace, block_index=block_index, phase=seg_phase,
+                        )
                 else:
-                    last_emitted = _emit_stitch(pattern, last_emitted, xi, yi)
+                    last_emitted = _emit_stitch(
+                        pattern, last_emitted, xi, yi,
+                        phase_trace=phase_trace, block_index=block_index, phase=seg_phase,
+                    )
                 prev = (xi, yi)
-            last_emitted = _add_lock_stitches(pattern, last_emitted, prev, pts[-2])
+            end_phase = pts_phases[-1] if (pts_phases is not None and pts_phases) else PHASE_UNKNOWN
+            last_emitted = _add_lock_stitches(
+                pattern, last_emitted, prev, pts[-2],
+                phase_trace=phase_trace, block_index=block_index, phase=end_phase,
+            )
             last_xy = prev
 
     pattern.add_command(END)
@@ -1822,6 +1986,7 @@ def export_pes(
     region_settings=None,
     diagnostics=None,
     allow_partial=False,
+    phase_trace=None,
 ):
     """Write planned shapes to a Brother PES v6 file (preserving exact 24-bit RGB threads)."""
     output_path = Path(output_path)
@@ -1839,6 +2004,7 @@ def export_pes(
         region_settings=region_settings,
         diagnostics=notices,
         allow_partial=allow_partial,
+        phase_trace=phase_trace,
     )
     if diagnostics is None:
         for notice in notices:
