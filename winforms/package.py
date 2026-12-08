@@ -23,7 +23,7 @@ from runtime_audit import audit_runtime_zip, find_cv2_videoio_references
 RUNNER_FILES = (
     "ve_theu.py", "approved_drawing.py", "mau_theu.py", "native_shapes.py", "stitch_engine.py",
     "windows_apps.py", "pes_export.py", "artwork_import.py", "artwork_svg.py", "svg_geometry.py",
-    "embroidery_codec.py",
+    "embroidery_codec.py", "python_worker.py",
 )
 DOCS = (
     "vi_du.png", "KE_HOACH_WINFORMS.md", "HUONG_DAN_VAI_VA_MUI.md",
