@@ -12,7 +12,7 @@ import numpy as np
 
 from native_shapes import create_shapes, plan_as_dict
 from pes_export import inspect_pes
-from stitch_engine import artwork_regions, compact_color_map
+from stitch_engine import artwork_regions, compact_color_map, decode_artwork, visible_pixels
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +25,31 @@ def options(image, width_mm, app="pe-design", *, plan_for_pes=True):
 
 
 class ResizeAnalysisTests(unittest.TestCase):
+    def test_compact_jpeg_keeps_blurred_ink_and_enclosed_highlights(self):
+        image = np.full((180, 220, 3), 255, dtype=np.uint8)
+        cv2.rectangle(image, (10, 10), (210, 170), (188, 218, 250), -1)
+        for x in (70, 145):
+            cv2.circle(image, (x, 70), 17, (12, 10, 10), -1, cv2.LINE_AA)
+            cv2.circle(image, (x + 1, 70), 3, (254, 254, 254), -1, cv2.LINE_AA)
+        cv2.line(image, (96, 117), (124, 114), (75, 75, 75), 2, cv2.LINE_AA)
+        image[103:126, 90:134] = cv2.GaussianBlur(image[103:126, 90:134], (3, 3), 0.65)
+        cv2.circle(image, (56, 119), 1, (254, 254, 254), -1)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "compressed-illustration.jpg"
+            self.assertTrue(cv2.imwrite(str(path), image, [cv2.IMWRITE_JPEG_QUALITY, 63]))
+            pixels = decode_artwork(path)
+
+        pixels[:, :, 3] = np.where(visible_pixels(pixels, "auto"), 255, 0)
+        labels = compact_color_map(pixels, 3, background_color=np.array([255, 255, 255]))
+        skin = labels[90, 110]
+        ink = labels[60, 70]
+        highlight = labels[70, 71]
+        self.assertEqual(-1, labels[0, 0])
+        self.assertEqual(3, len({skin, ink, highlight}))
+        self.assertEqual(highlight, labels[70, 146])
+        self.assertEqual(skin, labels[119, 56])
+        self.assertGreaterEqual(np.count_nonzero(labels[113:119, 96:125] == ink), 16)
+
     def test_smaller_width_does_not_hide_texture_from_cleanup(self):
         pixels = np.zeros((400, 620, 4), dtype=np.uint8)
         pixels[20:380, 20:600] = (70, 150, 220, 255)

@@ -778,6 +778,7 @@ def compact_color_map(image, max_colors, background_color=None):
     labels[~visible] = -1
     _reduce_palette(labels, image, max_colors)
     _preserve_thin_dark_strokes(labels, image, visible, background_color=background_color)
+    _preserve_enclosed_highlights(labels, image, visible, max_colors)
     return labels
 
 
@@ -806,9 +807,17 @@ def _preserve_thin_dark_strokes(labels, image, visible, background_color=None):
         best_dark_id[better] = color
 
     is_dark = np.isin(labels, dark_ids)
-    candidates = (visible & ~is_dark & (best_dark_dist < 85.0)
-                  & (best_dark_dist < dist_assigned - 20.0)
-                  & (raw_lab[:, :, 0] < assigned_lab[:, :, 0] - 40.0))
+    luminance = raw_lab[:, :, 0]
+    kernel5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    local_contrast = cv2.morphologyEx(luminance, cv2.MORPH_BLACKHAT, kernel5)
+    # Thin ink in a lossy raster can have no pixels close to the solid ink color.
+    # Use the local luminance valley to recover the stroke's center despite the blur.
+    thin_ink = ((local_contrast >= 60) & (luminance < 150)
+                & (best_dark_dist < dist_assigned + 10.0)
+                & (cv2.erode(visible.astype(np.uint8), kernel5) != 0))
+    matching_ink = (best_dark_dist < 85.0) & (best_dark_dist < dist_assigned - 20.0)
+    candidates = (visible & ~is_dark & (matching_ink | thin_ink)
+                  & (luminance < assigned_lab[:, :, 0] - 40.0))
     if not candidates.any():
         return
 
@@ -878,8 +887,38 @@ def _preserve_thin_dark_strokes(labels, image, visible, background_color=None):
         rows = slice(y, y + height)
         cols = slice(x, x + width)
         mask = components[rows, cols] == index
-        if float(np.median(best_dark_dist[rows, cols][mask])) <= 45.0:
+        if (float(np.median(best_dark_dist[rows, cols][mask])) <= 45.0
+                or np.count_nonzero(thin_ink[rows, cols] & mask) >= area * 0.6):
             labels[rows, cols][mask] = best_dark_id[rows, cols][mask]
+
+
+def _preserve_enclosed_highlights(labels, image, visible, max_colors):
+    """Restore neutral highlights supported by a dark ring in the original raster."""
+    lab = cv2.cvtColor(image[:, :, :3], cv2.COLOR_BGR2LAB)
+    chroma = np.linalg.norm(lab[:, :, 1:].astype(np.float32) - 128, axis=2)
+    dark = visible & (lab[:, :, 0] <= 95)
+    if not dark.any():
+        return
+    kernel3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    kernel7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    bright = visible & (lab[:, :, 0] >= 215) & (chroma <= 12)
+    _, components, stats, _ = cv2.connectedComponentsWithStats(bright.astype(np.uint8), connectivity=8)
+    active = np.unique(labels[visible])
+    existing = next((int(color) for color in active
+                     if np.mean(bright[labels == color]) >= 0.75), None)
+    if existing is None and len(active) >= max_colors:
+        return
+    highlight = int(labels.max()) + 1 if existing is None else existing
+    maximum_area = 0.01 * np.count_nonzero(visible)
+    for index, (x, y, width, height, area) in enumerate(stats[1:], 1):
+        if not 5 <= area <= maximum_area or min(width, height) < 2 or area < 0.4 * width * height:
+            continue
+        rows = slice(max(y - 3, 0), y + height + 3)
+        cols = slice(max(x - 3, 0), x + width + 3)
+        detail = (components[rows, cols] == index).astype(np.uint8)
+        ring = (cv2.dilate(detail, kernel7) != 0) & (cv2.dilate(detail, kernel3) == 0)
+        if ring.any() and np.mean(dark[rows, cols][ring]) >= 0.75:
+            labels[rows, cols][detail != 0] = highlight
 
 
 def _merge_lossy_fringes(image, labels):
