@@ -311,6 +311,24 @@ class WindowsPesAcceptanceTests(unittest.TestCase):
                     self.assertEqual(event["export_diagnostics"][0]["reason"], "no_grid_motion")
                     self.assertFalse(output.parent.exists())
 
+    def test_consent_cannot_omit_an_explicitly_edited_region(self):
+        planned = [Shape(1, "RUN", ROSE, ((.01, .01), (.04, .04))),
+                   Shape(2, "RUN", GREEN, ((-2, -1), (3, -1)))]
+        regions = [{"region": 1, "shapes": 1, "settings": {"spacing_mm": .5}},
+                   {"region": 2, "shapes": 1}]
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "target.pes"
+            output.write_bytes(b"existing PES")
+            for consent in (False, True):
+                with self.subTest(consent=consent):
+                    result = export_worker(output, planned, regions=regions, allow_partial_export=consent)
+                    self.assertEqual(result.returncode, 1)
+                    event = json.loads(result.stdout)
+                    self.assertEqual((event["code"], event["region"], event["color"]),
+                                     ("pes_empty_edited_region", 1, ROSE))
+                    self.assertEqual(event["export_diagnostics"][0]["reason"], "no_grid_motion")
+                    self.assertEqual(output.read_bytes(), b"existing PES")
+
     def test_inactive_review_region_is_not_an_export_omission(self):
         planned = [Shape(3, "RUN", GREEN, ((-2, -1), (3, -1)))]
         regions = [{"region": 3, "shapes": 1}, {"region": 9, "shapes": 0, "settings": {"spacing_mm": .5}}]

@@ -1611,10 +1611,10 @@ class PartialPesExportBlocked(PesExportRejected):
 
 def _check_exportable_paths(groups, diagnostics, region_settings, *, allow_partial, legacy_tatami_error):
     omitted = [item for item in diagnostics if item.code == "pes_region_omitted"]
+    edited = next((item for item in omitted if item.region in region_settings), None)
+    if edited:
+        raise EmptyEditedRegion(edited.region, edited.color, diagnostics=diagnostics)
     if omitted and not allow_partial:
-        edited = next((item for item in omitted if item.region in region_settings), None)
-        if edited:
-            raise EmptyEditedRegion(edited.region, edited.color, diagnostics=diagnostics)
         tatami = next((item for item in omitted if item.stitch == "TATAMI"), None)
         if legacy_tatami_error and tatami:
             raise EmptyTatamiRegion(tatami.region, tatami.color, diagnostics=diagnostics)
