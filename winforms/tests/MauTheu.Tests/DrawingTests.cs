@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Resources;
 using System.Text.Json;
@@ -600,6 +601,212 @@ public sealed class DrawingTests
         finally { temp.Delete(recursive: true); }
     }
 
+    [Fact]
+    public async Task UiThreadPromptDispatcherMarshalsBackgroundCallbackAndLanguageToUiThread()
+    {
+        ReviewedDrawing review = MultiRegionReview();
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("mau-theu-ui-dispatch-");
+        BlockingCollection<Action> uiQueue = new();
+        int uiThreadId = -1;
+        ManualResetEventSlim uiReady = new(false);
+        Thread uiThread = new(() =>
+        {
+            uiThreadId = Environment.CurrentManagedThreadId;
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi");
+            uiReady.Set();
+            foreach (Action work in uiQueue.GetConsumingEnumerable())
+                work();
+        })
+        { IsBackground = true };
+        uiThread.Start();
+        uiReady.Wait(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            string destination = Path.Combine(temp.FullName, "target.pes");
+            byte[] originalBytes = "UI-DISPATCH-ORIG"u8.ToArray();
+            await File.WriteAllBytesAsync(destination, originalBytes);
+
+            ResourceManager resources = new("MauTheu.WinForms.Strings", typeof(DrawingTests).Assembly);
+            bool formAlive = true;
+            UiThreadPromptDispatcher dispatcher = new(
+                canAcceptPrompt: () => Volatile.Read(ref formAlive),
+                postToUiThread: action =>
+                {
+                    if (!Volatile.Read(ref formAlive))
+                        return false;
+                    uiQueue.Add(action);
+                    return true;
+                });
+
+            ExportDiagnostic omitted = new("pes_region_omitted", 21, "#B1E0F2", "SATIN", null, "no_fill_rows", "increase_size_or_edit_region");
+            List<bool> calls = [];
+            BackgroundPesEngine bgEngine = new((r, outFile, allowPartial) =>
+            {
+                calls.Add(allowPartial);
+                if (!allowPartial)
+                {
+                    return new DrawUpdate(DrawStage.Failed, 0, 21, false, DrawIssue.PesPartialExportBlocked, "#B1E0F2")
+                    {
+                        ExportDiagnostics = [omitted]
+                    };
+                }
+                File.WriteAllBytes(outFile, "UI-CONFIRMED-PES"u8.ToArray());
+                return new DrawUpdate(DrawStage.Completed, r.Plan.Shapes.Count) { ExportDiagnostics = [omitted] };
+            });
+
+            int invokerThreadId = -1;
+            int dialogThreadId = -1;
+            string renderedBody = "";
+            bool nextDecision = false;
+
+            Task<bool> ConfirmAsync(PesPartialExportPrompt prompt, CancellationToken token)
+            {
+                invokerThreadId = Environment.CurrentManagedThreadId;
+                return dispatcher.ConfirmAsync(() =>
+                {
+                    dialogThreadId = Environment.CurrentManagedThreadId;
+                    CultureInfo uiCulture = CultureInfo.CurrentUICulture;
+                    string Lookup(string key) => resources.GetString(key, uiCulture)
+                        ?? throw new InvalidOperationException(key);
+                    renderedBody = PesDiagnosticFormatting.FormatConfirmationBody(prompt, Lookup, uiCulture);
+                    return nextDecision;
+                }, token);
+            }
+
+            // 1. Callback invoked off-thread (ThreadPool), dialog + Vietnamese localization marshaled to UI thread; Cancel preserves destination.
+            PesExportOutcome declined = await PesExportWorkflow.ExportToFileAsync(
+                bgEngine, review, destination, overwrite: true, ConfirmAsync, default);
+            Assert.NotEqual(uiThreadId, invokerThreadId);
+            Assert.Equal(uiThreadId, dialogThreadId);
+            Assert.Contains("Vùng 21 (#B1E0F2, SATIN)", renderedBody);
+            Assert.Contains("quá hẹp để tạo hàng mũi", renderedBody);
+            Assert.Equal(DrawStage.Failed, declined.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, declined.Update.Issue);
+            Assert.Equal([false], calls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            // 2. Affirmative decision on UI thread writes once; subsequent call is not sticky.
+            calls.Clear();
+            dialogThreadId = -1;
+            nextDecision = true;
+            PesExportOutcome confirmed = await PesExportWorkflow.ExportToFileAsync(
+                bgEngine, review, destination, overwrite: true, ConfirmAsync, default);
+            Assert.Equal(uiThreadId, dialogThreadId);
+            Assert.Equal(DrawStage.Completed, confirmed.Update.Stage);
+            Assert.True(confirmed.PartialExportConfirmed);
+            Assert.Equal([false, true], calls);
+            Assert.Equal("UI-CONFIRMED-PES"u8.ToArray(), await File.ReadAllBytesAsync(destination));
+
+            // 3. No-UI / closing form fails closed without writing or invoking dialog.
+            await File.WriteAllBytesAsync(destination, originalBytes);
+            calls.Clear();
+            Volatile.Write(ref formAlive, false);
+            int promptExecutions = 0;
+            PesExportOutcome closedOutcome = await PesExportWorkflow.ExportToFileAsync(
+                bgEngine, review, destination, overwrite: true,
+                (_, ct) => dispatcher.ConfirmAsync(() => { Interlocked.Increment(ref promptExecutions); return true; }, ct),
+                default);
+            Assert.Equal(0, promptExecutions);
+            Assert.Equal(DrawStage.Failed, closedOutcome.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, closedOutcome.Update.Issue);
+            Assert.Equal([false], calls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+        }
+        finally
+        {
+            uiQueue.CompleteAdding();
+            uiThread.Join(TimeSpan.FromSeconds(5));
+            uiQueue.Dispose();
+            uiReady.Dispose();
+            temp.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task UiThreadPromptDispatcherFailsClosedOnCancellationTeardownAndReentrancy()
+    {
+        // 1. Pre-cancelled token never posts or shows dialog.
+        int postCount = 0;
+        int showCount = 0;
+        UiThreadPromptDispatcher basic = new(
+            canAcceptPrompt: () => true,
+            postToUiThread: action => { Interlocked.Increment(ref postCount); action(); return true; });
+        using CancellationTokenSource preCancelled = new();
+        preCancelled.Cancel();
+        Assert.False(await basic.ConfirmAsync(() => { Interlocked.Increment(ref showCount); return true; }, preCancelled.Token));
+        Assert.Equal(0, postCount);
+        Assert.Equal(0, showCount);
+
+        // 2. Post throwing ObjectDisposedException / InvalidOperationException or returning false fails closed cleanly.
+        UiThreadPromptDispatcher disposedPost = new(() => true, _ => throw new ObjectDisposedException("MainForm"));
+        Assert.False(await disposedPost.ConfirmAsync(() => true, default));
+        UiThreadPromptDispatcher invalidPost = new(() => true, _ => throw new InvalidOperationException("No handle"));
+        Assert.False(await invalidPost.ConfirmAsync(() => true, default));
+        UiThreadPromptDispatcher rejectedPost = new(() => true, _ => false);
+        Assert.False(await rejectedPost.ConfirmAsync(() => true, default));
+
+        // 3. Cancellation while queued fails closed immediately and suppresses stale queued dialog execution.
+        Action? queuedAction = null;
+        UiThreadPromptDispatcher deferred = new(() => true, action => { queuedAction = action; return true; });
+        using CancellationTokenSource midFlight = new();
+        int staleDialogCalls = 0;
+        Task<bool> pending = deferred.ConfirmAsync(() => { Interlocked.Increment(ref staleDialogCalls); return true; }, midFlight.Token);
+        Assert.NotNull(queuedAction);
+        midFlight.Cancel();
+        Assert.False(await pending);
+        queuedAction!();
+        Assert.Equal(0, staleDialogCalls);
+
+        // 4. Reentrancy / overlapping duplicate prompt fails closed without posting a second dialog.
+        ManualResetEventSlim dialogEntered = new(false);
+        ManualResetEventSlim releaseDialog = new(false);
+        int reentrantPosts = 0;
+        int reentrantShows = 0;
+        UiThreadPromptDispatcher singleFlight = new(
+            canAcceptPrompt: () => true,
+            postToUiThread: action =>
+            {
+                Interlocked.Increment(ref reentrantPosts);
+                ThreadPool.QueueUserWorkItem(_ => action());
+                return true;
+            });
+        Task<bool> firstPrompt = singleFlight.ConfirmAsync(() =>
+        {
+            Interlocked.Increment(ref reentrantShows);
+            dialogEntered.Set();
+            releaseDialog.Wait(TimeSpan.FromSeconds(5));
+            return true;
+        }, default);
+        Assert.True(dialogEntered.Wait(TimeSpan.FromSeconds(5)));
+
+        bool duplicateResult = await singleFlight.ConfirmAsync(() =>
+        {
+            Interlocked.Increment(ref reentrantShows);
+            return true;
+        }, default);
+        Assert.False(duplicateResult);
+        Assert.Equal(1, reentrantPosts);
+        Assert.Equal(1, reentrantShows);
+
+        releaseDialog.Set();
+        Assert.True(await firstPrompt);
+        dialogEntered.Dispose();
+        releaseDialog.Dispose();
+
+        // 5. Form closing while dialog is open -> affirmative dialog result still fails closed.
+        bool live = true;
+        UiThreadPromptDispatcher closingMidDialog = new(
+            canAcceptPrompt: () => Volatile.Read(ref live),
+            postToUiThread: action => { action(); return true; });
+        bool midCloseResult = await closingMidDialog.ConfirmAsync(() =>
+        {
+            Volatile.Write(ref live, false);
+            return true;
+        }, default);
+        Assert.False(midCloseResult);
+    }
+
     [DrawingPythonTheory]
     [InlineData("0.38", DrawIssue.None)]
     [InlineData("0.35", DrawIssue.PesPresetMismatch)]
@@ -697,6 +904,13 @@ public sealed class DrawingTests
                 new RegionAdvice(21, StitchKind.Satin, StitchKind.Satin, "#B1E0F2", 1)
             ]);
         return new ReviewedDrawing(new PreviewRequest("multi.svg", TargetSoftware.PeDesign, 25m, null, null), plan);
+    }
+
+    private sealed class BackgroundPesEngine(Func<ReviewedDrawing, string, bool, DrawUpdate> handler) : IPesExportEngine
+    {
+        public Task<DrawUpdate> ExportAsync(ReviewedDrawing review, string outputFile,
+            CancellationToken cancellationToken, bool allowPartialExport = false) =>
+            Task.Run(() => handler(review, outputFile, allowPartialExport), cancellationToken);
     }
 
     private sealed class FakePesEngine(Func<ReviewedDrawing, string, bool, DrawUpdate> handler) : IPesExportEngine

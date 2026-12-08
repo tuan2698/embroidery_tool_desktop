@@ -17,6 +17,7 @@
     <Compile Include="../../src/MauTheu.WinForms/PreviewTransform.cs" Link="PreviewTransform.cs" />
     <Compile Include="../../src/MauTheu.WinForms/WorkspaceSplitter.cs" Link="WorkspaceSplitter.cs" />
     <Compile Include="../../src/MauTheu.WinForms/PesDiagnosticFormatting.cs" Link="PesDiagnosticFormatting.cs" />
+    <Compile Include="../../src/MauTheu.WinForms/UiThreadPromptDispatcher.cs" Link="UiThreadPromptDispatcher.cs" />
     <None Include="../../src/MauTheu.WinForms/Strings*.resx" Link="fixtures/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="../../src/MauTheu.WinForms/Strings.resx" LogicalName="MauTheu.WinForms.Strings.resources" />

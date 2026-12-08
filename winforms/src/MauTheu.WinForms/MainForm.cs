@@ -32,9 +32,10 @@ internal sealed partial class MainForm : Form
     private ReviewedDrawing? reviewedDrawing;
     private ReviewedDrawing? originalDrawing;
     private readonly Dictionary<int, StitchSettings> regionSettings = [];
+    private readonly UiThreadPromptDispatcher promptDispatcher;
     private bool cancelling;
-    private bool closing;
-    private bool closeAfterPesOperation;
+    private volatile bool closing;
+    private volatile bool closeAfterPesOperation;
     private bool exporting;
     private bool? wide;
     private string? artworkPath;
@@ -56,6 +57,7 @@ internal sealed partial class MainForm : Form
         this.artworkEngine = artworkEngine;
         this.languagePreference = languagePreference;
         this.documents = documents;
+        promptDispatcher = new UiThreadPromptDispatcher(CanShowUiPrompt, PostToUiThread);
         split = new RegionSplitContainer(splitter)
         {
             Dock = DockStyle.Fill, Margin = Padding.Empty, FixedPanel = FixedPanel.Panel2,
@@ -590,7 +592,7 @@ internal sealed partial class MainForm : Form
             staging = Directory.CreateTempSubdirectory("MauTheu-").FullName;
             pes = Path.Combine(staging, Path.GetFileName(staging) + ".pes");
             PesExportOutcome outcome = await PesExportWorkflow.ExportReviewedAsync(
-                drawingEngine, review, pes, ConfirmPartialPesExport, token);
+                drawingEngine, review, pes, ConfirmPartialPesExportAsync, token);
             token.ThrowIfCancellationRequested();
             exportResult = outcome.Update;
             exportPartialConfirmed = outcome.PartialExportConfirmed;
@@ -662,14 +664,33 @@ internal sealed partial class MainForm : Form
         exportPartialConfirmed = false;
     }
 
-    private bool ConfirmPartialPesExport(PesPartialExportPrompt prompt)
+    private bool CanShowUiPrompt() =>
+        !closing && !closeAfterPesOperation && !IsDisposed && !Disposing && IsHandleCreated;
+
+    private bool PostToUiThread(Action action)
     {
-        if (closing || IsDisposed)
+        if (!CanShowUiPrompt())
             return false;
-        string body = PesDiagnosticFormatting.FormatConfirmationBody(prompt, Ui.Text, CultureInfo.CurrentUICulture);
-        return MessageBox.Show(this, body, Ui.Text("PesConfirmPartialTitle"),
-            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        try
+        {
+            BeginInvoke(action);
+            return true;
+        }
+        catch (Exception error) when (error is ObjectDisposedException or InvalidOperationException)
+        {
+            return false;
+        }
     }
+
+    private Task<bool> ConfirmPartialPesExportAsync(PesPartialExportPrompt prompt, CancellationToken cancellationToken) =>
+        promptDispatcher.ConfirmAsync(() =>
+        {
+            CultureInfo language = Ui.Language;
+            string title = Ui.Text("PesConfirmPartialTitle");
+            string body = PesDiagnosticFormatting.FormatConfirmationBody(prompt, Ui.Text, language);
+            return MessageBox.Show(this, body, title,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }, cancellationToken);
 
     private static DrawIssue SavePes(string source, string destination, bool overwrite) =>
         PesExportWorkflow.SaveStagedPes(source, destination, overwrite);
@@ -717,7 +738,7 @@ internal sealed partial class MainForm : Form
             _ => Ui.Text(statusKey)
         };
         string completedNotice = exportResult is { } completedUpdate && statusKey is "ExportSaved" or "DrawImported"
-            ? PesDiagnosticFormatting.FormatCompletedNotice(completedUpdate, exportPartialConfirmed, Ui.Text, CultureInfo.CurrentUICulture)
+            ? PesDiagnosticFormatting.FormatCompletedNotice(completedUpdate, exportPartialConfirmed, Ui.Text, Ui.Language)
             : "";
         if (!string.IsNullOrEmpty(completedNotice))
             statusText = $"{statusText} {completedNotice}";
@@ -727,7 +748,7 @@ internal sealed partial class MainForm : Form
             : "";
         if (transferIssue != DrawIssue.None && exportResult is { } failedUpdate)
         {
-            string details = PesDiagnosticFormatting.FormatFailureDetails(failedUpdate, Ui.Text, CultureInfo.CurrentUICulture);
+            string details = PesDiagnosticFormatting.FormatFailureDetails(failedUpdate, Ui.Text, Ui.Language);
             if (!string.IsNullOrEmpty(details))
                 failureStatus = $"{failureStatus} {details}";
         }

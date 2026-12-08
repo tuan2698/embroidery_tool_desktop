@@ -98,11 +98,24 @@ public static class PesExportWorkflow
         return false;
     }
 
-    public static async Task<PesExportOutcome> ExportReviewedAsync(
+    public static Task<PesExportOutcome> ExportReviewedAsync(
         IPesExportEngine engine,
         ReviewedDrawing review,
         string stagedPesFile,
         Func<PesPartialExportPrompt, bool>? confirmPartialExport,
+        CancellationToken cancellationToken) =>
+        ExportReviewedAsync(
+            engine,
+            review,
+            stagedPesFile,
+            confirmPartialExport is null ? null : (prompt, _) => Task.FromResult(confirmPartialExport(prompt)),
+            cancellationToken);
+
+    public static async Task<PesExportOutcome> ExportReviewedAsync(
+        IPesExportEngine engine,
+        ReviewedDrawing review,
+        string stagedPesFile,
+        Func<PesPartialExportPrompt, CancellationToken, Task<bool>>? confirmPartialExportAsync,
         CancellationToken cancellationToken)
     {
         DrawUpdate first = await engine.ExportAsync(review, stagedPesFile, cancellationToken, allowPartialExport: false)
@@ -123,7 +136,7 @@ public static class PesExportWorkflow
             : (first.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : first.Issue);
         DrawUpdate refused = first with { Stage = DrawStage.Failed, Issue = effectiveIssue };
 
-        if (!CanConfirmPartialExport(review, first) || confirmPartialExport is null)
+        if (!CanConfirmPartialExport(review, first) || confirmPartialExportAsync is null)
             return new PesExportOutcome(refused, PartialExportConfirmed: false);
 
         IReadOnlyList<ExportDiagnostic> omitted = first.OmittedDiagnostics;
@@ -143,7 +156,8 @@ public static class PesExportWorkflow
         }
 
         PesPartialExportPrompt prompt = new(review, effectiveIssue, omitted, first.FallbackDiagnostics);
-        if (!confirmPartialExport(prompt))
+        bool approved = await confirmPartialExportAsync(prompt, cancellationToken).ConfigureAwait(false);
+        if (!approved)
             return new PesExportOutcome(refused, PartialExportConfirmed: false);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -163,12 +177,27 @@ public static class PesExportWorkflow
         return new PesExportOutcome(retry, PartialExportConfirmed: true);
     }
 
-    public static async Task<PesExportOutcome> ExportToFileAsync(
+    public static Task<PesExportOutcome> ExportToFileAsync(
         IPesExportEngine engine,
         ReviewedDrawing review,
         string destinationPath,
         bool overwrite,
         Func<PesPartialExportPrompt, bool>? confirmPartialExport,
+        CancellationToken cancellationToken) =>
+        ExportToFileAsync(
+            engine,
+            review,
+            destinationPath,
+            overwrite,
+            confirmPartialExport is null ? null : (prompt, _) => Task.FromResult(confirmPartialExport(prompt)),
+            cancellationToken);
+
+    public static async Task<PesExportOutcome> ExportToFileAsync(
+        IPesExportEngine engine,
+        ReviewedDrawing review,
+        string destinationPath,
+        bool overwrite,
+        Func<PesPartialExportPrompt, CancellationToken, Task<bool>>? confirmPartialExportAsync,
         CancellationToken cancellationToken)
     {
         string staging = Directory.CreateTempSubdirectory("MauTheu-").FullName;
@@ -176,7 +205,7 @@ public static class PesExportWorkflow
         try
         {
             PesExportOutcome outcome = await ExportReviewedAsync(
-                engine, review, stagedPes, confirmPartialExport, cancellationToken).ConfigureAwait(false);
+                engine, review, stagedPes, confirmPartialExportAsync, cancellationToken).ConfigureAwait(false);
             if (outcome.Update.Stage != DrawStage.Completed || !File.Exists(stagedPes))
                 return outcome;
             DrawIssue saveIssue = SaveStagedPes(stagedPes, destinationPath, overwrite);

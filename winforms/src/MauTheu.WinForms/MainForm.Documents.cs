@@ -1,4 +1,3 @@
-using System.Globalization;
 using MauTheu.Application;
 using MauTheu.Domain;
 
@@ -190,21 +189,21 @@ internal sealed partial class MainForm
             {
                 string file = Path.Combine(temporary, "pattern.pes");
                 PesExportOutcome outcome = await PesExportWorkflow.ExportReviewedAsync(
-                    drawingEngine, review, file, ConfirmPartialPesExport, token);
+                    drawingEngine, review, file, ConfirmPartialPesExportAsync, token);
                 token.ThrowIfCancellationRequested();
                 DrawUpdate result = outcome.Update;
                 if (result.Stage != DrawStage.Completed || !File.Exists(file))
                 {
                     DrawIssue failedIssue = result.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : result.Issue;
                     string message = Ui.Text("DrawIssue" + failedIssue);
-                    string details = PesDiagnosticFormatting.FormatFailureDetails(result, Ui.Text, CultureInfo.CurrentUICulture);
+                    string details = PesDiagnosticFormatting.FormatFailureDetails(result, Ui.Text, Ui.Language);
                     if (!string.IsNullOrEmpty(details))
                         message = $"{message}{Environment.NewLine}{details}";
                     throw new IOException(message);
                 }
                 string notice = PesDiagnosticFormatting.FormatCompletedNotice(
-                    result, outcome.PartialExportConfirmed, Ui.Text, CultureInfo.CurrentUICulture);
-                if (!string.IsNullOrEmpty(notice))
+                    result, outcome.PartialExportConfirmed, Ui.Text, Ui.Language);
+                if (!string.IsNullOrEmpty(notice) && !closing && !IsDisposed)
                 {
                     MessageBox.Show(this, notice, Text, MessageBoxButtons.OK,
                         outcome.PartialExportConfirmed ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
