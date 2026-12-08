@@ -1,3 +1,4 @@
+using System.Globalization;
 using MauTheu.Application;
 using MauTheu.Domain;
 
@@ -188,10 +189,26 @@ internal sealed partial class MainForm
             try
             {
                 string file = Path.Combine(temporary, "pattern.pes");
-                DrawUpdate result = await drawingEngine.ExportAsync(review, file, token);
+                PesExportOutcome outcome = await PesExportWorkflow.ExportReviewedAsync(
+                    drawingEngine, review, file, ConfirmPartialPesExport, token);
                 token.ThrowIfCancellationRequested();
+                DrawUpdate result = outcome.Update;
                 if (result.Stage != DrawStage.Completed || !File.Exists(file))
-                    throw new IOException(Ui.Text("DrawIssue" + (result.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : result.Issue)));
+                {
+                    DrawIssue failedIssue = result.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : result.Issue;
+                    string message = Ui.Text("DrawIssue" + failedIssue);
+                    string details = PesDiagnosticFormatting.FormatFailureDetails(result, Ui.Text, CultureInfo.CurrentUICulture);
+                    if (!string.IsNullOrEmpty(details))
+                        message = $"{message}{Environment.NewLine}{details}";
+                    throw new IOException(message);
+                }
+                string notice = PesDiagnosticFormatting.FormatCompletedNotice(
+                    result, outcome.PartialExportConfirmed, Ui.Text, CultureInfo.CurrentUICulture);
+                if (!string.IsNullOrEmpty(notice))
+                {
+                    MessageBox.Show(this, notice, Text, MessageBoxButtons.OK,
+                        outcome.PartialExportConfirmed ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                }
                 EmbroideryDocument generated = await documents.OpenAsync(file, token);
                 generated = generated with { Name = objectProject?.Name ?? Path.GetFileNameWithoutExtension(artworkPath) ?? "pattern" };
                 using var editor = new MachineDocumentForm(generated, documents);

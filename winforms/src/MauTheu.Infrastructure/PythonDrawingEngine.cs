@@ -7,7 +7,7 @@ using MauTheu.Domain;
 
 namespace MauTheu.Infrastructure;
 
-public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
+public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine, IPesExportEngine
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
     private readonly string? pythonExecutable;
@@ -19,13 +19,14 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
 
     public Task<DrawUpdate> DrawAsync(ReviewedDrawing review, DrawingOptions options,
         IProgress<DrawUpdate> progress, CancellationToken cancellationToken) =>
-        RunAsync(review, options, null, progress, cancellationToken);
+        RunAsync(review, options, null, progress, cancellationToken, allowPartialExport: false);
 
-    public Task<DrawUpdate> ExportAsync(ReviewedDrawing review, string outputFile, CancellationToken cancellationToken) =>
-        RunAsync(review, null, outputFile, null, cancellationToken);
+    public Task<DrawUpdate> ExportAsync(ReviewedDrawing review, string outputFile,
+        CancellationToken cancellationToken, bool allowPartialExport = false) =>
+        RunAsync(review, null, outputFile, null, cancellationToken, allowPartialExport);
 
     private async Task<DrawUpdate> RunAsync(ReviewedDrawing review, DrawingOptions? options, string? outputFile,
-        IProgress<DrawUpdate>? progress, CancellationToken cancellationToken)
+        IProgress<DrawUpdate>? progress, CancellationToken cancellationToken, bool allowPartialExport)
     {
         ProcessStartInfo command = BuildCommand(runnerDirectory, review.Request.Software, pythonExecutable);
         if (outputFile is not null)
@@ -52,7 +53,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         DrawUpdate last = new(DrawStage.Checking);
         try
         {
-            await process.StandardInput.WriteLineAsync(Encode(review, options).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await process.StandardInput.WriteLineAsync(Encode(review, options, allowPartialExport).AsMemory(), cancellationToken).ConfigureAwait(false);
             await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
             stopping = StopOnRequestAsync(process, cancellationToken, finished.Token);
 
@@ -130,7 +131,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         return start;
     }
 
-    internal static string Encode(ReviewedDrawing review, DrawingOptions? options) =>
+    internal static string Encode(ReviewedDrawing review, DrawingOptions? options, bool allowPartialExport = false) =>
         JsonSerializer.Serialize(new
         {
             schema_version = 1,
@@ -146,6 +147,8 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
             underlay_angle_offset_deg = options is null ? review.UnderlayAngleOffsetDegrees : null,
             satin_underlay = options is null ? review.SatinUnderlay : null,
             fabric_id = options is null ? review.Request.Fabric?.Id : null,
+            export_diagnostics = options is null,
+            allow_partial_export = options is null && allowPartialExport,
             regions = review.Plan.Regions.Select(region => new
             {
                 region = region.Region, shapes = region.ShapeCount,
@@ -281,6 +284,7 @@ public sealed class PythonDrawingEngine(string runnerDirectory) : IDrawingEngine
         "pes_empty_tatami" => DrawIssue.PesEmptyTatami,
         "pes_empty_edited_region" => DrawIssue.PesEmptyEditedRegion,
         "pes_no_valid_stitches" => DrawIssue.PesNoValidStitches,
+        "pes_partial_export_blocked" => DrawIssue.PesPartialExportBlocked,
         _ => DrawIssue.AutomationFailed
     };
 }

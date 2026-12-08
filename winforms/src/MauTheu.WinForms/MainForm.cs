@@ -43,7 +43,8 @@ internal sealed partial class MainForm : Form
     private PreviewFailure? artworkFailure;
     private PreviewFailure? analysisFailure;
     private DrawIssue transferIssue;
-    private int exportDiagnosticCount;
+    private DrawUpdate? exportResult;
+    private bool exportPartialConfirmed;
     private string? exportedFileName;
     private string? selectedArtworkMessage;
 
@@ -258,8 +259,7 @@ internal sealed partial class MainForm : Form
         originalDrawing = null;
         regionSettings.Clear();
         artworkFailure = analysisFailure = null;
-        transferIssue = DrawIssue.None;
-        exportDiagnosticCount = 0;
+        ClearTransferFeedback();
         inputErrorKey = null;
         setup.SetArtwork(path);
         preview.ResetArtwork();
@@ -310,8 +310,7 @@ internal sealed partial class MainForm : Form
     {
         reviewedDrawing = null;
         analysisFailure = null;
-        transferIssue = DrawIssue.None;
-        exportDiagnosticCount = 0;
+        ClearTransferFeedback();
         inputErrorKey = null;
         preview.MarkStale();
         statusKey = artworkPath is null ? "Welcome" : "Ready";
@@ -343,8 +342,7 @@ internal sealed partial class MainForm : Form
         reviewedDrawing = null;
         preview.MarkStale();
         analysisFailure = null;
-        transferIssue = DrawIssue.None;
-        exportDiagnosticCount = 0;
+        ClearTransferFeedback();
         inputErrorKey = null;
         statusKey = "Analyzing";
         UpdateControls();
@@ -443,8 +441,7 @@ internal sealed partial class MainForm : Form
         regions.SetPlan(plan, review.Request.Software, review.Request.Fabric, keepSelection: true);
         preview.SetPlan(plan);
         preview.SelectRegion(id, showPlan: true);
-        transferIssue = DrawIssue.None;
-        exportDiagnosticCount = 0;
+        ClearTransferFeedback();
         statusKey = "RegionSettingsApplied";
         UpdateFeedback();
     }
@@ -490,8 +487,7 @@ internal sealed partial class MainForm : Form
         bool outlines = peDesign && extension.Equals(".svg", StringComparison.OrdinalIgnoreCase);
         if (!outlines && !extension.Equals(".pes", StringComparison.OrdinalIgnoreCase))
         {
-            transferIssue = DrawIssue.None;
-        exportDiagnosticCount = 0;
+            ClearTransferFeedback();
             statusKey = peDesign ? "ExportPeExtension" : "ExportExtension";
             UpdateFeedback();
             return;
@@ -509,8 +505,7 @@ internal sealed partial class MainForm : Form
         using CancellationTokenSource operation = new(TimeSpan.FromMinutes(1));
         pesOperation = operation;
         exporting = true;
-        transferIssue = DrawIssue.None;
-        exportDiagnosticCount = 0;
+        ClearTransferFeedback();
         analysisFailure = null;
         inputErrorKey = null;
         statusKey = "Analyzing";
@@ -571,8 +566,7 @@ internal sealed partial class MainForm : Form
         exporting = outputPath is not null;
         CancellationToken token = operation.Token;
         analysisFailure = null;
-        transferIssue = DrawIssue.None;
-        exportDiagnosticCount = 0;
+        ClearTransferFeedback();
         inputErrorKey = null;
         statusKey = exporting ? "ExportPreparing" : "DrawPreparing";
         UpdateControls();
@@ -595,14 +589,16 @@ internal sealed partial class MainForm : Form
 
             staging = Directory.CreateTempSubdirectory("MauTheu-").FullName;
             pes = Path.Combine(staging, Path.GetFileName(staging) + ".pes");
-            DrawUpdate output = await drawingEngine.ExportAsync(review, pes, token);
+            PesExportOutcome outcome = await PesExportWorkflow.ExportReviewedAsync(
+                drawingEngine, review, pes, ConfirmPartialPesExport, token);
             token.ThrowIfCancellationRequested();
-            if (output.Stage != DrawStage.Completed || !File.Exists(pes))
+            exportResult = outcome.Update;
+            exportPartialConfirmed = outcome.PartialExportConfirmed;
+            if (outcome.Update.Stage != DrawStage.Completed || !File.Exists(pes))
             {
-                transferIssue = output.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : output.Issue;
+                transferIssue = outcome.Update.Issue == DrawIssue.None ? DrawIssue.AutomationFailed : outcome.Update.Issue;
                 return;
             }
-            exportDiagnosticCount = output.ExportDiagnostics.Count;
             if (outputPath is not null)
             {
                 transferIssue = SavePes(pes, outputPath, overwrite);
@@ -659,30 +655,24 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private static DrawIssue SavePes(string source, string destination, bool overwrite)
+    private void ClearTransferFeedback()
     {
-        string pending = Path.Combine(Path.GetDirectoryName(destination)!, $".mautheu-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            // Stage next to the destination so a failed write never truncates an existing design.
-            File.Copy(source, pending);
-            File.Move(pending, destination, overwrite);
-            return DrawIssue.None;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Trace.TraceError(error.ToString());
-            return DrawIssue.PesSaveFailed;
-        }
-        finally
-        {
-            try { File.Delete(pending); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                Trace.TraceWarning("Cleaning the staged PES failed: {0}", error.GetType().Name);
-            }
-        }
+        transferIssue = DrawIssue.None;
+        exportResult = null;
+        exportPartialConfirmed = false;
     }
+
+    private bool ConfirmPartialPesExport(PesPartialExportPrompt prompt)
+    {
+        if (closing || IsDisposed)
+            return false;
+        string body = PesDiagnosticFormatting.FormatConfirmationBody(prompt, Ui.Text, CultureInfo.CurrentUICulture);
+        return MessageBox.Show(this, body, Ui.Text("PesConfirmPartialTitle"),
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+    }
+
+    private static DrawIssue SavePes(string source, string destination, bool overwrite) =>
+        PesExportWorkflow.SaveStagedPes(source, destination, overwrite);
 
     private EmbroideryWindow? ChooseWindow(IReadOnlyList<EmbroideryWindow> windows)
     {
@@ -726,14 +716,26 @@ internal sealed partial class MainForm : Form
             "ExportSaved" or "ExportPeSaved" => Ui.Format(statusKey, exportedFileName ?? ""),
             _ => Ui.Text(statusKey)
         };
-        if (exportDiagnosticCount > 0 && statusKey is "ExportSaved" or "DrawImported")
-            statusText = $"{statusText} {Ui.Format("PesExportDiagnosticsNotice", exportDiagnosticCount)}";
-        string status = transferIssue != DrawIssue.None
+        string completedNotice = exportResult is { } completedUpdate && statusKey is "ExportSaved" or "DrawImported"
+            ? PesDiagnosticFormatting.FormatCompletedNotice(completedUpdate, exportPartialConfirmed, Ui.Text, CultureInfo.CurrentUICulture)
+            : "";
+        if (!string.IsNullOrEmpty(completedNotice))
+            statusText = $"{statusText} {completedNotice}";
+        string failureStatus = transferIssue != DrawIssue.None
             ? Ui.Format(transferIssue == DrawIssue.TargetWindow ? "DrawTargetUnavailable" : "DrawIssue" + transferIssue,
                 Ui.Target(setup.Target))
+            : "";
+        if (transferIssue != DrawIssue.None && exportResult is { } failedUpdate)
+        {
+            string details = PesDiagnosticFormatting.FormatFailureDetails(failedUpdate, Ui.Text, CultureInfo.CurrentUICulture);
+            if (!string.IsNullOrEmpty(details))
+                failureStatus = $"{failureStatus} {details}";
+        }
+        string status = transferIssue != DrawIssue.None
+            ? failureStatus
             : operationFailure ? Ui.Failure(failure!)
             : analysis is null && (imageFailure || widthFailure) ? "" : statusText;
-        setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None || exportDiagnosticCount > 0
+        setup.SetStatus(status, operationFailure || transferIssue != DrawIssue.None || !string.IsNullOrEmpty(completedNotice)
             || statusKey is "AnalysisTimeout" or "DrawTransferTimeout" or "ExportExtension" or "ExportPeExtension" or "ExportPeFailure");
         preview.SetSourceMessage(selectedArtworkMessage ?? "EmptyCanvas");
     }

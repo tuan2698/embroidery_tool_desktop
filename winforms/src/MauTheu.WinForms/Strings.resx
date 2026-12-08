@@ -108,6 +108,39 @@
   <data name="DrawIssuePesNoValidStitches" xml:space="preserve">
     <value>No valid stitches could be generated at this size. Increase the design width or review small regions.</value>
   </data>
+  <data name="DrawIssuePesPartialExportBlocked" xml:space="preserve">
+    <value>Export was stopped because one or more small regions cannot generate stitches at this size. Increase the design width, edit those regions, or confirm partial export.</value>
+  </data>
+  <data name="PesDiagReasonNoFillRows" xml:space="preserve">
+    <value>too narrow for fill rows</value>
+  </data>
+  <data name="PesDiagReasonNoGridMotion" xml:space="preserve">
+    <value>smaller than PES grid step</value>
+  </data>
+  <data name="PesDiagReasonUnsafeGeometry" xml:space="preserve">
+    <value>invalid region geometry</value>
+  </data>
+  <data name="PesDiagOmittedItem" xml:space="preserve">
+    <value>Region {0} ({1}, {2}): omitted — {3}</value>
+  </data>
+  <data name="PesDiagFallbackItem" xml:space="preserve">
+    <value>Region {0} ({1}, {2} -&gt; {3}): recovered — {4}</value>
+  </data>
+  <data name="PesDiagSingleRegion" xml:space="preserve">
+    <value>Region {0} ({1})</value>
+  </data>
+  <data name="PesExportFallbackAdvisory" xml:space="preserve">
+    <value>Recovered {0} small region(s) with fallback stitches (no regions dropped): {1}</value>
+  </data>
+  <data name="PesExportPartialSavedNotice" xml:space="preserve">
+    <value>Partial export confirmed — {0} region(s) omitted: {1}</value>
+  </data>
+  <data name="PesConfirmPartialTitle" xml:space="preserve">
+    <value>Confirm Partial PES Export</value>
+  </data>
+  <data name="PesConfirmPartialBody" xml:space="preserve">
+    <value>{0} small region(s) cannot generate valid stitches at this size and will be omitted if you continue:{1}{1}{2}{1}{1}Continue and export this reviewed plan without those region(s)? Choose No to keep the destination unchanged.</value>
+  </data>
   <data name="PesExportDiagnosticsNotice" xml:space="preserve">
     <value>({0} small-region notice(s); inspect the PES preview before stitching.)</value>
   </data>

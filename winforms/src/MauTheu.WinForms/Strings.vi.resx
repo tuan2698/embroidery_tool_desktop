@@ -108,6 +108,39 @@
   <data name="DrawIssuePesNoValidStitches" xml:space="preserve">
     <value>Không sinh được mũi khâu hợp lệ ở khổ này. Hãy tăng chiều rộng mẫu hoặc rà soát các vùng nhỏ.</value>
   </data>
+  <data name="DrawIssuePesPartialExportBlocked" xml:space="preserve">
+    <value>Đã dừng xuất vì một hoặc nhiều vùng nhỏ không sinh được mũi ở khổ này. Hãy tăng chiều rộng mẫu, chỉnh các vùng đó hoặc xác nhận xuất một phần.</value>
+  </data>
+  <data name="PesDiagReasonNoFillRows" xml:space="preserve">
+    <value>quá hẹp để tạo hàng mũi</value>
+  </data>
+  <data name="PesDiagReasonNoGridMotion" xml:space="preserve">
+    <value>nhỏ hơn bước lưới PES</value>
+  </data>
+  <data name="PesDiagReasonUnsafeGeometry" xml:space="preserve">
+    <value>hình học vùng không hợp lệ</value>
+  </data>
+  <data name="PesDiagOmittedItem" xml:space="preserve">
+    <value>Vùng {0} ({1}, {2}): bị bỏ qua — {3}</value>
+  </data>
+  <data name="PesDiagFallbackItem" xml:space="preserve">
+    <value>Vùng {0} ({1}, {2} -&gt; {3}): chuyển mũi dự phòng — {4}</value>
+  </data>
+  <data name="PesDiagSingleRegion" xml:space="preserve">
+    <value>Vùng {0} ({1})</value>
+  </data>
+  <data name="PesExportFallbackAdvisory" xml:space="preserve">
+    <value>Đã phục hồi {0} vùng nhỏ bằng mũi dự phòng (không mất vùng): {1}</value>
+  </data>
+  <data name="PesExportPartialSavedNotice" xml:space="preserve">
+    <value>Đã xác nhận xuất một phần — bỏ qua {0} vùng: {1}</value>
+  </data>
+  <data name="PesConfirmPartialTitle" xml:space="preserve">
+    <value>Xác nhận xuất PES một phần</value>
+  </data>
+  <data name="PesConfirmPartialBody" xml:space="preserve">
+    <value>Có {0} vùng nhỏ không sinh được mũi hợp lệ ở khổ này và sẽ bị bỏ qua nếu bạn tiếp tục:{1}{1}{2}{1}{1}Tiếp tục xuất đúng bản kế hoạch này mà không có các vùng trên? Chọn Không để giữ nguyên tệp đích.</value>
+  </data>
   <data name="PesExportDiagnosticsNotice" xml:space="preserve">
     <value>(Có {0} cảnh báo vùng nhỏ; hãy xem trước PES trước khi thêu.)</value>
   </data>

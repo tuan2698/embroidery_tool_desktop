@@ -1,8 +1,11 @@
+using System.Globalization;
+using System.Resources;
 using System.Text.Json;
 using System.Xml.Linq;
 using MauTheu.Application;
 using MauTheu.Domain;
 using MauTheu.Infrastructure;
+using MauTheu.WinForms;
 using Xunit;
 
 namespace MauTheu.Tests;
@@ -282,6 +285,319 @@ public sealed class DrawingTests
         Assert.Equal(DrawIssue.PesNoValidStitches, noValidStitches.Issue);
         Assert.Equal("#1B5A93", noValidStitches.Color);
         Assert.Single(noValidStitches.ExportDiagnostics);
+
+        DrawUpdate partialBlocked = PythonDrawingEngine.Decode(
+            """{"stage":"failed","completed":0,"partial":false,"code":"pes_partial_export_blocked","region":21,"color":"#B1E0F2","export_diagnostics":[{"code":"pes_region_omitted","region":21,"color":"#B1E0F2","stitch":"SATIN","effective_stitch":null,"reason":"no_fill_rows","action":"increase_size_or_edit_region"},{"code":"pes_stitch_fallback","region":5,"color":"#3F2117","stitch":"SATIN","effective_stitch":"RUN","reason":"no_fill_rows","action":"review_fallback"}]}""",
+            new DrawUpdate(DrawStage.Checking), 2);
+        Assert.Equal(DrawStage.Failed, partialBlocked.Stage);
+        Assert.Equal(DrawIssue.PesPartialExportBlocked, partialBlocked.Issue);
+        Assert.Equal(21, partialBlocked.Region);
+        Assert.Equal("#B1E0F2", partialBlocked.Color);
+        Assert.True(partialBlocked.HasOmittedRegions);
+        Assert.True(partialBlocked.HasFallbackNotices);
+        Assert.Single(partialBlocked.OmittedDiagnostics);
+        Assert.Single(partialBlocked.FallbackDiagnostics);
+    }
+
+    [Fact]
+    public void PesExportPayloadAlwaysRequestsDiagnosticsAndDefaultsPartialExportFalse()
+    {
+        ReviewedDrawing review = Review(TargetSoftware.PeDesign);
+        using JsonDocument defaultPes = JsonDocument.Parse(PythonDrawingEngine.Encode(review, options: null));
+        Assert.True(defaultPes.RootElement.GetProperty("export_diagnostics").GetBoolean());
+        Assert.False(defaultPes.RootElement.GetProperty("allow_partial_export").GetBoolean());
+
+        using JsonDocument consentedPes = JsonDocument.Parse(
+            PythonDrawingEngine.Encode(review, options: null, allowPartialExport: true));
+        Assert.True(consentedPes.RootElement.GetProperty("export_diagnostics").GetBoolean());
+        Assert.True(consentedPes.RootElement.GetProperty("allow_partial_export").GetBoolean());
+
+        using JsonDocument nativeDraw = JsonDocument.Parse(
+            PythonDrawingEngine.Encode(review, Options, allowPartialExport: true));
+        Assert.False(nativeDraw.RootElement.GetProperty("export_diagnostics").GetBoolean());
+        Assert.False(nativeDraw.RootElement.GetProperty("allow_partial_export").GetBoolean());
+    }
+
+    [Fact]
+    public async Task PesExportWorkflowProtectsDestinationAndEnforcesPerOperationConsent()
+    {
+        ReviewedDrawing review = MultiRegionReview();
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("mau-theu-consent-");
+        try
+        {
+            string destination = Path.Combine(temp.FullName, "existing.pes");
+            byte[] originalBytes = "EXISTING-DESIGN-BYTES"u8.ToArray();
+            await File.WriteAllBytesAsync(destination, originalBytes);
+
+            // 1. Advisory RUN fallback ONLY succeeds without blocking or prompting.
+            ExportDiagnostic fallbackDiag = new("pes_stitch_fallback", 2, "#1B5A93", "SATIN", "RUN", "no_fill_rows", "review_fallback");
+            FakePesEngine fallbackEngine = new((r, outFile, allowPartial) =>
+            {
+                File.WriteAllBytes(outFile, "FALLBACK-PES"u8.ToArray());
+                return new DrawUpdate(DrawStage.Completed, r.Plan.Shapes.Count) { ExportDiagnostics = [fallbackDiag] };
+            });
+            bool prompted = false;
+            PesExportOutcome fallbackOutcome = await PesExportWorkflow.ExportToFileAsync(
+                fallbackEngine, review, destination, overwrite: true,
+                _ => { prompted = true; return false; }, default);
+            Assert.False(prompted);
+            Assert.Equal(DrawStage.Completed, fallbackOutcome.Update.Stage);
+            Assert.False(fallbackOutcome.PartialExportConfirmed);
+            Assert.Equal([false], fallbackEngine.AllowPartialCalls);
+            Assert.Equal("FALLBACK-PES"u8.ToArray(), await File.ReadAllBytesAsync(destination));
+
+            // Reset existing destination bytes for blocking tests.
+            await File.WriteAllBytesAsync(destination, originalBytes);
+
+            // 2. Blocking pes_partial_export_blocked: Cancel/No keeps existing destination unchanged and never retries.
+            ExportDiagnostic omitted1 = new("pes_region_omitted", 21, "#B1E0F2", "SATIN", null, "no_fill_rows", "increase_size_or_edit_region");
+            ExportDiagnostic omitted2 = new("pes_region_omitted", 15, "#FCEDD6", "SATIN", null, "no_fill_rows", "increase_size_or_edit_region");
+            FakePesEngine blockingEngine = new((r, outFile, allowPartial) =>
+            {
+                if (!allowPartial)
+                {
+                    return new DrawUpdate(DrawStage.Failed, 0, 21, false, DrawIssue.PesPartialExportBlocked, "#B1E0F2")
+                    {
+                        ExportDiagnostics = [omitted1, omitted2]
+                    };
+                }
+                File.WriteAllBytes(outFile, "CONFIRMED-PARTIAL-PES"u8.ToArray());
+                return new DrawUpdate(DrawStage.Completed, r.Plan.Shapes.Count)
+                {
+                    ExportDiagnostics = [omitted1, omitted2]
+                };
+            });
+
+            PesPartialExportPrompt? seenPrompt = null;
+            PesExportOutcome cancelled = await PesExportWorkflow.ExportToFileAsync(
+                blockingEngine, review, destination, overwrite: true,
+                prompt => { seenPrompt = prompt; return false; }, default);
+            Assert.NotNull(seenPrompt);
+            Assert.Equal(2, seenPrompt!.OmittedRegions.Count);
+            Assert.Same(review, seenPrompt.Review);
+            Assert.Equal(DrawStage.Failed, cancelled.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, cancelled.Update.Issue);
+            Assert.False(cancelled.PartialExportConfirmed);
+            Assert.Equal([false], blockingEngine.AllowPartialCalls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            // 3. Headless (no confirmation handler) refuses safely and preserves destination.
+            blockingEngine.Reset();
+            PesExportOutcome headless = await PesExportWorkflow.ExportToFileAsync(
+                blockingEngine, review, destination, overwrite: true, confirmPartialExport: null, default);
+            Assert.Equal(DrawStage.Failed, headless.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, headless.Update.Issue);
+            Assert.Equal([false], blockingEngine.AllowPartialCalls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            // 4. Explicit per-operation Yes retries once on the same plan with allowPartialExport=true,
+            //    writes destination, and DOES NOT persist opt-in to the next export call.
+            blockingEngine.Reset();
+            PesExportOutcome confirmed = await PesExportWorkflow.ExportToFileAsync(
+                blockingEngine, review, destination, overwrite: true, _ => true, default);
+            Assert.Equal(DrawStage.Completed, confirmed.Update.Stage);
+            Assert.True(confirmed.PartialExportConfirmed);
+            Assert.Equal([false, true], blockingEngine.AllowPartialCalls);
+            Assert.Equal(2, confirmed.Update.OmittedDiagnostics.Count);
+            Assert.Equal("CONFIRMED-PARTIAL-PES"u8.ToArray(), await File.ReadAllBytesAsync(destination));
+
+            // Repeat same plan with Cancel -> must start at allowPartialExport=false again (not persisted!).
+            await File.WriteAllBytesAsync(destination, originalBytes);
+            blockingEngine.Reset();
+            PesExportOutcome repeatCancelled = await PesExportWorkflow.ExportToFileAsync(
+                blockingEngine, review, destination, overwrite: true, _ => false, default);
+            Assert.Equal(DrawStage.Failed, repeatCancelled.Update.Stage);
+            Assert.Equal([false], blockingEngine.AllowPartialCalls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            // 5. Defense-in-depth: even if an older runner returns Completed with pes_region_omitted while allowPartial=false,
+            //    the workflow blocks before writing destination until explicit confirmation.
+            FakePesEngine legacySilentDropEngine = new((r, outFile, allowPartial) =>
+            {
+                File.WriteAllBytes(outFile, allowPartial ? "CONFIRMED-LEGACY"u8.ToArray() : "UNAPPROVED-DROP"u8.ToArray());
+                return new DrawUpdate(DrawStage.Completed, r.Plan.Shapes.Count) { ExportDiagnostics = [omitted1] };
+            });
+            PesExportOutcome legacyRefused = await PesExportWorkflow.ExportToFileAsync(
+                legacySilentDropEngine, review, destination, overwrite: true, _ => false, default);
+            Assert.Equal(DrawStage.Failed, legacyRefused.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, legacyRefused.Update.Issue);
+            Assert.Equal([false], legacySilentDropEngine.AllowPartialCalls);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            // 6. Strict non-confirmable failures (edited region, no valid stitches, single-active-region empty Tatami)
+            //    must NEVER prompt or write destination.
+            ReviewedDrawing singleActiveWithInactive = review with
+            {
+                Plan = review.Plan with
+                {
+                    Shapes = [review.Plan.Shapes[0]],
+                    Regions =
+                    [
+                        review.Plan.Regions[0],
+                        new RegionAdvice(99, StitchKind.Run, StitchKind.Run, "#999999", 0)
+                    ]
+                }
+            };
+            foreach ((DrawIssue strictIssue, ReviewedDrawing targetReview) in new[]
+            {
+                (DrawIssue.PesEmptyEditedRegion, review),
+                (DrawIssue.PesNoValidStitches, review),
+                (DrawIssue.PesEmptyTatami, singleActiveWithInactive)
+            })
+            {
+                bool strictPrompted = false;
+                FakePesEngine strictEngine = new((_, _, _) =>
+                    new DrawUpdate(DrawStage.Failed, 0, 1, false, strictIssue, "#123456")
+                    {
+                        ExportDiagnostics = [new("pes_region_omitted", 1, "#123456", "TATAMI", null, "no_fill_rows", "increase_size_or_edit_region")]
+                    });
+                PesExportOutcome strictOutcome = await PesExportWorkflow.ExportToFileAsync(
+                    strictEngine, targetReview, destination, overwrite: true,
+                    _ => { strictPrompted = true; return true; }, default);
+                Assert.False(strictPrompted, $"Strict issue {strictIssue} must not offer partial-export confirmation.");
+                Assert.Equal(DrawStage.Failed, strictOutcome.Update.Stage);
+                Assert.Equal(strictIssue, strictOutcome.Update.Issue);
+                Assert.Equal([false], strictEngine.AllowPartialCalls);
+                Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+            }
+        }
+        finally { temp.Delete(recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("en", "no regions dropped", "Region 21 (#B1E0F2, SATIN)", "too narrow for fill rows")]
+    [InlineData("vi", "không mất vùng", "Vùng 21 (#B1E0F2, SATIN)", "quá hẹp để tạo hàng mũi")]
+    public void LocalizedDiagnosticFormattingShowsIndividualRegionColorAndReason(
+        string cultureName, string advisoryToken, string omittedToken, string reasonToken)
+    {
+        ResourceManager resources = new("MauTheu.WinForms.Strings", typeof(DrawingTests).Assembly);
+        CultureInfo culture = CultureInfo.GetCultureInfo(cultureName);
+        string Lookup(string key) => resources.GetString(key, culture)
+            ?? throw new InvalidOperationException($"Missing resource {key}");
+
+        ExportDiagnostic omitted = new("pes_region_omitted", 21, "#B1E0F2", "SATIN", null, "no_fill_rows", "increase_size_or_edit_region");
+        ExportDiagnostic fallback = new("pes_stitch_fallback", 5, "#1B5A93", "SATIN", "RUN", "no_fill_rows", "review_fallback");
+
+        PesPartialExportPrompt prompt = new(MultiRegionReview(), DrawIssue.PesPartialExportBlocked, [omitted], [fallback]);
+        string confirmBody = PesDiagnosticFormatting.FormatConfirmationBody(prompt, Lookup, culture);
+        Assert.Contains(omittedToken, confirmBody);
+        Assert.Contains(reasonToken, confirmBody);
+        Assert.Contains("#1B5A93", confirmBody);
+
+        DrawUpdate fallbackOnly = new(DrawStage.Completed, 2) { ExportDiagnostics = [fallback] };
+        string advisory = PesDiagnosticFormatting.FormatCompletedNotice(fallbackOnly, partialConfirmed: false, Lookup, culture);
+        Assert.Contains(advisoryToken, advisory);
+        Assert.Contains("#1B5A93", advisory);
+        Assert.Contains("RUN", advisory);
+        Assert.Contains(reasonToken, advisory);
+
+        DrawUpdate partialSaved = new(DrawStage.Completed, 2) { ExportDiagnostics = [omitted] };
+        string partialNotice = PesDiagnosticFormatting.FormatCompletedNotice(partialSaved, partialConfirmed: true, Lookup, culture);
+        Assert.Contains(omittedToken, partialNotice);
+        Assert.Contains(reasonToken, partialNotice);
+
+        DrawUpdate failedUpdate = new(DrawStage.Failed, 0, 21, false, DrawIssue.PesPartialExportBlocked, "#B1E0F2")
+        {
+            ExportDiagnostics = [omitted]
+        };
+        string failureDetails = PesDiagnosticFormatting.FormatFailureDetails(failedUpdate, Lookup, culture);
+        Assert.Contains(omittedToken, failureDetails);
+        Assert.Contains(reasonToken, failureDetails);
+    }
+
+    [DrawingPythonFact]
+    public async Task RealPythonRunnerReturnsDiagnosticsOnEmptyTatamiAndSupportsFallbackAndExplicitConsent()
+    {
+        string runner = Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_RUNNER")!;
+        string python = Path.GetFullPath(Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_PYTHON")!);
+        PythonDrawingEngine engine = new(runner, python);
+        FabricPreset cotton = FabricCatalog.TrialPresets.Single(preset => preset.Id == "Cotton");
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("mau-theu-real-diag-");
+        try
+        {
+            string destination = Path.Combine(temp.FullName, "target.pes");
+            byte[] originalBytes = "UNCHANGED-DEST"u8.ToArray();
+            await File.WriteAllBytesAsync(destination, originalBytes);
+
+            // 1. CS_2 pattern: tiny 0.08 x 0.08 mm Tatami -> real runner fails with PesEmptyTatami + Color + ExportDiagnostics.
+            EmbroideryPlan tinyTatami = new(1, 1,
+                [new EmbroideryShape(1, StitchKind.Tatami, "#123456",
+                    [new(0, 0), new(0.08f, 0), new(0.08f, 0.08f), new(0, 0.08f)], [], 0)],
+                [new RegionAdvice(1, StitchKind.Tatami, StitchKind.Tatami, "#123456", 1)]);
+            ReviewedDrawing tinyReview = new(new PreviewRequest("tiny.svg", TargetSoftware.PeDesign, 1m, null, null, cotton), tinyTatami);
+            bool askedOnSingleTatami = false;
+            using CancellationTokenSource cancel = new(TimeSpan.FromSeconds(30));
+            PesExportOutcome tinyOutcome = await PesExportWorkflow.ExportToFileAsync(
+                engine, tinyReview, destination, overwrite: true,
+                _ => { askedOnSingleTatami = true; return true; }, cancel.Token);
+            Assert.False(askedOnSingleTatami);
+            Assert.Equal(DrawStage.Failed, tinyOutcome.Update.Stage);
+            Assert.Equal(DrawIssue.PesEmptyTatami, tinyOutcome.Update.Issue);
+            Assert.Equal(1, tinyOutcome.Update.Region);
+            Assert.Equal("#123456", tinyOutcome.Update.Color);
+            ExportDiagnostic tatamiDiag = Assert.Single(tinyOutcome.Update.OmittedDiagnostics);
+            Assert.Equal("#123456", tatamiDiag.Color);
+            Assert.Equal("no_fill_rows", tatamiDiag.Reason);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            // 2. Narrow 10 x 0.08 mm Satin bar -> real runner recovers via guarded RUN fallback (advisory, non-blocking).
+            EmbroideryPlan narrowSatin = new(12, 4,
+                [new EmbroideryShape(2, StitchKind.Satin, "#1B5A93",
+                    [new(-5, -0.04f), new(5, -0.04f), new(5, 0.04f), new(-5, 0.04f)], [], 90)],
+                [new RegionAdvice(2, StitchKind.Satin, StitchKind.Satin, "#1B5A93", 1)]);
+            ReviewedDrawing fallbackReview = new(new PreviewRequest("narrow.svg", TargetSoftware.PeDesign, 12m, null, null, cotton), narrowSatin);
+            bool askedOnFallback = false;
+            string fallbackDest = Path.Combine(temp.FullName, "fallback.pes");
+            PesExportOutcome fallbackOutcome = await PesExportWorkflow.ExportToFileAsync(
+                engine, fallbackReview, fallbackDest, overwrite: true,
+                _ => { askedOnFallback = true; return false; }, cancel.Token);
+            Assert.False(askedOnFallback);
+            Assert.Equal(DrawStage.Completed, fallbackOutcome.Update.Stage);
+            Assert.False(fallbackOutcome.PartialExportConfirmed);
+            Assert.True(File.Exists(fallbackDest));
+            ExportDiagnostic fb = Assert.Single(fallbackOutcome.Update.FallbackDiagnostics);
+            Assert.Equal(2, fb.Region);
+            Assert.Equal("#1B5A93", fb.Color);
+            Assert.Equal("RUN", fb.EffectiveStitch);
+            Assert.Empty(fallbackOutcome.Update.OmittedDiagnostics);
+
+            // 3. Mixed sewable Tatami + unedited sub-grid Satin dot -> default/cancel preserves destination; explicit Yes saves.
+            EmbroideryPlan mixed = new(20, 20,
+                [
+                    new EmbroideryShape(1, StitchKind.Tatami, "#FCEEE2",
+                        [new(-6, -6), new(6, -6), new(6, 6), new(-6, 6)], [], 0),
+                    new EmbroideryShape(2, StitchKind.Satin, "#B1E0F2",
+                        [new(8, 8), new(8.04f, 8), new(8.04f, 8.04f), new(8, 8.04f)], [], 90)
+                ],
+                [
+                    new RegionAdvice(1, StitchKind.Tatami, StitchKind.Tatami, "#FCEEE2", 1),
+                    new RegionAdvice(2, StitchKind.Satin, StitchKind.Satin, "#B1E0F2", 1)
+                ]);
+            ReviewedDrawing mixedReview = new(new PreviewRequest("mixed.svg", TargetSoftware.PeDesign, 20m, null, null, cotton), mixed);
+
+            PesPartialExportPrompt? mixedPrompt = null;
+            PesExportOutcome denied = await PesExportWorkflow.ExportToFileAsync(
+                engine, mixedReview, destination, overwrite: true,
+                p => { mixedPrompt = p; return false; }, cancel.Token);
+            Assert.NotNull(mixedPrompt);
+            Assert.Equal(DrawStage.Failed, denied.Update.Stage);
+            Assert.Equal(DrawIssue.PesPartialExportBlocked, denied.Update.Issue);
+            ExportDiagnostic omittedDiag = Assert.Single(mixedPrompt!.OmittedRegions);
+            Assert.Equal(2, omittedDiag.Region);
+            Assert.Equal("#B1E0F2", omittedDiag.Color);
+            Assert.Equal("no_fill_rows", omittedDiag.Reason);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(destination));
+
+            PesExportOutcome accepted = await PesExportWorkflow.ExportToFileAsync(
+                engine, mixedReview, destination, overwrite: true, _ => true, cancel.Token);
+            Assert.Equal(DrawStage.Completed, accepted.Update.Stage);
+            Assert.True(accepted.PartialExportConfirmed);
+            Assert.Single(accepted.Update.OmittedDiagnostics);
+            byte[] savedPes = await File.ReadAllBytesAsync(destination);
+            Assert.NotEqual(originalBytes, savedPes);
+            Assert.True(savedPes.Length > 100);
+        }
+        finally { temp.Delete(recursive: true); }
     }
 
     [DrawingPythonTheory]
@@ -367,6 +683,36 @@ public sealed class DrawingTests
         return new ReviewedDrawing(new PreviewRequest("approved.svg", software, 80.5m, null, null), plan);
     }
 
+    private static ReviewedDrawing MultiRegionReview()
+    {
+        EmbroideryPlan plan = new(25, 25,
+            [
+                new EmbroideryShape(1, StitchKind.Tatami, "#FCEEE2",
+                    [new(-8, -8), new(8, -8), new(8, 8), new(-8, 8)], [], 0),
+                new EmbroideryShape(21, StitchKind.Satin, "#B1E0F2",
+                    [new(9, 9), new(9.05f, 9), new(9.05f, 9.05f), new(9, 9.05f)], [], 90)
+            ],
+            [
+                new RegionAdvice(1, StitchKind.Tatami, StitchKind.Tatami, "#FCEEE2", 1),
+                new RegionAdvice(21, StitchKind.Satin, StitchKind.Satin, "#B1E0F2", 1)
+            ]);
+        return new ReviewedDrawing(new PreviewRequest("multi.svg", TargetSoftware.PeDesign, 25m, null, null), plan);
+    }
+
+    private sealed class FakePesEngine(Func<ReviewedDrawing, string, bool, DrawUpdate> handler) : IPesExportEngine
+    {
+        public List<bool> AllowPartialCalls { get; } = [];
+
+        public void Reset() => AllowPartialCalls.Clear();
+
+        public Task<DrawUpdate> ExportAsync(ReviewedDrawing review, string outputFile,
+            CancellationToken cancellationToken, bool allowPartialExport = false)
+        {
+            AllowPartialCalls.Add(allowPartialExport);
+            return Task.FromResult(handler(review, outputFile, allowPartialExport));
+        }
+    }
+
     private sealed class RecordingEngine : IDrawingEngine
     {
         public ReviewedDrawing? Sent { get; private set; }
@@ -382,6 +728,16 @@ public sealed class DrawingTests
     private sealed class Sink(Action<DrawUpdate> report) : IProgress<DrawUpdate>
     {
         public void Report(DrawUpdate update) => report(update);
+    }
+
+    private sealed class DrawingPythonFactAttribute : FactAttribute
+    {
+        public DrawingPythonFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_RUNNER"))
+                || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_PYTHON")))
+                Skip = "Set MAUTHEU_PHASE1_RUNNER and MAUTHEU_PHASE1_PYTHON to run real-runner PES diagnostic tests.";
+        }
     }
 
     private sealed class DrawingPythonTheoryAttribute : TheoryAttribute
