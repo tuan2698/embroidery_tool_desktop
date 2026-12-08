@@ -362,17 +362,21 @@ public sealed class DesktopShellViewModelTests
     [Fact]
     public async Task TransferPortRespectsPlatformGuardAndTransfersWhenSupported()
     {
-        // Unsupported (macOS) guard
-        var (macVm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("en", new NullDesktopTransferService());
+        // Real WindowsEmbroideryTransferAdapter on macOS returns IsSupported == false with zero Win32 load
+        var realAdapter = new MauTheu.Infrastructure.WindowsEmbroideryTransferAdapter();
+        var (macVm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("en", realAdapter);
         using var _mac = macVm;
         macVm.LoadDocumentForTesting(DesktopTestFixtures.CreateObjectDocument(), sourcePath: "/tmp/a.png");
-        Assert.False(macVm.IsTransferSupported);
-        Assert.False(macVm.CanTransfer);
-        await macVm.TransferToSoftwareAsync();
-        Assert.Contains("Windows", macVm.StatusMessage);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.False(macVm.IsTransferSupported);
+            Assert.False(macVm.CanTransfer);
+            await macVm.TransferToSoftwareAsync();
+            Assert.Contains("Windows", macVm.StatusMessage);
+        }
 
         // Supported (Windows) transfer port
-        DesktopTransferWindow targetWindow = new(0x1234, 42, "Design1 - Layout & Editing", @"C:\PE\Embedit.exe");
+        ExternalEmbroideryWindow targetWindow = new(0x1234, 42, "Design1 - Layout & Editing", @"C:\PE\Embedit.exe", TargetSoftware.PeDesign);
         var transfer = new FakeTransferService(isSupported: true, windows: [targetWindow]);
         var (winVm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("en", transfer);
         using var _win = winVm;
@@ -383,7 +387,74 @@ public sealed class DesktopShellViewModelTests
         await winVm.TransferToSoftwareAsync();
         Assert.Single(transfer.Imports);
         Assert.Equal(TargetSoftware.PeDesign, transfer.Imports[0].Target);
-        // Temporary PES staged file is cleaned up after transfer
         Assert.False(File.Exists(transfer.Imports[0].PesPath));
+    }
+
+    [Fact]
+    public void StitchPlayerIntegrationAdvancesStepsAndPausesAtIndustrialStop()
+    {
+        var (vm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("en");
+        using var _ = vm;
+
+        vm.LoadDocumentForTesting(DesktopTestFixtures.CreateIndustrialStitchDocument(SourceFormat.Dst));
+        Assert.True(vm.Canvas.HasPlaybackTimeline);
+        Assert.NotNull(vm.Canvas.Timeline);
+        Assert.NotNull(vm.Canvas.Player);
+        Assert.Equal(-1, vm.Canvas.PlaybackCommandCount);
+
+        // Reset to start and step forward
+        vm.ResetPlaybackCommand.Execute(null);
+        Assert.Equal(0, vm.Canvas.PlaybackCommandCount);
+        vm.StepPlaybackForwardCommand.Execute(null);
+        Assert.Equal(1, vm.Canvas.CurrentPlaybackStitch);
+
+        // Play until STOP command -> StitchPlayer automatically pauses at STOP
+        vm.TogglePlaybackCommand.Execute(null);
+        Assert.True(vm.Canvas.IsPlaying);
+        vm.Canvas.AdvancePlayback(TimeSpan.FromSeconds(1));
+        Assert.False(vm.Canvas.IsPlaying);
+        Assert.Equal(StitchCommand.Stop, vm.Canvas.Player!.Position.LastCommand);
+
+        // Step color advances into block 1
+        vm.StepPlaybackColorNextCommand.Execute(null);
+        Assert.Equal(1, vm.Canvas.Player.Position.BlockIndex);
+    }
+
+    [Fact]
+    public async Task GenerateStitchesUsesObjectStitchTapeServiceWithExplicitConsent()
+    {
+        var (vm, _, pes, _, dialogs, _) = DesktopTestFixtures.CreateTestRig("en");
+        using var _ = vm;
+
+        vm.LoadDocumentForTesting(DesktopTestFixtures.CreateObjectDocument());
+        pes.OnExport = async (review, outputFile, allowPartial, token) =>
+        {
+            if (!allowPartial)
+            {
+                return new DrawUpdate(DrawStage.Failed, Issue: DrawIssue.PesPartialExportBlocked)
+                {
+                    ExportDiagnostics =
+                    [
+                        new ExportDiagnostic(ExportDiagnostic.RegionOmittedCode, 2, "#DC2626", "SATIN", null, "no_fill_rows", "increase_size")
+                    ]
+                };
+            }
+            await File.WriteAllBytesAsync(outputFile, [0x23, 0x50, 0x45, 0x53], token);
+            return new DrawUpdate(DrawStage.Completed, Completed: review.Plan.Shapes.Count,
+                TatamiRowSpacingMm: review.TatamiRowSpacingMm);
+        };
+
+        // Decline -> no stitch document generated
+        dialogs.OnConfirm = (_, _, _) => Task.FromResult(false);
+        await vm.GenerateStitchesForSimulationAsync();
+        Assert.Null(vm.ActiveStitchDocument);
+        Assert.False(vm.Canvas.HasPlaybackTimeline);
+
+        // Approve -> ObjectStitchTapeService generates & validates tape and switches canvas to TrueView
+        dialogs.OnConfirm = (_, _, _) => Task.FromResult(true);
+        await vm.GenerateStitchesForSimulationAsync();
+        Assert.NotNull(vm.ActiveStitchDocument);
+        Assert.True(vm.Canvas.HasPlaybackTimeline);
+        Assert.Equal(Rendering.CanvasViewMode.TrueView, vm.Canvas.ViewMode);
     }
 }

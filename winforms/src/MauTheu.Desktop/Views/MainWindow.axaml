@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MauTheu.Desktop.ViewModels"
         xmlns:views="using:MauTheu.Desktop.Views"
-        xmlns:domain="using:MauTheu.Domain"
+        xmlns:controls="using:MauTheu.Desktop.Controls"
         x:Class="MauTheu.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Loc[AppTitle]}"
@@ -60,14 +60,9 @@
                   IsVisible="{Binding Capabilities.CanEditRegionParams}"
                   IsEnabled="{Binding CanGenerateSimulation}"
                   Command="{Binding GenerateStitchesForSimulationCommand}" />
-          <Button Name="ExportSvgButton"
-                  Content="{Binding Loc[ExportSvgOutlines]}"
-                  IsVisible="{Binding Capabilities.CanEditRegionParams}"
-                  IsEnabled="{Binding CanExportSvgOutline}"
-                  Command="{Binding ExportSvgOutlinesCommand}" />
           <Button Name="TransferButton"
                   Content="{Binding Loc[TransferToSoftware]}"
-                  IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                  IsVisible="{Binding ShowTransferButton}"
                   IsEnabled="{Binding CanTransfer}"
                   ToolTip.Tip="{Binding Loc[TransferWindowsOnly]}"
                   Command="{Binding TransferToSoftwareCommand}" />
@@ -78,7 +73,7 @@
         </StackPanel>
 
         <!-- Center Document Mode Badge -->
-        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="12,0">
           <Border Name="ModeBadgeObject"
                   IsVisible="{Binding Capabilities.IsObjectMode}"
                   Background="{DynamicResource BadgeObjectBgBrush}"
@@ -166,10 +161,9 @@
 
               <StackPanel Spacing="4">
                 <TextBlock Text="{Binding Loc[TargetSoftware]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                <ComboBox SelectedIndex="{Binding TargetSoftwareIndex}" HorizontalAlignment="Stretch">
-                  <ComboBoxItem Content="{Binding Loc[Wilcom]}" />
-                  <ComboBoxItem Content="{Binding Loc[PeDesign]}" />
-                </ComboBox>
+                <ComboBox ItemsSource="{Binding TargetSoftwareChoices}"
+                          SelectedIndex="{Binding TargetSoftwareIndex}"
+                          HorizontalAlignment="Stretch" />
               </StackPanel>
 
               <StackPanel Spacing="4">
@@ -194,12 +188,9 @@
                 <StackPanel Spacing="8" Margin="0,6,0,0">
                   <StackPanel Spacing="4">
                     <TextBlock Text="{Binding Loc[StitchType]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                    <ComboBox SelectedIndex="{Binding StitchOverrideIndex}" HorizontalAlignment="Stretch">
-                      <ComboBoxItem Content="{Binding Loc[Automatic]}" />
-                      <ComboBoxItem Content="{Binding Loc[Tatami]}" />
-                      <ComboBoxItem Content="{Binding Loc[Satin]}" />
-                      <ComboBoxItem Content="{Binding Loc[Run]}" />
-                    </ComboBox>
+                    <ComboBox ItemsSource="{Binding StitchOverrideChoices}"
+                              SelectedIndex="{Binding StitchOverrideIndex}"
+                              HorizontalAlignment="Stretch" />
                   </StackPanel>
                   <CheckBox Content="{Binding Loc[FixedDirection]}"
                             IsChecked="{Binding UseFixedAngle}"
@@ -297,10 +288,9 @@
                             IsVisible="{Binding Capabilities.TargetSupportsPesVersion}"
                             Spacing="4">
                   <TextBlock Text="{Binding Loc[PesVersionLabel]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                  <ComboBox SelectedIndex="{Binding SelectedPesVersionIndex}" HorizontalAlignment="Stretch">
-                    <ComboBoxItem Content="{Binding Loc[PesV6Label]}" />
-                    <ComboBoxItem Content="{Binding Loc[PesV1Label]}" />
-                  </ComboBox>
+                  <ComboBox ItemsSource="{Binding PesVersionChoices}"
+                            SelectedIndex="{Binding SelectedPesVersionIndex}"
+                            HorizontalAlignment="Stretch" />
                 </StackPanel>
 
                 <!-- Companion Color Sidecar (only when TargetCapabilities.SupportsCompanionColors) -->
@@ -308,11 +298,10 @@
                             IsVisible="{Binding Capabilities.TargetSupportsCompanionColors}"
                             Spacing="4">
                   <TextBlock Text="{Binding Loc[CompanionFileLabel]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                  <ComboBox SelectedIndex="{Binding SelectedCompanionIndex}" HorizontalAlignment="Stretch">
-                    <ComboBoxItem Content="{Binding Loc[CompanionNone]}" />
-                    <ComboBoxItem Content="{Binding Loc[CompanionEdr]}" />
-                    <ComboBoxItem Content="{Binding Loc[CompanionInf]}" />
-                  </ComboBox>
+                  <ComboBox Name="CompanionSidecarCombo"
+                            ItemsSource="{Binding CompanionChoices}"
+                            SelectedIndex="{Binding SelectedCompanionIndex}"
+                            HorizontalAlignment="Stretch" />
                 </StackPanel>
 
                 <!-- Palette quantization warning -->
@@ -333,10 +322,16 @@
                              Foreground="{DynamicResource ShellErrorTextBrush}" FontSize="11" TextWrapping="Wrap" />
                 </Border>
 
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Button Content="{Binding Loc[ExportAction]}" IsEnabled="{Binding CanExport}" Command="{Binding ExportCommand}" />
-                  <Button Content="{Binding Loc[ProductionSheetPdf]}" IsEnabled="{Binding CanExportProductionPdf}" Command="{Binding ExportProductionSheetCommand}" />
-                </StackPanel>
+                <WrapPanel Orientation="Horizontal">
+                  <Button Content="{Binding Loc[ExportAction]}" IsEnabled="{Binding CanExport}" Command="{Binding ExportCommand}" Margin="0,0,6,6" />
+                  <Button Name="ExportSvgButton"
+                          Content="{Binding Loc[ExportSvgOutlines]}"
+                          IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                          IsEnabled="{Binding CanExportSvgOutline}"
+                          Command="{Binding ExportSvgOutlinesCommand}"
+                          Margin="0,0,6,6" />
+                  <Button Content="{Binding Loc[ProductionSheetPdf]}" IsEnabled="{Binding CanExportProductionPdf}" Command="{Binding ExportProductionSheetCommand}" Margin="0,0,6,6" />
+                </WrapPanel>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -404,11 +399,23 @@
           </Border>
         </StackPanel>
 
-        <!-- Main Canvas Host (wired to EmbroideryCanvas on renderer integration) -->
+        <!-- Main Canvas Host (real SkiaSharp GPU EmbroideryCanvas) -->
         <Border Grid.Row="2" Name="CanvasHost" Margin="8" CornerRadius="8"
                 Background="{DynamicResource ShellCanvasBrush}"
                 BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" ClipToBounds="True">
           <Grid>
+            <controls:EmbroideryCanvas Name="CanvasControl"
+                                       IsVisible="{Binding HasDocument}"
+                                       Scene="{Binding Canvas.Scene}"
+                                       ViewMode="{Binding Canvas.ViewMode}"
+                                       SelectedRegionId="{Binding SelectedRegionId}"
+                                       Viewport="{Binding Canvas.Viewport, Mode=TwoWay}"
+                                       SplitPosition="{Binding Canvas.SplitPosition, Mode=TwoWay}"
+                                       ShowDirections="{Binding Canvas.ShowDirections}"
+                                       ShowGrid="{Binding Canvas.ShowGrid}"
+                                       ShowTravel="{Binding Canvas.ShowTravel}"
+                                       Hoop="{Binding Canvas.ActiveHoop}"
+                                       PlaybackCommandCount="{Binding Canvas.PlaybackCommandCount}" />
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8"
                         IsVisible="{Binding !HasDocument}">
               <TextBlock Text="{Binding Loc[EmptyCanvasHint]}"
@@ -416,7 +423,6 @@
                          FontSize="14" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
               <Button Content="{Binding Loc[OpenFile]}" Command="{Binding OpenDocumentCommand}" HorizontalAlignment="Center" />
             </StackPanel>
-            <ContentControl Name="CanvasSurfacePresenter" IsVisible="{Binding HasDocument}" />
           </Grid>
         </Border>
 
@@ -434,15 +440,17 @@
                   IsVisible="{Binding Canvas.HasPlaybackTimeline}">
               <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
                 <Button Content="{Binding Loc[SimulatorReset]}" Command="{Binding ResetPlaybackCommand}" />
+                <Button Content="«" Command="{Binding StepPlaybackColorPrevCommand}" ToolTip.Tip="Previous color block" />
                 <Button Content="{Binding Loc[SimulatorStepBack]}" Command="{Binding StepPlaybackBackwardCommand}" />
                 <Button Content="{Binding Loc[SimulatorPlay]}" IsVisible="{Binding !Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" Classes="Primary" />
                 <Button Content="{Binding Loc[SimulatorPause]}" IsVisible="{Binding Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" />
                 <Button Content="{Binding Loc[SimulatorStepForward]}" Command="{Binding StepPlaybackForwardCommand}" />
+                <Button Content="»" Command="{Binding StepPlaybackColorNextCommand}" ToolTip.Tip="Next color block" />
               </StackPanel>
               <Slider Grid.Column="1"
                       Minimum="0"
                       Maximum="{Binding Canvas.TotalPlaybackCommands}"
-                      Value="{Binding Canvas.PlaybackCommandCount}"
+                      Value="{Binding Canvas.PlaybackSliderValue, Mode=TwoWay}"
                       VerticalAlignment="Center" />
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Canvas.CurrentPlaybackStitch, StringFormat='{}{0:N0}'}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
@@ -590,20 +598,16 @@
 
                       <StackPanel Spacing="4">
                         <TextBlock Text="{Binding Loc[RegionUnderlay]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                        <ComboBox SelectedIndex="{Binding RegionInspector.UnderlayIndex}" HorizontalAlignment="Stretch">
-                          <ComboBoxItem Content="{Binding Loc[RegionUnderlayAuto]}" />
-                          <ComboBoxItem Content="{Binding Loc[RegionUnderlayOn]}" />
-                          <ComboBoxItem Content="{Binding Loc[RegionUnderlayOff]}" />
-                        </ComboBox>
+                        <ComboBox ItemsSource="{Binding RegionInspector.UnderlayChoices}"
+                                  SelectedIndex="{Binding RegionInspector.UnderlayIndex}"
+                                  HorizontalAlignment="Stretch" />
                       </StackPanel>
 
                       <StackPanel Spacing="4">
                         <TextBlock Text="{Binding Loc[RegionProgression]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                        <ComboBox SelectedIndex="{Binding RegionInspector.ProgressionIndex}" HorizontalAlignment="Stretch">
-                          <ComboBoxItem Content="{Binding Loc[FillAutomatic]}" />
-                          <ComboBoxItem Content="{Binding Loc[FillLeftToRight]}" />
-                          <ComboBoxItem Content="{Binding Loc[FillTopToBottom]}" />
-                        </ComboBox>
+                        <ComboBox ItemsSource="{Binding RegionInspector.ProgressionChoices}"
+                                  SelectedIndex="{Binding RegionInspector.ProgressionIndex}"
+                                  HorizontalAlignment="Stretch" />
                       </StackPanel>
 
                       <CheckBox Content="{Binding Loc[RegionCustomAngle]}"

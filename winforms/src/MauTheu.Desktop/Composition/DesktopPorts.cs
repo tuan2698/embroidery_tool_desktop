@@ -1,29 +1,14 @@
-using System.Globalization;
 using MauTheu.Application;
 using MauTheu.Domain;
 using MauTheu.Infrastructure;
 
 namespace MauTheu.Desktop.Composition;
 
-public sealed record DesktopTransferWindow(nint Handle, int ProcessId, string Title, string Executable);
-
-/// <summary>
-/// Cross-platform transfer port for sending a staged PES file to PE-DESIGN / Wilcom on Windows.
-/// Keeps MauTheu.Desktop free of Win32 P/Invoke on macOS and allows unit/headless testing.
-/// </summary>
-public interface IDesktopTransferService
-{
-    bool IsSupported { get; }
-    IReadOnlyList<DesktopTransferWindow> FindWindows(TargetSoftware target);
-    Task<DrawIssue> ImportAsync(DesktopTransferWindow destination, TargetSoftware target, string pesFile,
-        CancellationToken cancellationToken);
-}
-
-public sealed class NullDesktopTransferService : IDesktopTransferService
+public sealed class NullExternalEmbroideryTransfer : IExternalEmbroideryTransfer
 {
     public bool IsSupported => false;
-    public IReadOnlyList<DesktopTransferWindow> FindWindows(TargetSoftware target) => [];
-    public Task<DrawIssue> ImportAsync(DesktopTransferWindow destination, TargetSoftware target, string pesFile,
+    public IReadOnlyList<ExternalEmbroideryWindow> FindWindows(TargetSoftware target) => [];
+    public Task<DrawIssue> ImportAsync(ExternalEmbroideryWindow destination, TargetSoftware target, string pesPath,
         CancellationToken cancellationToken) => Task.FromResult(DrawIssue.WindowsRequired);
 }
 
@@ -37,7 +22,7 @@ public interface IDesktopDialogService
     Task<bool> ConfirmAsync(string title, string message, CancellationToken cancellationToken);
     Task ShowMessageAsync(string title, string message, CancellationToken cancellationToken);
     Task<string?> PromptColorHexAsync(string title, string currentHex, CancellationToken cancellationToken);
-    Task<DesktopTransferWindow?> PickTransferWindowAsync(string title, IReadOnlyList<DesktopTransferWindow> windows,
+    Task<ExternalEmbroideryWindow?> PickTransferWindowAsync(string title, IReadOnlyList<ExternalEmbroideryWindow> windows,
         CancellationToken cancellationToken);
 }
 
@@ -48,11 +33,13 @@ public interface IDesktopThemeService
 }
 
 /// <summary>
-/// Composition root wiring Domain/Application/Infrastructure into MauTheu.Desktop via constructor DI.
+/// Composition root wiring Domain/Application/Infrastructure (including PersistentPythonWorker,
+/// ObjectStitchTapeService, and WindowsEmbroideryTransferAdapter) into MauTheu.Desktop via constructor DI.
 /// </summary>
 public sealed class DesktopServices : IDisposable
 {
     private readonly List<IDisposable> ownedDisposables = [];
+    private readonly Func<CancellationToken, Task>? warmUpAsync;
 
     public DesktopServices(
         PreviewService previewService,
@@ -60,8 +47,10 @@ public sealed class DesktopServices : IDisposable
         IPesExportEngine pesExportEngine,
         EmbroideryDocumentService documentService,
         IEmbroideryFileCodec embroideryCodec,
+        IObjectStitchTapeService? objectStitchTapeService = null,
         LanguagePreference? languagePreference = null,
-        IDesktopTransferService? transferService = null,
+        IExternalEmbroideryTransfer? transferService = null,
+        Func<CancellationToken, Task>? warmUpAsync = null,
         IEnumerable<IDisposable>? disposables = null)
     {
         PreviewService = previewService;
@@ -69,8 +58,10 @@ public sealed class DesktopServices : IDisposable
         PesExportEngine = pesExportEngine;
         DocumentService = documentService;
         EmbroideryCodec = embroideryCodec;
+        ObjectStitchTapeService = objectStitchTapeService ?? new ObjectStitchTapeService(pesExportEngine, embroideryCodec);
         LanguagePreference = languagePreference;
-        TransferService = transferService ?? new NullDesktopTransferService();
+        TransferService = transferService ?? new NullExternalEmbroideryTransfer();
+        this.warmUpAsync = warmUpAsync;
         if (disposables is not null)
             ownedDisposables.AddRange(disposables);
     }
@@ -80,11 +71,15 @@ public sealed class DesktopServices : IDisposable
     public IPesExportEngine PesExportEngine { get; }
     public EmbroideryDocumentService DocumentService { get; }
     public IEmbroideryFileCodec EmbroideryCodec { get; }
+    public IObjectStitchTapeService ObjectStitchTapeService { get; }
     public LanguagePreference? LanguagePreference { get; }
-    public IDesktopTransferService TransferService { get; }
+    public IExternalEmbroideryTransfer TransferService { get; }
+
+    public Task WarmUpAsync(CancellationToken cancellationToken = default) =>
+        warmUpAsync is not null ? warmUpAsync(cancellationToken) : Task.CompletedTask;
 
     public static DesktopServices CreateDefault(string? runnerDirectory = null, string? pythonExecutable = null,
-        string? userDataDirectory = null, IDesktopTransferService? transferService = null)
+        string? userDataDirectory = null, IExternalEmbroideryTransfer? transferService = null)
     {
         string userData = userDataDirectory
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MauTheu");
@@ -92,20 +87,19 @@ public sealed class DesktopServices : IDisposable
         string? python = ResolvePythonExecutable(runner, pythonExecutable);
 
         var languagePreference = new LanguagePreference(Path.Combine(userData, "language.txt"));
-        PythonPreviewEngine previewEngine = new(runner);
-        PythonDrawingEngine drawingEngine = new(runner);
-        var codec = new PythonEmbroideryCodec(runner, python);
-        var projectStore = new ZipEmbroideryProjectStore();
-        var documentService = new EmbroideryDocumentService(codec, projectStore);
+        var runtime = new DesktopRuntimeServices(runner, python);
 
         return new DesktopServices(
-            new PreviewService(previewEngine),
-            previewEngine,
-            drawingEngine,
-            documentService,
-            codec,
+            runtime.PreviewService,
+            runtime.ArtworkPreviewEngine,
+            runtime.PesExportEngine,
+            runtime.DocumentService,
+            runtime.EmbroideryCodec,
+            runtime.ObjectStitchTapeService,
             languagePreference,
-            transferService);
+            transferService ?? runtime.ExternalTransfer,
+            runtime.WarmUpAsync,
+            [runtime]);
     }
 
     internal static string ResolveRunnerDirectory(string? explicitDirectory)
@@ -113,7 +107,8 @@ public sealed class DesktopServices : IDisposable
         if (!string.IsNullOrWhiteSpace(explicitDirectory))
             return Path.GetFullPath(explicitDirectory);
 
-        string? envRunner = Environment.GetEnvironmentVariable("MAUTHEU_RUNNER_DIR");
+        string? envRunner = Environment.GetEnvironmentVariable("MAUTHEU_RUNNER_DIR")
+            ?? Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_RUNNER");
         if (!string.IsNullOrWhiteSpace(envRunner) && File.Exists(Path.Combine(envRunner, "ve_theu.py")))
             return Path.GetFullPath(envRunner);
 
@@ -121,7 +116,6 @@ public sealed class DesktopServices : IDisposable
         if (File.Exists(Path.Combine(bundled, "ve_theu.py")))
             return bundled;
 
-        // Development checkout fallback: walk up from bin/Debug/net10.0 to repository root containing ve_theu.py.
         DirectoryInfo? probe = new(AppContext.BaseDirectory);
         while (probe is not null)
         {
@@ -138,7 +132,8 @@ public sealed class DesktopServices : IDisposable
         if (!string.IsNullOrWhiteSpace(explicitExecutable))
             return explicitExecutable;
 
-        string? envPython = Environment.GetEnvironmentVariable("MAUTHEU_PYTHON");
+        string? envPython = Environment.GetEnvironmentVariable("MAUTHEU_PYTHON")
+            ?? Environment.GetEnvironmentVariable("MAUTHEU_PHASE1_PYTHON");
         if (!string.IsNullOrWhiteSpace(envPython) && File.Exists(envPython))
             return envPython;
 

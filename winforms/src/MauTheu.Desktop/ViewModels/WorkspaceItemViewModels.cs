@@ -1,16 +1,22 @@
 using System.Collections.ObjectModel;
+using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MauTheu.Application;
 using MauTheu.Desktop.Localization;
+using MauTheu.Desktop.Playback;
+using MauTheu.Desktop.Rendering;
 using MauTheu.Domain;
 
 namespace MauTheu.Desktop.ViewModels;
 
-public enum ShellCanvasViewMode { Source, Vector, TrueView, Split }
-
 public sealed partial class CanvasStateViewModel : ObservableObject
 {
-    [ObservableProperty] private ShellCanvasViewMode viewMode = ShellCanvasViewMode.Vector;
+    private bool syncingViewport;
+    private bool syncingSlider;
+
+    [ObservableProperty] private CanvasScene scene = CanvasScene.Create();
+    [ObservableProperty] private CanvasViewMode viewMode = CanvasViewMode.Vector;
+    [ObservableProperty] private CanvasViewport viewport = CanvasViewport.Fit;
     [ObservableProperty] private double zoom = 1.0;
     [ObservableProperty] private double panX;
     [ObservableProperty] private double panY;
@@ -18,8 +24,10 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     [ObservableProperty] private bool showDirections = true;
     [ObservableProperty] private bool showGrid;
     [ObservableProperty] private bool showTravel;
+    [ObservableProperty] private EmbroideryHoop? activeHoop;
     [ObservableProperty] private bool isHideRegionToolActive;
     [ObservableProperty] private int playbackCommandCount = -1;
+    [ObservableProperty] private int playbackSliderValue;
     [ObservableProperty] private int totalPlaybackCommands;
     [ObservableProperty] private int totalPlaybackStitches;
     [ObservableProperty] private int currentPlaybackStitch;
@@ -27,14 +35,17 @@ public sealed partial class CanvasStateViewModel : ObservableObject
     [ObservableProperty] private double stitchesPerMinute = 750.0;
     [ObservableProperty] private int sceneVersion;
 
-    public bool IsSourceMode => ViewMode == ShellCanvasViewMode.Source;
-    public bool IsVectorMode => ViewMode == ShellCanvasViewMode.Vector;
-    public bool IsTrueViewMode => ViewMode == ShellCanvasViewMode.TrueView;
-    public bool IsSplitMode => ViewMode == ShellCanvasViewMode.Split;
-    public string ZoomLabel => $"{Math.Round(Zoom * 100):0}%";
-    public bool HasPlaybackTimeline => TotalPlaybackCommands > 0;
+    public StitchTimeline? Timeline { get; private set; }
+    public StitchPlayer? Player { get; private set; }
 
-    partial void OnViewModeChanged(ShellCanvasViewMode value)
+    public bool IsSourceMode => ViewMode == CanvasViewMode.Source;
+    public bool IsVectorMode => ViewMode == CanvasViewMode.Vector;
+    public bool IsTrueViewMode => ViewMode == CanvasViewMode.TrueView;
+    public bool IsSplitMode => ViewMode == CanvasViewMode.Split;
+    public string ZoomLabel => $"{Math.Round(Viewport.Zoom * 100):0}%";
+    public bool HasPlaybackTimeline => Timeline is { CommandCount: > 0 };
+
+    partial void OnViewModeChanged(CanvasViewMode value)
     {
         OnPropertyChanged(nameof(IsSourceMode));
         OnPropertyChanged(nameof(IsVectorMode));
@@ -42,47 +53,179 @@ public sealed partial class CanvasStateViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSplitMode));
     }
 
+    partial void OnViewportChanged(CanvasViewport value)
+    {
+        if (syncingViewport) return;
+        syncingViewport = true;
+        try
+        {
+            Zoom = value.Zoom;
+            PanX = value.Pan.X;
+            PanY = value.Pan.Y;
+            OnPropertyChanged(nameof(ZoomLabel));
+        }
+        finally { syncingViewport = false; }
+    }
+
     partial void OnZoomChanged(double value)
     {
-        double clamped = Math.Clamp(value, 0.1, 20.0);
+        double clamped = Math.Clamp(value, 0.25, 20.0);
         if (Math.Abs(clamped - value) > 1e-9)
         {
             Zoom = clamped;
             return;
         }
+        if (!syncingViewport)
+        {
+            syncingViewport = true;
+            try { Viewport = new CanvasViewport(clamped, new Vector(PanX, PanY)); }
+            finally { syncingViewport = false; }
+        }
         OnPropertyChanged(nameof(ZoomLabel));
+    }
+
+    partial void OnPanXChanged(double value)
+    {
+        if (syncingViewport) return;
+        syncingViewport = true;
+        try { Viewport = new CanvasViewport(Zoom, new Vector(value, PanY)); }
+        finally { syncingViewport = false; }
+    }
+
+    partial void OnPanYChanged(double value)
+    {
+        if (syncingViewport) return;
+        syncingViewport = true;
+        try { Viewport = new CanvasViewport(Zoom, new Vector(PanX, value)); }
+        finally { syncingViewport = false; }
     }
 
     partial void OnSplitPositionChanged(double value)
     {
-        double clamped = Math.Clamp(value, 0.0, 1.0);
+        double clamped = double.IsFinite(value) ? Math.Clamp(value, 0.0, 1.0) : 0.5;
         if (Math.Abs(clamped - value) > 1e-9)
             SplitPosition = clamped;
     }
 
-    partial void OnTotalPlaybackCommandsChanged(int value)
+    partial void OnStitchesPerMinuteChanged(double value)
     {
+        if (Player is not null && double.IsFinite(value) && value > 0)
+            Player.StitchesPerMinute = value;
+    }
+
+    partial void OnPlaybackSliderValueChanged(int value)
+    {
+        if (syncingSlider || Player is null) return;
+        Player.SeekCommandCount(value);
+        SyncFromPlayer();
+    }
+
+    public void UpdateScene(EmbroideryPlan? plan, ArtworkPreview? artwork, IEnumerable<int>? hiddenRegionIds, float? sourceWidthMm)
+    {
+        Scene = CanvasScene.Create(plan, artwork, Timeline, hiddenRegionIds, sourceWidthMm);
+        SceneVersion++;
+    }
+
+    public void ZoomBy(double factor) => Zoom = Math.Clamp(Viewport.Zoom * factor, 0.25, 20.0);
+
+    public void ResetViewport() => Viewport = CanvasViewport.Fit;
+
+    public void ConfigureTimeline(EmbroideryDocument? document)
+    {
+        if (document is null || document.Blocks.Count == 0)
+        {
+            Timeline = null;
+            Player = null;
+            TotalPlaybackCommands = 0;
+            TotalPlaybackStitches = 0;
+            CurrentPlaybackStitch = 0;
+            PlaybackCommandCount = -1;
+            syncingSlider = true;
+            PlaybackSliderValue = 0;
+            syncingSlider = false;
+            IsPlaying = false;
+            OnPropertyChanged(nameof(HasPlaybackTimeline));
+            return;
+        }
+
+        Timeline = new StitchTimeline(document);
+        Player = new StitchPlayer(Timeline) { StitchesPerMinute = Math.Clamp(StitchesPerMinute, 60.0, 6000.0) };
+        Player.SeekCommandCount(Timeline.CommandCount);
+        TotalPlaybackCommands = Timeline.CommandCount;
+        TotalPlaybackStitches = Timeline.StitchCount;
+        SyncFromPlayer();
         OnPropertyChanged(nameof(HasPlaybackTimeline));
     }
 
-    public void BumpScene() => SceneVersion++;
-
-    public void ZoomBy(double factor) => Zoom = Math.Clamp(Zoom * factor, 0.1, 20.0);
-
-    public void ResetViewport()
+    public void TogglePlayback()
     {
-        Zoom = 1.0;
-        PanX = 0.0;
-        PanY = 0.0;
+        if (Player is null || Timeline is null) return;
+        if (Player.IsPlaying)
+        {
+            Player.Pause();
+        }
+        else
+        {
+            if (Player.Position.CommandCount >= Timeline.CommandCount)
+                Player.SeekCommandCount(0);
+            Player.Play();
+        }
+        SyncFromPlayer();
     }
 
-    public void ConfigureTimeline(int totalCommands, int totalStitches)
+    public void ResetPlayback()
     {
-        TotalPlaybackCommands = Math.Max(0, totalCommands);
-        TotalPlaybackStitches = Math.Max(0, totalStitches);
-        PlaybackCommandCount = totalCommands > 0 ? totalCommands : -1;
-        CurrentPlaybackStitch = totalStitches;
-        IsPlaying = false;
+        if (Player is null) return;
+        Player.SeekCommandCount(0);
+        SyncFromPlayer();
+    }
+
+    public void StepForward()
+    {
+        if (Player is null) return;
+        Player.StepForward();
+        SyncFromPlayer();
+    }
+
+    public void StepBackward()
+    {
+        if (Player is null) return;
+        Player.StepBackward();
+        SyncFromPlayer();
+    }
+
+    public void StepColor(int direction)
+    {
+        if (Player is null) return;
+        Player.StepColor(direction);
+        SyncFromPlayer();
+    }
+
+    public bool AdvancePlayback(TimeSpan elapsed)
+    {
+        if (Player is null || !Player.IsPlaying)
+        {
+            if (IsPlaying) IsPlaying = false;
+            return false;
+        }
+        bool advanced = Player.Advance(elapsed);
+        SyncFromPlayer();
+        return advanced;
+    }
+
+    private void SyncFromPlayer()
+    {
+        if (Player is null || Timeline is null) return;
+        PlaybackPosition pos = Player.Position;
+        IsPlaying = Player.IsPlaying;
+        CurrentPlaybackStitch = pos.StitchCount;
+        // Renderer contract: -1 renders complete tape; otherwise Position.CommandCount.
+        PlaybackCommandCount = pos.CommandCount >= Timeline.CommandCount && !Player.IsPlaying
+            ? -1
+            : pos.CommandCount;
+        syncingSlider = true;
+        PlaybackSliderValue = pos.CommandCount;
+        syncingSlider = false;
     }
 }
 
@@ -146,6 +289,7 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
     {
         this.loc = loc;
         AvailableStitches = [];
+        RefreshChoiceLists();
     }
 
     [ObservableProperty] private bool hasRegion;
@@ -169,8 +313,27 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
     [ObservableProperty] private bool canEditAngle = true;
 
     public ObservableCollection<StitchKindOption> AvailableStitches { get; }
+    public ObservableCollection<string> UnderlayChoices { get; } = [];
+    public ObservableCollection<string> ProgressionChoices { get; } = [];
 
     public string SpacingLabel => IsFillStitch ? loc["RegionSpacing"] : loc["RegionRunLength"];
+
+    public void RefreshChoiceLists()
+    {
+        int prevUnderlay = UnderlayIndex;
+        UnderlayChoices.Clear();
+        UnderlayChoices.Add(loc["RegionUnderlayAuto"]);
+        UnderlayChoices.Add(loc["RegionUnderlayOn"]);
+        UnderlayChoices.Add(loc["RegionUnderlayOff"]);
+        UnderlayIndex = Math.Clamp(prevUnderlay, 0, UnderlayChoices.Count - 1);
+
+        int prevProg = ProgressionIndex;
+        ProgressionChoices.Clear();
+        ProgressionChoices.Add(loc["FillAutomatic"]);
+        ProgressionChoices.Add(loc["FillLeftToRight"]);
+        ProgressionChoices.Add(loc["FillTopToBottom"]);
+        ProgressionIndex = Math.Clamp(prevProg, 0, ProgressionChoices.Count - 1);
+    }
 
     public void Load(RegionAdvice? region, EmbroideryPlan? plan, FabricPreset? fabric, TargetSoftware target)
     {
@@ -305,6 +468,7 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
 
     public void RefreshLocalization()
     {
+        RefreshChoiceLists();
         if (currentRegion is not null)
         {
             HeaderText = $"{loc.Format("RegionLabel", currentRegion.Region)} · {currentRegion.ThreadColor}";

@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using MauTheu.Application;
 using MauTheu.Desktop.Composition;
 using MauTheu.Desktop.Localization;
 
@@ -131,15 +132,15 @@ public sealed class AvaloniaDialogService(Func<Window?> ownerProvider, Localizat
         });
     }
 
-    public async Task<DesktopTransferWindow?> PickTransferWindowAsync(string title,
-        IReadOnlyList<DesktopTransferWindow> windows, CancellationToken cancellationToken)
+    public async Task<ExternalEmbroideryWindow?> PickTransferWindowAsync(string title,
+        IReadOnlyList<ExternalEmbroideryWindow> windows, CancellationToken cancellationToken)
     {
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             Window? owner = ownerProvider();
             if (owner is null || !owner.IsVisible) return null;
 
-            DesktopTransferWindow? chosen = null;
+            ExternalEmbroideryWindow? chosen = null;
             Window dialog = CreateModalWindow(title, 480, 280);
             ListBox list = new()
             {

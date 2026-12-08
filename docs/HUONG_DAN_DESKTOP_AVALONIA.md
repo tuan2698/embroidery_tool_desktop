@@ -45,16 +45,22 @@ dotnet publish winforms/src/MauTheu.Desktop/MauTheu.Desktop.csproj \
 ## 4. Chạy bộ kiểm thử tự động (Track 1)
 
 ```sh
-# 1. Toàn bộ unit & Avalonia headless UI tests cho Desktop Shell
-dotnet test winforms/tests/MauTheu.Desktop.Tests/MauTheu.Desktop.Tests.csproj --nologo
-
-# 2. Toàn bộ test .NET lõi + tích hợp Python thật (truyền Python .venv để không bỏ qua test tích hợp)
+# 1. Toàn bộ solution .NET (MauTheu.Tests + MauTheu.Desktop.Tests + DesktopRender.Tests) với Python runner thật
 MAUTHEU_PHASE1_RUNNER="$(pwd)" MAUTHEU_PHASE1_PYTHON="$(pwd)/.venv/bin/python" \
-  dotnet test winforms/tests/MauTheu.Tests/MauTheu.Tests.csproj --nologo
+  dotnet test winforms/MauTheu.slnx --nologo
 
-# 3. Bộ test Python (Stitch Engine, SVG Vector-First, đa định dạng codec, packaging)
+# 2. Kiểm tra locked-mode NuGet restore
+dotnet restore winforms/src/MauTheu.Desktop/MauTheu.Desktop.csproj --locked-mode --nologo
+dotnet restore winforms/tests/MauTheu.Desktop.Tests/MauTheu.Desktop.Tests.csproj --locked-mode --nologo
+
+# 3. Bộ test Python (Stitch Engine, SVG Vector-First, đa định dạng codec, persistent worker, packaging)
 .venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
 .venv/bin/python -m unittest discover -s winforms/tests -p "test_*.py" -v
+
+# 4. Đo GPU Metal trên macOS (>30.000 mũi, pan/zoom + playback) và GUI smoke capture
+dotnet run -c Release --project winforms/tests/DesktopRender.Tests/DesktopRender.Tests.csproj -- --gpu-probe
+MAUTHEU_RUNNER_DIR="$(pwd)" MAUTHEU_PYTHON="$(pwd)/.venv/bin/python" \
+  dotnet run -c Release --project winforms/src/MauTheu.Desktop/MauTheu.Desktop.csproj -- --gui-proof /tmp/mautheu-phase-d-gui-proof
 ```
 
 ---

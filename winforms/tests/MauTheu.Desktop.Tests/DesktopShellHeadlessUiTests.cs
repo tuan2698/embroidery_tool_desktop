@@ -87,12 +87,18 @@ public sealed class DesktopShellHeadlessUiTests
         vm.ToggleLanguageCommand.Execute(null);
         Assert.Equal("VI", vm.Loc.LanguageCode);
         Assert.Contains("Phần mềm Thêu", window.Title);
+        Assert.Equal("Không xuất kèm", vm.CompanionChoices[0]);
 
         // Session state intact
         Assert.Equal(docId, vm.DocumentId);
         Assert.Equal(2, vm.SelectedRegionId);
         Assert.Equal(1.75, vm.Canvas.Zoom);
         Assert.Contains(1, vm.HiddenRegionIds);
+
+        // Toggle back VI -> EN and verify ComboBox choice labels refresh cleanly
+        vm.ToggleLanguageCommand.Execute(null);
+        Assert.Equal("EN", vm.Loc.LanguageCode);
+        Assert.Equal("None", vm.CompanionChoices[0]);
 
         // Restore Light theme for subsequent tests
         vm.ToggleThemeCommand.Execute(null);
@@ -116,6 +122,8 @@ public sealed class DesktopShellHeadlessUiTests
 
         Assert.False(showAllBtn.IsVisible);
         Assert.False(undoBtn.IsEnabled);
+        Assert.NotNull(window.Canvas.Scene);
+        Assert.Equal(2, window.Canvas.Scene!.Shapes.Length);
 
         hideTool.IsChecked = true;
         Assert.True(vm.Canvas.IsHideRegionToolActive);
@@ -124,10 +132,47 @@ public sealed class DesktopShellHeadlessUiTests
         Assert.True(showAllBtn.IsVisible);
         Assert.True(undoBtn.IsEnabled);
         Assert.Single(vm.EffectivePlan!.Regions);
+        Assert.Single(window.Canvas.Scene!.Shapes);
 
         vm.UndoCommand.Execute(null);
         Assert.False(showAllBtn.IsVisible);
         Assert.Equal(2, vm.EffectivePlan!.Regions.Count);
+        Assert.Equal(2, window.Canvas.Scene!.Shapes.Length);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void IntegratedEmbroideryCanvasBindsAllFourModesViewportAndPlayback()
+    {
+        var (vm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("en");
+        using var _ = vm;
+        var window = new MainWindow(vm);
+        window.Show();
+
+        vm.LoadDocumentForTesting(DesktopTestFixtures.CreateColoredStitchDocument(SourceFormat.Pes));
+        Assert.NotNull(window.Canvas.Scene);
+        Assert.NotNull(window.Canvas.Scene!.Timeline);
+        Assert.Equal(Rendering.CanvasViewMode.TrueView, window.Canvas.ViewMode);
+
+        // Switch across all 4 modes preserving Viewport zoom/pan
+        vm.Canvas.Zoom = 2.25;
+        vm.Canvas.PanX = 18;
+        vm.Canvas.PanY = -12;
+        foreach (Rendering.CanvasViewMode mode in Enum.GetValues<Rendering.CanvasViewMode>())
+        {
+            vm.Canvas.ViewMode = mode;
+            Assert.Equal(mode, window.Canvas.ViewMode);
+            Assert.Equal(2.25, window.Canvas.Viewport.Zoom, precision: 3);
+            Assert.Equal(18, window.Canvas.Viewport.Pan.X, precision: 3);
+            Assert.Equal(-12, window.Canvas.Viewport.Pan.Y, precision: 3);
+        }
+
+        // Playback scrubber syncs directly to EmbroideryCanvas.PlaybackCommandCount
+        vm.ResetPlaybackCommand.Execute(null);
+        Assert.Equal(0, window.Canvas.PlaybackCommandCount);
+        vm.StepPlaybackForwardCommand.Execute(null);
+        Assert.True(window.Canvas.PlaybackCommandCount > 0);
 
         window.Close();
     }

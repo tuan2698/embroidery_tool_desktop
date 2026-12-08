@@ -119,8 +119,8 @@ internal sealed class FakeDialogService : IDesktopDialogService
     public Task<string?> PromptColorHexAsync(string title, string currentHex, CancellationToken cancellationToken) =>
         Task.FromResult(NextColorHex);
 
-    public Task<DesktopTransferWindow?> PickTransferWindowAsync(string title,
-        IReadOnlyList<DesktopTransferWindow> windows, CancellationToken cancellationToken) =>
+    public Task<ExternalEmbroideryWindow?> PickTransferWindowAsync(string title,
+        IReadOnlyList<ExternalEmbroideryWindow> windows, CancellationToken cancellationToken) =>
         Task.FromResult(windows.FirstOrDefault());
 }
 
@@ -130,12 +130,12 @@ internal sealed class FakeThemeService : IDesktopThemeService
     public void SetDarkTheme(bool isDark) => IsDarkTheme = isDark;
 }
 
-internal sealed class FakeTransferService(bool isSupported, IReadOnlyList<DesktopTransferWindow>? windows = null) : IDesktopTransferService
+internal sealed class FakeTransferService(bool isSupported, IReadOnlyList<ExternalEmbroideryWindow>? windows = null) : IExternalEmbroideryTransfer
 {
-    public List<(DesktopTransferWindow Window, TargetSoftware Target, string PesPath)> Imports { get; } = [];
+    public List<(ExternalEmbroideryWindow Window, TargetSoftware Target, string PesPath)> Imports { get; } = [];
     public bool IsSupported { get; } = isSupported;
-    public IReadOnlyList<DesktopTransferWindow> FindWindows(TargetSoftware target) => windows ?? [];
-    public Task<DrawIssue> ImportAsync(DesktopTransferWindow destination, TargetSoftware target, string pesFile, CancellationToken cancellationToken)
+    public IReadOnlyList<ExternalEmbroideryWindow> FindWindows(TargetSoftware target) => windows ?? [];
+    public Task<DrawIssue> ImportAsync(ExternalEmbroideryWindow destination, TargetSoftware target, string pesFile, CancellationToken cancellationToken)
     {
         Imports.Add((destination, target, pesFile));
         return Task.FromResult(File.Exists(pesFile) ? DrawIssue.None : DrawIssue.PesUnavailable);
@@ -225,14 +225,15 @@ internal static class DesktopTestFixtures
     }
 
     public static (MainWindowViewModel Vm, FakePreviewEngine Preview, FakePesExportEngine Pes, FakeEmbroideryCodec Codec, FakeDialogService Dialogs, FakeThemeService Theme)
-        CreateTestRig(string initialLanguage = "en", IDesktopTransferService? transfer = null)
+        CreateTestRig(string initialLanguage = "en", IExternalEmbroideryTransfer? transfer = null)
     {
         var preview = new FakePreviewEngine();
         var pes = new FakePesExportEngine();
         var codec = new FakeEmbroideryCodec();
         var store = new ZipEmbroideryProjectStore();
         var docService = new EmbroideryDocumentService(codec, store);
-        var services = new DesktopServices(new PreviewService(preview), preview, pes, docService, codec, null, transfer);
+        var tapeService = new ObjectStitchTapeService(pes, codec);
+        var services = new DesktopServices(new PreviewService(preview), preview, pes, docService, codec, tapeService, null, transfer);
         var loc = new LocalizationService(preference: null, initialLanguage: initialLanguage);
         var dialogs = new FakeDialogService();
         var theme = new FakeThemeService();
