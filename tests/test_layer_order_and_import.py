@@ -306,6 +306,12 @@ class LayerOrderAndImportTests(unittest.TestCase):
         self.assertGreater(int(decoded[-6, 6, 0]), 140)
         preview = source_preview(jpeg_as_png)
         self.assertEqual(set(preview), {"png", "frame"})
+        canonical_jpeg = jpeg_as_png.with_suffix(".jpg")
+        canonical_jpeg.write_bytes(jpeg_as_png.read_bytes())
+        with patch("native_shapes.smooth_fill_seams", side_effect=AssertionError("JPEG used PNG seam smoothing")):
+            aliased_shapes, _ = create_shapes(_options(jpeg_as_png, 40), self.model)
+            canonical_shapes, _ = create_shapes(_options(canonical_jpeg, 40), self.model)
+        self.assertEqual(canonical_shapes, aliased_shapes)
 
         # 3. Malformed JPEG-as-PNG, bad PNG, unrelated WEBP-as-PNG, oversize, and unsupported suffix all fail cleanly.
         truncated_jpg_png = self.root / "truncated.png"

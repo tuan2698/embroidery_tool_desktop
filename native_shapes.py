@@ -362,6 +362,20 @@ def satin_rails(path, scale, field, radius, *, occupied=None, offset=(0, 0), bou
     return _shorten_crowded_stitches(stitches, scale)
 
 
+def _satin_route_covers_interior(mask, route, scale):
+    """Reject a rail route that leaves a substantial pocket inside its outline."""
+    depth_mm = cv2.distanceTransform(np.pad(mask, 1), cv2.DIST_L2, 5)[1:-1, 1:-1] * scale
+    # A six-millimeter-wide core can contain a fill lobe beyond the rails.
+    # Preserve tapered ends on narrower columns and check away from the edge.
+    if float(depth_mm.max()) < 3.0:
+        return True
+    strokes = np.ones(mask.shape, np.uint8)
+    points = np.rint(np.asarray(route) * 16).astype(np.int32)
+    cv2.polylines(strokes, [points], False, 0, 1, shift=4)
+    distance = cv2.distanceTransform(strokes, cv2.DIST_L2, 5)
+    return not np.any(distance[depth_mm >= 1.0] * scale >= 1.0)
+
+
 def satin_route(mask, scale, *, occupied=None, offset=(0, 0), bounds=None, min_width_mm=1.25, step_mm=0.18):
     """Walk each branch down its center, then cover the return journey with satin."""
     terminal = terminal_satin(mask, scale)
@@ -472,6 +486,14 @@ def join_covered_fills(regions, size, scale, border, model, border_owner=None, b
     regions[:] = [r for r in regions if not r.get("absorbed")]
 
 
+def _attached_fill_growth(mask, growth):
+    """Keep only seam extensions connected to the fill that owns them."""
+    count, components = cv2.connectedComponents((mask | growth).astype(np.uint8), connectivity=8)
+    touches_fill = np.zeros(count, dtype=bool)
+    touches_fill[components[mask != 0]] = True
+    return growth & touches_fill[components]
+
+
 def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam_overlap_mm=0.45,
                     base_owner=None):
     for idx, region in enumerate(regions):
@@ -529,6 +551,8 @@ def prepare_borders(regions, size, scale, model, *, small=False, pes=False, seam
         mask = np.zeros((bottom-top, right-left), np.uint8)
         mask[y-top:y-top+h, x-left:x-left+w] = region["mask"]
         grown = (cv2.dilate(mask, kernel) & (1 - mask)) & border[top:bottom, left:right]
+        if pes and grown.any():
+            grown = _attached_fill_growth(mask, grown)
         if grown.any():
             owners = np.unique(border_owner[top:bottom, left:right][grown != 0])
             under = {int(o) for o in owners if int(o) >= 0 and int(o) != region["color_index"]}
@@ -1064,6 +1088,7 @@ def overlap_pes_fills(regions, size, scale, model, override, seam_overlap_mm=0.4
         grow = dilated & (mask == 0) & later_neighbor & ~protected
         if not grow.any():
             continue
+        grow = _attached_fill_growth(mask, grow)
         merged = mask | grow.astype(np.uint8)
         dx, dy, nw, nh = cv2.boundingRect(merged)
         if nw > 0 and nh > 0:
@@ -1121,6 +1146,7 @@ def create_shapes(args, model):
     summary = []
     outline_shapes = []
     prepared_border_colors = set()
+    incomplete_satin_routes = set()
     override = getattr(args, "stitch", "auto")
     fill_angle = getattr(args, "fill_angle", None)
     small_auto = args.width_mm < NORMAL_DESIGN_WIDTH_MM and override == "auto" and fill_angle is None
@@ -1130,7 +1156,11 @@ def create_shapes(args, model):
         seam_overlap_mm = 0.45
 
     if pes and args.image.suffix.lower() == ".png":
-        smooth_fill_seams(regions, (height, width), scale)
+        # JPEG data can legitimately arrive with a .png suffix. Keep its
+        # analysis identical to the same file with its canonical suffix.
+        with args.image.open("rb") as source:
+            if source.read(8) == b"\x89PNG\r\n\x1a\n":
+                smooth_fill_seams(regions, (height, width), scale)
     base_owner = _region_owner_map(regions, (height, width))
     if override == "auto" and fill_angle is None:
         prepare_borders(regions, (height, width), scale, model, small=small_auto, pes=pes,
@@ -1272,6 +1302,10 @@ def create_shapes(args, model):
                     pieces.append(Shape(region_id, stitch, color, to_mm(loop),
                                         tuple(to_mm(points) for points in inner if points is not None), angle))
 
+        if pes and pieces and pieces[0].needle_path:
+            route = np.asarray(pieces[0].needle_path) / scale + center - (x, y)
+            if not _satin_route_covers_interior(mask, route, scale):
+                incomplete_satin_routes.add(region_id)
         region_pieces[region["_uid"]] = list(pieces)
         final_stitches.append(stitch)
         final_letter_routes.append(used_letter_route)
@@ -1469,8 +1503,13 @@ def create_shapes(args, model):
             if shape.region not in merged_ids and "fill_geometry" in by_id[shape.region]:
                 row.setdefault("fill_geometry", []).extend(by_id[shape.region]["fill_geometry"])
             merged_ids.add(shape.region)
-            shapes[i] = replace(shape, region=row["region"])
+            needle_path = () if shape.region in incomplete_satin_routes else shape.needle_path
+            shapes[i] = replace(shape, region=row["region"], needle_path=needle_path)
         summary = list(merged.values())
+    elif incomplete_satin_routes:
+        # Keep the planned outline, color block and finishing order. PES will
+        # cover this polygon with scanlines instead of the incomplete rails.
+        shapes = [replace(s, needle_path=()) if s.region in incomplete_satin_routes else s for s in shapes]
     if not shapes:
         raise ArtworkError("no_regions", "Không tìm thấy hình có thể vẽ.")
     non_gui = bool(args.plan or getattr(args, "export_pes", None))

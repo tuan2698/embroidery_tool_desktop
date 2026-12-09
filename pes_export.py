@@ -1225,9 +1225,12 @@ def _satin_region_blocks_mm(outline, holes, angle_deg, row_step_mm=DEFAULT_SATIN
         intervals = prep.scanline_intervals(float(y))
         if intervals:
             rows.append((row_idx, float(y), intervals))
-    if not rows and protect_turns:
+    if not rows:
+        # A tapered detail can miss every preset row even when its center is sewable.
         y = (y_min + y_max) / 2.0
-        rows.append((0, y, prep.scanline_intervals(y)))
+        intervals = prep.scanline_intervals(y)
+        if intervals:
+            rows.append((0, y, intervals))
     cover_edges = {}
     if pull_mm:
         # Keep the underlay based on the original (uncompensated) geometry.
@@ -1442,7 +1445,7 @@ def _shape_stitch_paths(
             settings.spacing_mm or default_spacing,
             underlay=settings.underlay,
             pull_mm=pull,
-            protect_turns=edited,
+            protect_turns=edited or bool(shape.holes),
             progression=settings.progression,
             satin_underlay=satin_underlay,
             prev_exit_xy=prev_exit_xy,

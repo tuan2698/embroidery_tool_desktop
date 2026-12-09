@@ -5,7 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from native_shapes import Shape, overlap_pes_fills, smooth_fill_seams
+from native_shapes import Shape, _satin_route_covers_interior, overlap_pes_fills, satin_route, smooth_fill_seams
 from pes_export import (
     FABRIC_PRESETS,
     StitchSettings,
@@ -62,6 +62,56 @@ class PesQualityTests(unittest.TestCase):
         a, b = map(canvas, regions)
         self.assertTrue(np.array_equal(a | b, visible))
         self.assertGreater((a & b).sum(), 4 * 75)
+
+    def test_overlap_does_not_create_detached_objects(self):
+        size = (34, 36)
+        early = np.zeros(size, np.uint8)
+        early[4:30, 4:20] = 1
+        early[28:31, 27:30] = 1  # Real, independent detail in the owning fill.
+        late = np.zeros_like(early)
+        late[6:13, 20:24] = 1
+        late[18:22, 22:25] = 1  # Within dilation distance, but across empty space.
+        regions = [dict(box=(0, 0, 36, 34), mask=part, features=(area, 2), color_index=i)
+                   for i, (part, area) in enumerate(((early, 15), (late, 10)))]
+
+        overlap_pes_fills(regions, size, 0.1, None, "TATAMI")
+
+        x, y, w, h = regions[0]["box"]
+        actual = np.zeros_like(early)
+        actual[y:y+h, x:x+w] = regions[0]["mask"]
+        self.assertTrue(actual[early != 0].all())
+        self.assertTrue(actual[8, 21])
+        self.assertFalse(actual[18:22, 22:25].any())
+        self.assertEqual(3, cv2.connectedComponents(actual)[0])
+
+    def test_tapered_satin_uses_interior_row_when_tip_rows_are_empty(self):
+        tapered = Shape(1, "SATIN", "#497C46", ((-.14, 0), (0, -.2), (.14, 0), (0, .2)))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "tapered.pes"
+            diagnostics = []
+            export_pes([tapered], path, diagnostics=diagnostics, allow_partial=False)
+            info = inspect_pes(path)
+        self.assertEqual([], diagnostics)
+        self.assertEqual((-0.1, 0, 0.1, 0), info["bounds_mm"])
+        self.assertEqual(0, info["zero_len_stitches"])
+
+    def test_satin_route_checks_interior_coverage_and_keeps_curved_columns(self):
+        broad = np.zeros((170, 180), np.uint8)
+        cv2.ellipse(broad, (59, 60), (52, 45), 0, 0, 360, 1, -1)
+        cv2.line(broad, (80, 65), (159, 136), 1, 14)
+        route = satin_route(broad, .1, min_width_mm=0)
+        self.assertTrue(route)
+        self.assertFalse(_satin_route_covers_interior(broad, route, .1))
+
+        smaller_fill = np.zeros((74, 80), np.uint8)
+        cv2.ellipse(smaller_fill, (39, 36), (35, 31), 0, 0, 360, 1, -1)
+        self.assertFalse(_satin_route_covers_interior(smaller_fill, [(12, 29), (66, 29)], .1))
+
+        curved = np.zeros_like(broad)
+        cv2.ellipse(curved, (80, 70), (54, 42), 0, 28, 300, 1, 18)
+        route = satin_route(curved, .1, min_width_mm=0)
+        self.assertTrue(route)
+        self.assertTrue(_satin_route_covers_interior(curved, route, .1))
 
     def test_wide_fill_starts_with_sparse_cross_angle_underlay_clear_of_cutout(self):
         outline = ((0, 0), (28, 0), (28, 26), (0, 26))
