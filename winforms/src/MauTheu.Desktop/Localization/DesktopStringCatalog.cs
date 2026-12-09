@@ -137,7 +137,9 @@ internal static class DesktopStringCatalog
         ["ShowDirections"] = ("Directions", "Hướng mũi"),
         ["ShowGrid"] = ("Grid (mm)", "Lưới mm"),
         ["ShowTravel"] = ("Jumps/Trims", "Nhảy/Cắt chỉ"),
-        ["HideTool"] = ("Hide Region Tool", "Công cụ Ẩn vùng"),
+        ["SelectTool"] = ("Select & Edit", "Chọn sửa"),
+        ["SelectToolTip"] = ("Click a visible region on the canvas to open its editor.", "Bấm vào một vùng hiện trên canvas để mở ngay bảng chỉnh."),
+        ["HideTool"] = ("Hide Region", "Ẩn vùng"),
         ["HideToolTip"] = ("Click a region on the canvas to hide it (undoable).", "Bấm vào một vùng trên canvas để ẩn vùng nền thừa (hoàn tác được)."),
         ["ShowAllRegions"] = ("Show All ({0} hidden)", "Hiện tất cả ({0} đang ẩn)"),
         ["SplitSliderLabel"] = ("Split", "Thanh trượt"),
@@ -169,6 +171,30 @@ internal static class DesktopStringCatalog
         ["NeedleLabel"] = ("Needle {0}", "Kim {0}"),
         ["UnknownThread"] = ("Unassigned", "Chưa gán màu"),
         ["HiddenTag"] = ("Hidden", "Đang ẩn"),
+        ["EditedTag"] = ("Edited", "Đã chỉnh"),
+        ["UnsavedDraftTag"] = ("Unsaved", "Chưa áp dụng"),
+        ["EditRegionAction"] = ("Edit", "Chỉnh"),
+        ["BackToSequence"] = ("← Sequence", "← Thứ tự"),
+        ["ShapeCountFormat"] = ("{0} shape(s)", "{0} hình"),
+        ["HiddenRegionInspectorNote"] = (
+            "This region is currently hidden and excluded from simulation and export.",
+            "Vùng này đang ẩn và không nằm trong mô phỏng hay tệp xuất."
+        ),
+        ["DraftSwitchRegionPrompt"] = (
+            "Region #{0} has unapplied edits. Apply or discard before switching to Region #{1}?",
+            "Vùng #{0} có thay đổi chưa áp dụng. Áp dụng hay bỏ nháp trước khi sang Vùng #{1}?"
+        ),
+        ["DraftClearSelectionPrompt"] = (
+            "Region #{0} has unapplied edits. Apply or discard before clearing selection?",
+            "Vùng #{0} có thay đổi chưa áp dụng. Áp dụng hay bỏ nháp trước khi bỏ chọn?"
+        ),
+        ["DraftHideRegionPrompt"] = (
+            "Region #{0} has unapplied edits. Apply or discard before hiding it?",
+            "Vùng #{0} có thay đổi chưa áp dụng. Áp dụng hay bỏ nháp trước khi ẩn vùng này?"
+        ),
+        ["DraftApplyAction"] = ("Apply", "Áp dụng"),
+        ["DraftDiscardAction"] = ("Discard", "Bỏ nháp"),
+        ["DraftStayAction"] = ("Stay", "Giữ lại"),
         ["VisibleAction"] = ("Hide", "Ẩn"),
         ["ShowAction"] = ("Show", "Hiện"),
         ["MoveUp"] = ("Up", "Lên"),

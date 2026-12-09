@@ -457,4 +457,56 @@ public sealed class DesktopShellViewModelTests
         Assert.True(vm.Canvas.HasPlaybackTimeline);
         Assert.Equal(Rendering.CanvasViewMode.TrueView, vm.Canvas.ViewMode);
     }
+
+    [Fact]
+    public void DraftGuardProtectsListSwitchesHideToolAndFabricChanges()
+    {
+        var (vm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("en");
+        using var _ = vm;
+
+        vm.LoadDocumentForTesting(DesktopTestFixtures.CreateObjectDocument());
+        vm.HandleCanvasRegionPicked(2);
+        Assert.Equal(1, vm.RightPanelTabIndex);
+        Assert.Equal(2, vm.SelectedRegionId);
+        Assert.False(vm.RegionInspector.HasPendingChanges);
+
+        // Changing fabric while clean refreshes inherited default pull compensation
+        decimal cottonPull = vm.RegionInspector.PullCompensationMm;
+        vm.SelectedFabric = vm.FabricPresets.First(p => p.Id == "Terry");
+        Assert.NotEqual(cottonPull, vm.RegionInspector.PullCompensationMm);
+        Assert.False(vm.RegionInspector.HasPendingChanges);
+
+        // Create an unsaved draft on Region #2
+        vm.RegionInspector.UseCustomSpacing = true;
+        vm.RegionInspector.SpacingMm = 0.52m;
+        Assert.True(vm.RegionInspector.HasPendingChanges);
+
+        // Selecting a different row in Sequence restores row #2 and triggers inline draft prompt
+        vm.ShowSequenceTabCommand.Execute(null);
+        vm.SelectedRegionRow = vm.Regions.First(r => r.RegionId == 1);
+        Assert.True(vm.HasPendingDraftPrompt);
+        Assert.Equal(2, vm.SelectedRegionId);
+        Assert.Equal(2, vm.SelectedRegionRow?.RegionId);
+        Assert.Equal(1, vm.RightPanelTabIndex);
+        Assert.Equal(0.52m, vm.RegionInspector.SpacingMm);
+        vm.StayOnDraftCommand.Execute(null);
+        Assert.False(vm.HasPendingDraftPrompt);
+
+        // Hiding a DIFFERENT region (#1) via Hide tool preserves Region #2's unsaved draft
+        vm.Canvas.IsHideRegionToolActive = true;
+        vm.HandleCanvasRegionPicked(1);
+        Assert.Contains(1, vm.HiddenRegionIds);
+        Assert.False(vm.HasPendingDraftPrompt);
+        Assert.Equal(2, vm.RegionInspector.RegionId);
+        Assert.Equal(0.52m, vm.RegionInspector.SpacingMm);
+        Assert.True(vm.RegionInspector.HasPendingChanges);
+
+        // Hiding the DRAFTED region (#2) via Hide tool triggers the draft guard instead of losing draft
+        vm.HandleCanvasRegionPicked(2);
+        Assert.True(vm.HasPendingDraftPrompt);
+        Assert.DoesNotContain(2, vm.HiddenRegionIds);
+        vm.DiscardPendingDraftAndSwitchCommand.Execute(null);
+        Assert.False(vm.HasPendingDraftPrompt);
+        Assert.Contains(2, vm.HiddenRegionIds);
+    }
 }

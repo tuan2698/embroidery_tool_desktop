@@ -60,6 +60,48 @@ internal static class DesktopGuiProofRunner
             await WaitForRenderAsync(window);
             SaveWindowPng(window, Path.Combine(outputDirectory, "01-object-vector-light-en.png"));
 
+            // 1b. Click-to-open Inspector & inline draft guard proof in VI at 1280x720 and 980x640
+            double origWidth = window.Width;
+            double origHeight = window.Height;
+            vm.SetLanguage("vi");
+            window.Width = 1280;
+            window.Height = 720;
+            vm.ShowSequenceTabCommand.Execute(null);
+            int firstRegion = vm.EffectivePlan.Regions[0].Region;
+            int secondRegion = vm.EffectivePlan.Regions.Count > 1 ? vm.EffectivePlan.Regions[1].Region : firstRegion;
+            vm.HandleCanvasRegionPicked(firstRegion);
+            if (vm.RightPanelTabIndex != 1 || vm.SelectedRegionId != firstRegion || vm.RegionInspector.RegionId != firstRegion)
+            {
+                Console.Error.WriteLine($"[GUI-PROOF] FAIL: Click-to-open Inspector failed (tab={vm.RightPanelTabIndex}, sel={vm.SelectedRegionId}).");
+                return 11;
+            }
+            await WaitForRenderAsync(window);
+            SaveWindowPng(window, Path.Combine(outputDirectory, "01b-object-inspector-vi-1280x720.png"));
+
+            if (secondRegion != firstRegion)
+            {
+                vm.RegionInspector.UseCustomSpacing = true;
+                vm.RegionInspector.SpacingMm = 0.48m;
+                vm.HandleCanvasRegionPicked(secondRegion);
+                if (!vm.HasPendingDraftPrompt || vm.SelectedRegionId != firstRegion)
+                {
+                    Console.Error.WriteLine("[GUI-PROOF] FAIL: Unsaved draft guard did not hold selection.");
+                    return 12;
+                }
+                window.Width = 980;
+                window.Height = 640;
+                await WaitForRenderAsync(window);
+                SaveWindowPng(window, Path.Combine(outputDirectory, "01c-object-draft-guard-vi-980x640.png"));
+                vm.DiscardPendingDraftAndSwitchCommand.Execute(null);
+            }
+
+            window.Width = origWidth;
+            window.Height = origHeight;
+            vm.ShowSequenceTabCommand.Execute(null);
+            vm.SelectRegion(firstRegion);
+            vm.SetLanguage("en");
+            await WaitForRenderAsync(window);
+
             // 2. Generate real sewn stitch tape via ObjectStitchTapeService -> 3D TrueView, Dark, VI
             await vm.GenerateStitchesForSimulationCommand.ExecuteAsync(null);
             if (vm.ActiveStitchDocument is null || vm.Canvas.Timeline is null || vm.Canvas.Timeline.StitchCount == 0)

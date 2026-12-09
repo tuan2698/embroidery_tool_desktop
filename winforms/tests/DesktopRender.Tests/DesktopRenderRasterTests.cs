@@ -156,6 +156,25 @@ public sealed class DesktopRenderRasterTests
         Assert.True(swatch.Red > swatch.Green + 40 && swatch.Blue > swatch.Green + 40, swatch.ToString());
     }
 
+    [Fact]
+    public void ObjectTrueViewDrawsSelectedRegionOutlineWithoutAffectingImportedStitchFiles()
+    {
+        EmbroideryPlan plan = Plan(Shape(1, "#C02D36", Ring(8)));
+        StitchTimeline tape = Tape(new StitchBlock(0,
+            [new(-5, 0, StitchCommand.Jump), new(5, 0, StitchCommand.Stitch), new(5, 0, StitchCommand.End)]));
+
+        CanvasScene objectScene = CanvasScene.Create(plan, timeline: tape);
+        using SKBitmap unselected = Draw(objectScene, new(CanvasViewMode.TrueView, CanvasViewport.Fit, SelectedRegionId: null));
+        using SKBitmap selected = Draw(objectScene, new(CanvasViewMode.TrueView, CanvasViewport.Fit, SelectedRegionId: 1));
+        Assert.NotEqual(Pixel(unselected, objectScene, 8, 0), Pixel(selected, objectScene, 8, 0));
+
+        // Imported stitch scene (no ObjectPlan) ignores SelectedRegionId cleanly
+        CanvasScene importedScene = CanvasScene.Create(timeline: tape);
+        using SKBitmap importedPlain = Draw(importedScene, new(CanvasViewMode.TrueView, CanvasViewport.Fit, SelectedRegionId: null));
+        using SKBitmap importedWithId = Draw(importedScene, new(CanvasViewMode.TrueView, CanvasViewport.Fit, SelectedRegionId: 1));
+        Assert.Equal(Pixel(importedPlain, importedScene, 5, 0), Pixel(importedWithId, importedScene, 5, 0));
+    }
+
     [DesktopRenderCodecFact]
     public async Task ImportedDstWithoutSidecarsUsesStopSwatchesInTrueViewAndSplitWithoutAssigningRgb()
     {

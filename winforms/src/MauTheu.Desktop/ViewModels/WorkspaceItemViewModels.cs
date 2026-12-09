@@ -364,10 +364,12 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
     private readonly LocalizationService loc;
     private RegionAdvice? currentRegion;
     private StitchKind originalStitch;
+    private StitchSettings committedSettings = StitchSettings.Default;
     private FabricPreset? currentFabric;
     private bool currentCurved;
     private decimal? currentPlannedAngle;
     private TargetSoftware currentTarget;
+    private bool loading;
 
     public RegionInspectorViewModel(LocalizationService loc)
     {
@@ -380,6 +382,12 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
     [ObservableProperty] private int regionId;
     [ObservableProperty] private string threadColor = "#000000";
     [ObservableProperty] private string headerText = "";
+    [ObservableProperty] private string regionNameLabel = "";
+    [ObservableProperty] private string appliedStitchLabel = "";
+    [ObservableProperty] private string shapeCountLabel = "";
+    [ObservableProperty] private bool isHiddenRegion;
+    [ObservableProperty] private bool hasOverrides;
+    [ObservableProperty] private bool hasPendingChanges;
     [ObservableProperty] private StitchKind selectedStitch = StitchKind.Tatami;
     [ObservableProperty] private StitchKindOption? selectedStitchOption;
     [ObservableProperty] private bool canChangeStitchType;
@@ -401,6 +409,7 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
     public ObservableCollection<string> ProgressionChoices { get; } = [];
 
     public string SpacingLabel => IsFillStitch ? loc["RegionSpacing"] : loc["RegionRunLength"];
+    public bool CanEditAngleInput => CanEditAngle && UseCustomAngle;
 
     public void RefreshChoiceLists()
     {
@@ -419,44 +428,119 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
         ProgressionIndex = Math.Clamp(prevProg, 0, ProgressionChoices.Count - 1);
     }
 
-    public void Load(RegionAdvice? region, EmbroideryPlan? plan, FabricPreset? fabric, TargetSoftware target)
+    public void Load(RegionAdvice? region, EmbroideryPlan? plan, FabricPreset? fabric, TargetSoftware target, bool isHidden = false)
     {
-        currentRegion = region;
-        currentFabric = fabric;
-        currentTarget = target;
-        if (region is null || region.Applied is not { } applied || plan is null)
+        loading = true;
+        try
         {
-            HasRegion = false;
-            HeaderText = "";
-            AvailableStitches.Clear();
-            SelectedStitchOption = null;
-            return;
+            currentRegion = region;
+            currentFabric = fabric;
+            currentTarget = target;
+            IsHiddenRegion = isHidden;
+            if (region is null || region.Applied is not { } applied || plan is null)
+            {
+                HasRegion = false;
+                RegionId = 0;
+                HeaderText = "";
+                RegionNameLabel = "";
+                AppliedStitchLabel = "";
+                ShapeCountLabel = "";
+                committedSettings = StitchSettings.Default;
+                HasOverrides = false;
+                HasPendingChanges = false;
+                AvailableStitches.Clear();
+                SelectedStitchOption = null;
+                return;
+            }
+
+            HasRegion = true;
+            RegionId = region.Region;
+            ThreadColor = region.ThreadColor;
+            originalStitch = region.OriginalStitch ?? applied;
+            committedSettings = region.Settings;
+            UpdateHeaderLabels(region, applied);
+
+            EmbroideryShape[] shapes = plan.Shapes.Where(s => s.Region == region.Region).ToArray();
+            currentCurved = shapes.Any(s => s.NeedlePath.Count > 0);
+            currentPlannedAngle = shapes.Length > 0 && shapes.All(s => s.AngleDegrees == shapes[0].AngleDegrees)
+                ? (decimal)shapes[0].AngleDegrees : null;
+
+            RebuildAvailableStitches(applied);
+
+            StitchSettings settings = region.Settings;
+            ApplyRangeForStitch(applied);
+            UseCustomSpacing = settings.SpacingMm.HasValue;
+            SpacingMm = settings.SpacingMm ?? StitchSettings.DefaultSpacing(applied, fabric, currentCurved);
+            PullCompensationMm = settings.PullCompensationMm ?? StitchSettings.DefaultPullCompensation(applied, fabric);
+            UnderlayIndex = settings.Underlay switch { true => 1, false => 2, null => 0 };
+            Progression = settings.Progression;
+            ProgressionIndex = (int)settings.Progression;
+            UseCustomAngle = settings.AngleDegrees.HasValue;
+            AngleDegrees = settings.AngleDegrees ?? Math.Min(179.9m, currentPlannedAngle ?? 45m);
+            UpdateFillDependentState();
         }
+        finally
+        {
+            loading = false;
+        }
+        UpdateDraftState();
+    }
 
-        HasRegion = true;
-        RegionId = region.Region;
-        ThreadColor = region.ThreadColor;
-        originalStitch = region.OriginalStitch ?? applied;
-        HeaderText = $"{loc.Format("RegionLabel", region.Region)} · {region.ThreadColor}";
+    public void UpdateHiddenState(bool isHidden) => IsHiddenRegion = isHidden;
 
-        EmbroideryShape[] shapes = plan.Shapes.Where(s => s.Region == region.Region).ToArray();
-        currentCurved = shapes.Any(s => s.NeedlePath.Count > 0);
-        currentPlannedAngle = shapes.Length > 0 && shapes.All(s => s.AngleDegrees == shapes[0].AngleDegrees)
-            ? (decimal)shapes[0].AngleDegrees : null;
+    public void UpdateFabric(FabricPreset? fabric)
+    {
+        currentFabric = fabric;
+        if (!HasRegion || currentRegion is null) return;
+        if (!HasPendingChanges)
+        {
+            loading = true;
+            try
+            {
+                if (!UseCustomSpacing)
+                    SpacingMm = StitchSettings.DefaultSpacing(SelectedStitch, fabric, currentCurved && SelectedStitch == currentRegion.Applied);
+                if (!committedSettings.PullCompensationMm.HasValue)
+                    PullCompensationMm = StitchSettings.DefaultPullCompensation(SelectedStitch, fabric);
+            }
+            finally
+            {
+                loading = false;
+            }
+        }
+        UpdateDraftState();
+    }
 
-        RebuildAvailableStitches(applied);
+    public void RevertDraft()
+    {
+        if (!HasRegion || currentRegion is null || currentRegion.Applied is not { } applied) return;
+        loading = true;
+        try
+        {
+            RebuildAvailableStitches(applied);
+            ApplyRangeForStitch(applied);
+            UseCustomSpacing = committedSettings.SpacingMm.HasValue;
+            SpacingMm = committedSettings.SpacingMm ?? StitchSettings.DefaultSpacing(applied, currentFabric, currentCurved);
+            PullCompensationMm = committedSettings.PullCompensationMm ?? StitchSettings.DefaultPullCompensation(applied, currentFabric);
+            UnderlayIndex = committedSettings.Underlay switch { true => 1, false => 2, null => 0 };
+            Progression = committedSettings.Progression;
+            ProgressionIndex = (int)committedSettings.Progression;
+            UseCustomAngle = committedSettings.AngleDegrees.HasValue;
+            AngleDegrees = committedSettings.AngleDegrees ?? Math.Min(179.9m, currentPlannedAngle ?? 45m);
+            UpdateFillDependentState();
+        }
+        finally
+        {
+            loading = false;
+        }
+        UpdateDraftState();
+    }
 
-        StitchSettings settings = region.Settings;
-        ApplyRangeForStitch(applied);
-        UseCustomSpacing = settings.SpacingMm.HasValue;
-        SpacingMm = settings.SpacingMm ?? StitchSettings.DefaultSpacing(applied, fabric, currentCurved);
-        PullCompensationMm = settings.PullCompensationMm ?? StitchSettings.DefaultPullCompensation(applied, fabric);
-        UnderlayIndex = settings.Underlay switch { true => 1, false => 2, null => 0 };
-        Progression = settings.Progression;
-        ProgressionIndex = (int)settings.Progression;
-        UseCustomAngle = settings.AngleDegrees.HasValue;
-        AngleDegrees = settings.AngleDegrees ?? Math.Min(179.9m, currentPlannedAngle ?? 45m);
-        UpdateFillDependentState();
+    private void UpdateHeaderLabels(RegionAdvice region, StitchKind stitch)
+    {
+        RegionNameLabel = loc.Format("RegionLabel", region.Region);
+        AppliedStitchLabel = loc.FormatStitch(stitch, currentTarget);
+        ShapeCountLabel = loc.Format("ShapeCountFormat", region.ShapeCount);
+        HeaderText = $"{RegionNameLabel} · {region.ThreadColor}";
     }
 
     private void RebuildAvailableStitches(StitchKind selectKind)
@@ -483,12 +567,23 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
         StitchKindOption? match = AvailableStitches.FirstOrDefault(o => o.Kind == value);
         if (match is not null && !ReferenceEquals(SelectedStitchOption, match))
             SelectedStitchOption = match;
-        ApplyRangeForStitch(value);
-        if (!UseCustomSpacing)
-            SpacingMm = StitchSettings.DefaultSpacing(value, currentFabric, currentCurved && value == currentRegion?.Applied);
-        PullCompensationMm = StitchSettings.DefaultPullCompensation(value, currentFabric);
+        if (!loading)
+        {
+            ApplyRangeForStitch(value);
+            if (!UseCustomSpacing)
+                SpacingMm = StitchSettings.DefaultSpacing(value, currentFabric, currentCurved && value == currentRegion?.Applied);
+            PullCompensationMm = StitchSettings.DefaultPullCompensation(value, currentFabric);
+        }
+        if (currentRegion is not null)
+            AppliedStitchLabel = loc.FormatStitch(value, currentTarget);
         UpdateFillDependentState();
+        UpdateDraftState();
     }
+
+    partial void OnUseCustomSpacingChanged(bool value) => UpdateDraftState();
+    partial void OnSpacingMmChanged(decimal value) => UpdateDraftState();
+    partial void OnPullCompensationMmChanged(decimal value) => UpdateDraftState();
+    partial void OnUnderlayIndexChanged(int value) => UpdateDraftState();
 
     partial void OnProgressionIndexChanged(int value)
     {
@@ -502,7 +597,16 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
         if (ProgressionIndex != (int)value)
             ProgressionIndex = (int)value;
         UpdateFillDependentState();
+        UpdateDraftState();
     }
+
+    partial void OnUseCustomAngleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanEditAngleInput));
+        UpdateDraftState();
+    }
+
+    partial void OnAngleDegreesChanged(decimal value) => UpdateDraftState();
 
     public StitchSettings BuildSettings()
     {
@@ -523,16 +627,25 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
     public void ResetInputsToDefault()
     {
         if (currentRegion is null) return;
-        SelectedStitch = originalStitch;
-        UseCustomSpacing = false;
-        ApplyRangeForStitch(originalStitch);
-        SpacingMm = StitchSettings.DefaultSpacing(originalStitch, currentFabric, currentCurved);
-        PullCompensationMm = StitchSettings.DefaultPullCompensation(originalStitch, currentFabric);
-        UnderlayIndex = 0;
-        Progression = FillProgression.Automatic;
-        UseCustomAngle = false;
-        AngleDegrees = Math.Min(179.9m, currentPlannedAngle ?? 45m);
-        UpdateFillDependentState();
+        loading = true;
+        try
+        {
+            SelectedStitch = originalStitch;
+            UseCustomSpacing = false;
+            ApplyRangeForStitch(originalStitch);
+            SpacingMm = StitchSettings.DefaultSpacing(originalStitch, currentFabric, currentCurved);
+            PullCompensationMm = StitchSettings.DefaultPullCompensation(originalStitch, currentFabric);
+            UnderlayIndex = 0;
+            Progression = FillProgression.Automatic;
+            UseCustomAngle = false;
+            AngleDegrees = Math.Min(179.9m, currentPlannedAngle ?? 45m);
+            UpdateFillDependentState();
+        }
+        finally
+        {
+            loading = false;
+        }
+        UpdateDraftState();
     }
 
     private void ApplyRangeForStitch(StitchKind stitch)
@@ -547,17 +660,40 @@ public sealed partial class RegionInspectorViewModel : ObservableObject
     {
         IsFillStitch = SelectedStitch != StitchKind.Run;
         CanEditAngle = IsFillStitch && Progression == FillProgression.Automatic;
+        OnPropertyChanged(nameof(CanEditAngleInput));
         OnPropertyChanged(nameof(SpacingLabel));
+    }
+
+    private void UpdateDraftState()
+    {
+        if (loading) return;
+        if (!HasRegion || currentRegion is null)
+        {
+            HasOverrides = false;
+            HasPendingChanges = false;
+            return;
+        }
+        HasOverrides = committedSettings != StitchSettings.Default;
+        HasPendingChanges = BuildSettings() != committedSettings;
     }
 
     public void RefreshLocalization()
     {
-        RefreshChoiceLists();
-        if (currentRegion is not null)
+        bool prevLoading = loading;
+        loading = true;
+        try
         {
-            HeaderText = $"{loc.Format("RegionLabel", currentRegion.Region)} · {currentRegion.ThreadColor}";
-            RebuildAvailableStitches(SelectedStitch);
+            RefreshChoiceLists();
+            if (currentRegion is not null)
+            {
+                UpdateHeaderLabels(currentRegion, SelectedStitch);
+                RebuildAvailableStitches(SelectedStitch);
+            }
+            OnPropertyChanged(nameof(SpacingLabel));
         }
-        OnPropertyChanged(nameof(SpacingLabel));
+        finally
+        {
+            loading = prevLoading;
+        }
     }
 }

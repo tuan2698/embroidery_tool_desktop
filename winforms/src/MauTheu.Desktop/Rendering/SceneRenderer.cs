@@ -120,15 +120,25 @@ internal sealed class SceneRenderer(CanvasScene scene) : IDisposable
         }
 
         if (selected is not null)
+            DrawSelectedRegionHighlight(canvas, margin, pixel, selected.Value, palette);
+    }
+
+    private void DrawSelectedRegionHighlight(SKCanvas canvas, SKRect margin, float pixel, int selected, CanvasPalette palette)
+    {
+        shapes ??= scene.Shapes.Select(shape => new VectorShape(shape)).ToArray();
+        paint.Style = SKPaintStyle.Stroke;
+        paint.StrokeJoin = SKStrokeJoin.Round;
+        paint.StrokeCap = SKStrokeCap.Round;
+        foreach (VectorShape shape in shapes)
         {
-            paint.Style = SKPaintStyle.Stroke;
-            paint.StrokeWidth = 3 * pixel;
+            if (shape.Geometry.RegionId != selected || !Intersects(shape, margin)) continue;
+            // Contrast halo under accent stroke so selection pops on any thread or background color.
+            paint.StrokeWidth = 5.5f * pixel;
+            paint.Color = palette.Background.WithAlpha(220);
+            canvas.DrawPath(shape.Outline, paint);
+            paint.StrokeWidth = 3f * pixel;
             paint.Color = palette.Accent;
-            foreach (VectorShape shape in shapes)
-            {
-                if (shape.Geometry.RegionId == selected && Intersects(shape, margin))
-                    canvas.DrawPath(shape.Outline, paint);
-            }
+            canvas.DrawPath(shape.Outline, paint);
         }
     }
 
@@ -169,6 +179,11 @@ internal sealed class SceneRenderer(CanvasScene scene) : IDisposable
         int limit = state.PlaybackCommandCount < 0 ? timeline.CommandCount
             : Math.Clamp(state.PlaybackCommandCount, 0, timeline.CommandCount);
         mesh.Draw(canvas, clip, limit, state.ShowTravel, pixel, palette, paint);
+        if (state.SelectedRegionId is { } selectedId && scene.HasRegions)
+        {
+            SKRect margin = GeometryBounds.Inflate(clip, 4 * pixel);
+            DrawSelectedRegionHighlight(canvas, margin, pixel, selectedId, palette);
+        }
         if (state.PlaybackCommandCount < 0) return;
         var cursor = timeline.AtCommand(limit).NeedlePosition;
         float x = (float)cursor.XMm;

@@ -376,6 +376,11 @@
 
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
                         IsVisible="{Binding Capabilities.CanEditRegionParams}">
+              <ToggleButton Name="SelectRegionToolButton"
+                            Content="{Binding Loc[SelectTool]}"
+                            ToolTip.Tip="{Binding Loc[SelectToolTip]}"
+                            IsChecked="{Binding !Canvas.IsHideRegionToolActive, Mode=OneWay}"
+                            Command="{Binding ActivateSelectRegionToolCommand}" />
               <ToggleButton Name="HideRegionToolButton"
                             Content="{Binding Loc[HideTool]}"
                             ToolTip.Tip="{Binding Loc[HideToolTip]}"
@@ -502,17 +507,22 @@
               Background="{DynamicResource ShellSurfaceBrush}"
               BorderBrush="{DynamicResource ShellBorderBrush}"
               BorderThickness="1,0,0,0">
-        <TabControl SelectedIndex="{Binding RightPanelTabIndex}" Margin="6">
+        <TabControl Name="RightPanelTabs" SelectedIndex="{Binding RightPanelTabIndex}" Margin="6">
           <!-- Tab 1: Sequence -->
           <TabItem Header="{Binding Loc[TabSequence]}">
             <Grid>
               <!-- Object Mode Regions Sequence -->
               <Grid RowDefinitions="Auto,*" IsVisible="{Binding Capabilities.CanEditRegionParams}" Margin="4,8,4,4">
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
-                  <Button Content="{Binding Loc[MoveUp]}" Command="{Binding MoveSelectedRegionUpCommand}" />
-                  <Button Content="{Binding Loc[MoveDown]}" Command="{Binding MoveSelectedRegionDownCommand}" />
-                  <Button Content="{Binding ShowAllRegionsLabel}" IsVisible="{Binding HasHiddenRegions}" Command="{Binding ShowAllHiddenRegionsCommand}" />
-                </StackPanel>
+                <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button Content="{Binding Loc[MoveUp]}" Command="{Binding MoveSelectedRegionUpCommand}" Margin="0,0,6,4" />
+                  <Button Content="{Binding Loc[MoveDown]}" Command="{Binding MoveSelectedRegionDownCommand}" Margin="0,0,6,4" />
+                  <Button Name="EditSelectedRegionButton"
+                          Content="{Binding Loc[EditRegionAction]}"
+                          IsEnabled="{Binding HasSelectedRegion}"
+                          Command="{Binding OpenSelectedRegionInspectorCommand}"
+                          Margin="0,0,6,4" />
+                  <Button Content="{Binding ShowAllRegionsLabel}" IsVisible="{Binding HasHiddenRegions}" Command="{Binding ShowAllHiddenRegionsCommand}" Margin="0,0,6,4" />
+                </WrapPanel>
 
                 <ListBox Grid.Row="1" Name="RegionsListBox"
                          ItemsSource="{Binding Regions}"
@@ -524,11 +534,18 @@
                                 Background="{Binding ThreadColor, Converter={StaticResource HexToBrush}}"
                                 BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Spacing="2">
-                          <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="{Binding RegionLabel}" FontWeight="SemiBold" FontSize="12" />
-                            <TextBlock Text="{Binding ThreadColor}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                          </StackPanel>
-                          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}">
+                          <WrapPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding RegionLabel}" FontWeight="SemiBold" FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding ThreadColor}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Border IsVisible="{Binding IsEdited}"
+                                    Background="{DynamicResource BadgeObjectBgBrush}"
+                                    CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Loc[EditedTag]}"
+                                         Foreground="{DynamicResource BadgeObjectTextBrush}"
+                                         FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                          </WrapPanel>
+                          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" TextTrimming="CharacterEllipsis">
                             <Run Text="{Binding PredictionLabel}" />
                             <Run Text=" → " />
                             <Run Text="{Binding AppliedLabel}" />
@@ -537,12 +554,18 @@
                             <Run Text=")" />
                           </TextBlock>
                         </StackPanel>
-                        <Button Grid.Column="2"
-                                Content="{Binding VisibilityActionLabel}"
-                                FontSize="11"
-                                Padding="8,2"
-                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleRegionVisibilityCommand}"
-                                CommandParameter="{Binding RegionId}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                          <Button Content="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Loc[EditRegionAction]}"
+                                  FontSize="11"
+                                  Padding="7,2"
+                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenRegionInspectorCommand}"
+                                  CommandParameter="{Binding RegionId}" />
+                          <Button Content="{Binding VisibilityActionLabel}"
+                                  FontSize="11"
+                                  Padding="7,2"
+                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleRegionVisibilityCommand}"
+                                  CommandParameter="{Binding RegionId}" />
+                        </StackPanel>
                       </Grid>
                     </DataTemplate>
                   </ListBox.ItemTemplate>
@@ -594,21 +617,113 @@
                 <StackPanel Name="ObjectInspectorPanel"
                             IsVisible="{Binding Capabilities.CanEditRegionParams}"
                             Spacing="10">
-                  <TextBlock Text="{Binding Loc[SelectItemPrompt]}"
-                             IsVisible="{Binding !RegionInspector.HasRegion}"
-                             Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
-
-                  <StackPanel IsVisible="{Binding RegionInspector.HasRegion}" Spacing="10">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Border Width="18" Height="18" CornerRadius="4"
-                              Background="{Binding RegionInspector.ThreadColor, Converter={StaticResource HexToBrush}}"
-                              BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" />
-                      <TextBlock Text="{Binding RegionInspector.HeaderText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <!-- Unsaved draft guard (concise inline Apply / Discard / Stay) -->
+                  <Border Name="RegionDraftGuardBanner"
+                          IsVisible="{Binding HasPendingDraftPrompt}"
+                          Background="{DynamicResource ShellWarningBgBrush}"
+                          BorderBrush="{DynamicResource ShellWarningTextBrush}"
+                          BorderThickness="1"
+                          CornerRadius="6"
+                          Padding="10,8">
+                    <StackPanel Spacing="8">
+                      <TextBlock Name="RegionDraftGuardText"
+                                 Text="{Binding PendingDraftPromptText}"
+                                 Foreground="{DynamicResource ShellWarningTextBrush}"
+                                 FontSize="12"
+                                 FontWeight="SemiBold"
+                                 TextWrapping="Wrap" />
+                      <WrapPanel Orientation="Horizontal">
+                        <Button Name="DraftApplyAndSwitchButton"
+                                Content="{Binding Loc[DraftApplyAction]}"
+                                Command="{Binding ApplyPendingDraftAndSwitchCommand}"
+                                Classes="Primary"
+                                Padding="10,4"
+                                Margin="0,0,6,4" />
+                        <Button Name="DraftDiscardAndSwitchButton"
+                                Content="{Binding Loc[DraftDiscardAction]}"
+                                Command="{Binding DiscardPendingDraftAndSwitchCommand}"
+                                Padding="10,4"
+                                Margin="0,0,6,4" />
+                        <Button Name="DraftStayButton"
+                                Content="{Binding Loc[DraftStayAction]}"
+                                Command="{Binding StayOnDraftCommand}"
+                                Padding="10,4"
+                                Margin="0,0,6,4" />
+                      </WrapPanel>
                     </StackPanel>
+                  </Border>
+
+                  <StackPanel IsVisible="{Binding !RegionInspector.HasRegion}" Spacing="8">
+                    <TextBlock Text="{Binding Loc[SelectItemPrompt]}"
+                               Foreground="{DynamicResource ShellMutedTextBrush}" TextWrapping="Wrap" />
+                    <Button Content="{Binding Loc[BackToSequence]}"
+                            Command="{Binding ShowSequenceTabCommand}"
+                            HorizontalAlignment="Left" />
+                  </StackPanel>
+
+                  <StackPanel Name="ObjectInspectorEditorBody" IsVisible="{Binding RegionInspector.HasRegion}" Spacing="10">
+                    <!-- Obvious Selected-Region Header + Easy Return to Sequence -->
+                    <Border Name="SelectedRegionHeaderCard"
+                            Background="{DynamicResource ShellSurfaceAltBrush}"
+                            BorderBrush="{DynamicResource ShellAccentBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,8">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Border Grid.Column="0"
+                                Name="InspectorRegionSwatch"
+                                Width="24" Height="24" CornerRadius="5"
+                                Background="{Binding RegionInspector.ThreadColor, Converter={StaticResource HexToBrush}}"
+                                BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1"
+                                VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                          <WrapPanel Orientation="Horizontal">
+                            <TextBlock Name="InspectorRegionNameText"
+                                       Text="{Binding RegionInspector.RegionNameLabel}"
+                                       FontWeight="SemiBold" FontSize="13" Margin="0,0,6,0" />
+                            <Border Background="{DynamicResource BadgeObjectBgBrush}"
+                                    CornerRadius="4" Padding="5,1" Margin="0,0,4,0" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding RegionInspector.AppliedStitchLabel}"
+                                         Foreground="{DynamicResource BadgeObjectTextBrush}"
+                                         FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                            <Border IsVisible="{Binding RegionInspector.HasPendingChanges}"
+                                    Background="{DynamicResource ShellWarningBgBrush}"
+                                    CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Loc[UnsavedDraftTag]}"
+                                         Foreground="{DynamicResource ShellWarningTextBrush}"
+                                         FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                          </WrapPanel>
+                          <TextBlock Name="InspectorRegionColorText" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding RegionInspector.ThreadColor}" />
+                            <Run Text=" · " />
+                            <Run Text="{Binding RegionInspector.ShapeCountLabel}" />
+                          </TextBlock>
+                        </StackPanel>
+                        <Button Grid.Column="2"
+                                Name="BackToSequenceButton"
+                                Content="{Binding Loc[BackToSequence]}"
+                                Command="{Binding ShowSequenceTabCommand}"
+                                FontSize="11"
+                                Padding="8,4"
+                                VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+
+                    <Border Name="HiddenRegionInspectorBanner"
+                            IsVisible="{Binding RegionInspector.IsHiddenRegion}"
+                            Background="{DynamicResource ShellWarningBgBrush}"
+                            CornerRadius="6" Padding="8,6">
+                      <TextBlock Text="{Binding Loc[HiddenRegionInspectorNote]}"
+                                 Foreground="{DynamicResource ShellWarningTextBrush}"
+                                 FontSize="11" TextWrapping="Wrap" />
+                    </Border>
 
                     <StackPanel Spacing="4">
                       <TextBlock Text="{Binding Loc[StitchType]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                      <ComboBox ItemsSource="{Binding RegionInspector.AvailableStitches}"
+                      <ComboBox Name="RegionStitchTypeCombo"
+                                ItemsSource="{Binding RegionInspector.AvailableStitches}"
                                 SelectedItem="{Binding RegionInspector.SelectedStitchOption}"
                                 IsEnabled="{Binding RegionInspector.CanChangeStitchType}"
                                 HorizontalAlignment="Stretch" />
@@ -644,15 +759,25 @@
                       <CheckBox Content="{Binding Loc[RegionCustomAngle]}"
                                 IsChecked="{Binding RegionInspector.UseCustomAngle}"
                                 IsEnabled="{Binding RegionInspector.CanEditAngle}" />
-                      <NumericUpDown Value="{Binding RegionInspector.AngleDegrees}"
+                      <NumericUpDown Name="RegionAngleInput"
+                                     Value="{Binding RegionInspector.AngleDegrees}"
                                      Minimum="0" Maximum="179.9" Increment="5" FormatString="0.0"
-                                     IsEnabled="{Binding RegionInspector.UseCustomAngle}" />
+                                     IsEnabled="{Binding RegionInspector.CanEditAngleInput}" />
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Button Content="{Binding Loc[RegionApply]}" Command="{Binding ApplyRegionInspectorSettingsCommand}" Classes="Primary" />
-                      <Button Content="{Binding Loc[RegionReset]}" Command="{Binding ResetRegionInspectorSettingsCommand}" />
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal">
+                      <Button Name="RegionApplyButton"
+                              Content="{Binding Loc[RegionApply]}"
+                              IsEnabled="{Binding CanApplyRegionInspector}"
+                              Command="{Binding ApplyRegionInspectorSettingsCommand}"
+                              Classes="Primary"
+                              Margin="0,0,8,4" />
+                      <Button Name="RegionResetButton"
+                              Content="{Binding Loc[RegionReset]}"
+                              IsEnabled="{Binding CanResetRegionInspector}"
+                              Command="{Binding ResetRegionInspectorSettingsCommand}"
+                              Margin="0,0,8,4" />
+                    </WrapPanel>
                   </StackPanel>
                 </StackPanel>
 

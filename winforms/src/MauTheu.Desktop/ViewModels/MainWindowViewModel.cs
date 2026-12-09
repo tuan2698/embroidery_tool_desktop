@@ -14,6 +14,14 @@ namespace MauTheu.Desktop.ViewModels;
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
+    private enum PendingDraftActionKind { SelectRegion, HideRegion }
+
+    private sealed record PendingDraftAction(
+        PendingDraftActionKind Kind,
+        int? TargetRegionId,
+        bool OpenInspector,
+        bool FocusInspector);
+
     private sealed record DocumentSnapshot(
         IReadOnlyList<ObjectLayer> Layers,
         IReadOnlyDictionary<int, StitchSettings> RegionSettings,
@@ -48,6 +56,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool disposed;
     private bool suppressSetupChange;
     private bool suppressScaleApply;
+    private bool syncingRegionSelection;
+    private PendingDraftAction? pendingDraftAction;
     private bool isErrorStatus;
     private string statusMessage;
     private string? statusMessageKey;
@@ -68,6 +78,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Capabilities = new FormatCapabilitiesAdapter(localization);
         Canvas = new CanvasStateViewModel(localization);
         RegionInspector = new RegionInspectorViewModel(localization);
+        RegionInspector.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(RegionInspectorViewModel.HasPendingChanges)
+                or nameof(RegionInspectorViewModel.HasOverrides)
+                or nameof(RegionInspectorViewModel.HasRegion))
+            {
+                if (!RegionInspector.HasPendingChanges && pendingDraftAction is not null)
+                    ClearPendingDraftPrompt();
+                OnPropertyChanged(nameof(HasPendingDraftPrompt));
+                OnPropertyChanged(nameof(PendingDraftPromptText));
+                OnPropertyChanged(nameof(CanApplyRegionInspector));
+                OnPropertyChanged(nameof(CanResetRegionInspector));
+            }
+        };
 
         FabricPresets = FabricCatalog.TrialPresets;
         SelectedFabric = FabricPresets[0];
@@ -200,6 +224,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool HasHiddenRegions => objectLayers.Any(l => !l.Visible);
     public int HiddenRegionCount => objectLayers.Count(l => !l.Visible);
     public string ShowAllRegionsLabel => Loc.Format("ShowAllRegions", HiddenRegionCount);
+    public bool HasSelectedRegion => SelectedRegionId is not null;
+    public bool CanApplyRegionInspector =>
+        CanMutateObjectPlan && Capabilities.CanEditRegionParams && RegionInspector.HasRegion && RegionInspector.HasPendingChanges;
+    public bool CanResetRegionInspector =>
+        CanMutateObjectPlan && Capabilities.CanEditRegionParams && RegionInspector.HasRegion
+        && (RegionInspector.HasOverrides || RegionInspector.HasPendingChanges);
+    public bool HasPendingDraftPrompt =>
+        pendingDraftAction is not null && RegionInspector.HasRegion && RegionInspector.HasPendingChanges;
+    public string PendingDraftPromptText => pendingDraftAction is { } pending && RegionInspector.HasRegion
+        ? pending.Kind switch
+        {
+            PendingDraftActionKind.HideRegion => Loc.Format("DraftHideRegionPrompt", RegionInspector.RegionId),
+            _ when pending.TargetRegionId is { } nextId => Loc.Format("DraftSwitchRegionPrompt", RegionInspector.RegionId, nextId),
+            _ => Loc.Format("DraftClearSelectionPrompt", RegionInspector.RegionId)
+        }
+        : string.Empty;
     public bool IsStitchScaleRisky => Capabilities.CanEditStitchBlocks && FormatCapabilitiesAdapter.IsStitchScaleRisky(StitchScalePercent);
     public string StitchScaleNoticeText => IsStitchScaleRisky
         ? Loc.Format("ScaleWarningExceeds", StitchScalePercent)
@@ -224,6 +264,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool CanEditAngleInput => CanEditFixedAngle && UseFixedAngle;
 
     public event EventHandler? SceneInvalidated;
+    public event EventHandler? RegionInspectorFocusRequested;
+    public event EventHandler<RegionRowViewModel?>? RegionListScrollRequested;
 
     partial void OnIsDarkThemeChanged(bool value)
     {
@@ -265,6 +307,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         OnPropertyChanged(nameof(FabricMetricsSummary));
         OnPropertyChanged(nameof(FabricNoteText));
+        RegionInspector.UpdateFabric(value);
         MarkSetupDirty();
     }
 
@@ -358,9 +401,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedRegionRowChanged(RegionRowViewModel? value)
     {
+        if (syncingRegionSelection) return;
         int? id = value?.RegionId;
-        if (SelectedRegionId != id)
-            SelectRegion(id);
+        if (SelectedRegionId == id) return;
+        if (TryGuardUnsavedDraft(PendingDraftActionKind.SelectRegion, id, openInspector: RightPanelTabIndex == 1, focusInspector: false))
+        {
+            RestoreSelectedRegionRowToCurrent();
+            return;
+        }
+        SelectRegionCore(id, openInspector: false, focusInspector: false);
     }
 
     partial void OnSelectedBlockRowChanged(StitchBlockRowViewModel? value)
@@ -435,6 +484,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowAllRegionsLabel));
         OnPropertyChanged(nameof(StitchScaleNoticeText));
         OnPropertyChanged(nameof(JumpListHeadingText));
+        OnPropertyChanged(nameof(PendingDraftPromptText));
     }
 
     // --- Open Document (Artwork, .mtheu, Machine Stitch, .EMB handoff) ---
@@ -805,12 +855,152 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void HandleCanvasRegionPicked(int? regionId)
     {
-        if (regionId is { } id && Canvas.IsHideRegionToolActive && Capabilities.CanEditRegionParams && CanMutateObjectPlan)
+        if (!Capabilities.CanEditRegionParams || originalDrawing is null)
+            return;
+
+        if (Canvas.IsHideRegionToolActive)
         {
-            HideRegion(id);
+            if (regionId is { } hideId && CanMutateObjectPlan)
+            {
+                if (TryGuardUnsavedDraft(PendingDraftActionKind.HideRegion, hideId, openInspector: false, focusInspector: false))
+                    return;
+                HideRegion(hideId);
+                return;
+            }
+            if (regionId is null)
+            {
+                if (TryGuardUnsavedDraft(PendingDraftActionKind.SelectRegion, null, openInspector: false, focusInspector: false))
+                    return;
+                SelectRegionCore(null, openInspector: false, focusInspector: false);
+            }
             return;
         }
-        SelectRegion(regionId);
+
+        if (regionId is { } id)
+        {
+            // Never pick or open a hidden region from a canvas click.
+            if (!IsRegionVisible(id))
+                return;
+
+            if (TryGuardUnsavedDraft(PendingDraftActionKind.SelectRegion, id, openInspector: true, focusInspector: true))
+                return;
+
+            SelectRegionCore(id, openInspector: true, focusInspector: true);
+            return;
+        }
+
+        // Missed/empty canvas click clears selection safely and never opens Inspector or edits another region.
+        if (TryGuardUnsavedDraft(PendingDraftActionKind.SelectRegion, null, openInspector: false, focusInspector: false))
+            return;
+        SelectRegionCore(null, openInspector: false, focusInspector: false);
+    }
+
+    [RelayCommand]
+    public void ActivateSelectRegionTool() => Canvas.IsHideRegionToolActive = false;
+
+    [RelayCommand]
+    public void OpenRegionInspector(int regionId)
+    {
+        if (!Capabilities.CanEditRegionParams || originalDrawing is null) return;
+        if (TryGuardUnsavedDraft(PendingDraftActionKind.SelectRegion, regionId, openInspector: true, focusInspector: true))
+            return;
+        SelectRegionCore(regionId, openInspector: true, focusInspector: true);
+    }
+
+    [RelayCommand]
+    public void OpenSelectedRegionInspector()
+    {
+        if (SelectedRegionId is { } id)
+            OpenRegionInspector(id);
+    }
+
+    [RelayCommand]
+    public void ShowSequenceTab()
+    {
+        RightPanelTabIndex = 0;
+        if (SelectedRegionRow is not null)
+            RegionListScrollRequested?.Invoke(this, SelectedRegionRow);
+    }
+
+    [RelayCommand]
+    public void ApplyPendingDraftAndSwitch()
+    {
+        PendingDraftAction? action = pendingDraftAction;
+        ClearPendingDraftPrompt();
+        ApplyRegionInspectorSettings();
+        if (action is not null)
+            ExecutePendingDraftAction(action);
+    }
+
+    [RelayCommand]
+    public void DiscardPendingDraftAndSwitch()
+    {
+        PendingDraftAction? action = pendingDraftAction;
+        ClearPendingDraftPrompt();
+        RegionInspector.RevertDraft();
+        if (action is not null)
+            ExecutePendingDraftAction(action);
+    }
+
+    [RelayCommand]
+    public void StayOnDraft()
+    {
+        ClearPendingDraftPrompt();
+    }
+
+    private bool TryGuardUnsavedDraft(PendingDraftActionKind kind, int? targetRegionId, bool openInspector, bool focusInspector)
+    {
+        if (!RegionInspector.HasRegion || !RegionInspector.HasPendingChanges)
+            return false;
+        if (kind == PendingDraftActionKind.SelectRegion && targetRegionId == RegionInspector.RegionId)
+            return false;
+        if (kind == PendingDraftActionKind.HideRegion && targetRegionId != RegionInspector.RegionId)
+            return false;
+
+        pendingDraftAction = new PendingDraftAction(kind, targetRegionId, openInspector, focusInspector);
+        RightPanelTabIndex = 1;
+        OnPropertyChanged(nameof(HasPendingDraftPrompt));
+        OnPropertyChanged(nameof(PendingDraftPromptText));
+        return true;
+    }
+
+    private void ExecutePendingDraftAction(PendingDraftAction action)
+    {
+        if (action.Kind == PendingDraftActionKind.HideRegion && action.TargetRegionId is { } hideId)
+        {
+            HideRegion(hideId);
+            return;
+        }
+        SelectRegionCore(action.TargetRegionId, action.OpenInspector, action.FocusInspector);
+    }
+
+    private void ClearPendingDraftPrompt()
+    {
+        if (pendingDraftAction is null) return;
+        pendingDraftAction = null;
+        OnPropertyChanged(nameof(HasPendingDraftPrompt));
+        OnPropertyChanged(nameof(PendingDraftPromptText));
+    }
+
+    private bool IsRegionVisible(int regionId) =>
+        objectLayers.Count == 0
+            ? originalDrawing?.Plan.Regions.Any(r => r.Region == regionId) == true
+            : objectLayers.Any(l => l.Region == regionId && l.Visible);
+
+    private void RestoreSelectedRegionRowToCurrent()
+    {
+        RegionRowViewModel? current = SelectedRegionId is { } id
+            ? Regions.FirstOrDefault(r => r.RegionId == id)
+            : null;
+        syncingRegionSelection = true;
+        try
+        {
+            SelectedRegionRow = current;
+        }
+        finally
+        {
+            syncingRegionSelection = false;
+        }
     }
 
     private bool CanMutateObjectPlan => !IsBusy || activeSimulationCts is not null;
@@ -833,18 +1023,59 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void SelectRegion(int? regionId)
-    {
-        SelectedRegionId = regionId;
-        RegionRowViewModel? match = regionId is { } id ? Regions.FirstOrDefault(r => r.RegionId == id) : null;
-        if (!ReferenceEquals(SelectedRegionRow, match))
-            SelectedRegionRow = match;
+    public void SelectRegion(int? regionId) =>
+        SelectRegionCore(regionId, openInspector: false, focusInspector: false);
 
-        RegionAdvice? advice = regionId is { } selected && originalDrawing is not null
-            ? EffectivePlan?.Regions.FirstOrDefault(r => r.Region == selected)
-              ?? originalDrawing.Plan.Regions.FirstOrDefault(r => r.Region == selected)
-            : null;
-        RegionInspector.Load(advice, EffectivePlan ?? originalDrawing?.Plan, SelectedFabric, TargetSoftware);
+    private void SelectRegionCore(int? regionId, bool openInspector, bool focusInspector, bool preservePendingDraft = false)
+    {
+        if (!preservePendingDraft)
+            ClearPendingDraftPrompt();
+        SelectedRegionId = regionId;
+        OnPropertyChanged(nameof(HasSelectedRegion));
+
+        RegionRowViewModel? match = regionId is { } id ? Regions.FirstOrDefault(r => r.RegionId == id) : null;
+        syncingRegionSelection = true;
+        try
+        {
+            if (!ReferenceEquals(SelectedRegionRow, match))
+                SelectedRegionRow = match;
+        }
+        finally
+        {
+            syncingRegionSelection = false;
+        }
+
+        if (match is not null)
+            RegionListScrollRequested?.Invoke(this, match);
+
+        bool alreadyDraftingSameRegion = regionId is { } sameId
+            && RegionInspector.HasRegion
+            && RegionInspector.RegionId == sameId
+            && RegionInspector.HasPendingChanges;
+
+        if (!alreadyDraftingSameRegion)
+        {
+            RegionAdvice? advice = regionId is { } selected && originalDrawing is not null
+                ? EffectivePlan?.Regions.FirstOrDefault(r => r.Region == selected)
+                  ?? originalDrawing.Plan.Regions.FirstOrDefault(r => r.Region == selected)
+                : null;
+            bool isHidden = regionId is { } selectedId && !IsRegionVisible(selectedId);
+            RegionInspector.Load(advice, EffectivePlan ?? originalDrawing?.Plan, SelectedFabric, TargetSoftware, isHidden);
+        }
+        else if (regionId is { } sameRegionId)
+        {
+            RegionInspector.UpdateHiddenState(!IsRegionVisible(sameRegionId));
+        }
+
+        if (openInspector && regionId is not null && RegionInspector.HasRegion)
+        {
+            RightPanelTabIndex = 1;
+            if (focusInspector)
+                RegionInspectorFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        OnPropertyChanged(nameof(CanApplyRegionInspector));
+        OnPropertyChanged(nameof(CanResetRegionInspector));
     }
 
     [RelayCommand]
@@ -950,7 +1181,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         InvalidateObjectStitchTape(fallbackToVectorView: true);
         RebuildEffectivePlan();
         RebuildRegionRows(preserveSelection: true);
-        SelectRegion(id);
+        ForceReloadInspectorForRegion(id);
         NotifySceneChanged();
         UpdateMetrics();
         UpdateConstraintWarnings();
@@ -962,6 +1193,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void ResetRegionInspectorSettings()
     {
         if (!CanMutateObjectPlan || !Capabilities.CanEditRegionParams || originalDrawing is null || !RegionInspector.HasRegion) return;
+        ClearPendingDraftPrompt();
         RegionInspector.ResetInputsToDefault();
         int id = RegionInspector.RegionId;
         if (regionSettings.ContainsKey(id))
@@ -971,13 +1203,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             InvalidateObjectStitchTape(fallbackToVectorView: true);
             RebuildEffectivePlan();
             RebuildRegionRows(preserveSelection: true);
-            SelectRegion(id);
+            ForceReloadInspectorForRegion(id);
             NotifySceneChanged();
             UpdateMetrics();
             UpdateConstraintWarnings();
             SetLocalizedStatus("RegionSettingsApplied", isError: false);
             RaiseCommandStates();
         }
+    }
+
+    private void ForceReloadInspectorForRegion(int regionId)
+    {
+        ClearPendingDraftPrompt();
+        RegionAdvice? advice = originalDrawing is not null
+            ? EffectivePlan?.Regions.FirstOrDefault(r => r.Region == regionId)
+              ?? originalDrawing.Plan.Regions.FirstOrDefault(r => r.Region == regionId)
+            : null;
+        RegionInspector.Load(advice, EffectivePlan ?? originalDrawing?.Plan, SelectedFabric, TargetSoftware, !IsRegionVisible(regionId));
+        OnPropertyChanged(nameof(CanApplyRegionInspector));
+        OnPropertyChanged(nameof(CanResetRegionInspector));
     }
 
     // --- Stitch Block Edits (Colored & Industrial Stitch Modes) ---
@@ -1223,9 +1467,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (originalDrawing is not null)
         {
+            ClearPendingDraftPrompt();
             RebuildEffectivePlan();
             RebuildRegionRows(preserveSelection: false);
-            SelectRegion(snapshot.SelectedRegionId);
+            SelectRegionCore(snapshot.SelectedRegionId, openInspector: false, focusInspector: false);
+            if (snapshot.SelectedRegionId is { } restoredId)
+                ForceReloadInspectorForRegion(restoredId);
         }
 
         // Always sync playback timeline (including null -> clears stale timeline cleanly) without changing Viewport.
@@ -1762,34 +2009,42 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void RebuildRegionRows(bool preserveSelection)
     {
         int? previousId = preserveSelection ? SelectedRegionId : null;
-        Regions.Clear();
-        if (originalDrawing is not null)
+        syncingRegionSelection = true;
+        try
         {
-            EmbroideryPlan fullWithEdits = originalDrawing.Plan.ApplyRegionSettings(regionSettings);
-            var regionMap = fullWithEdits.Regions.ToDictionary(r => r.Region);
-            IEnumerable<ObjectLayer> orderedLayers = objectLayers.Count > 0
-                ? objectLayers
-                : fullWithEdits.Regions.Select(r => new ObjectLayer(r.Region, Visible: true));
-
-            foreach (ObjectLayer layer in orderedLayers)
+            Regions.Clear();
+            if (originalDrawing is not null)
             {
-                if (!regionMap.TryGetValue(layer.Region, out RegionAdvice? region)) continue;
-                Regions.Add(new RegionRowViewModel(
-                    region.Region,
-                    region.ThreadColor,
-                    Loc.Format("RegionLabel", region.Region),
-                    Loc.FormatStitch(region.Prediction, TargetSoftware),
-                    Loc.FormatStitch(region.Applied, TargetSoftware),
-                    region.ShapeCount,
-                    layer.Visible,
-                    regionSettings.ContainsKey(region.Region),
-                    layer.Visible ? Loc["VisibleAction"] : Loc["ShowAction"]));
+                EmbroideryPlan fullWithEdits = originalDrawing.Plan.ApplyRegionSettings(regionSettings);
+                var regionMap = fullWithEdits.Regions.ToDictionary(r => r.Region);
+                IEnumerable<ObjectLayer> orderedLayers = objectLayers.Count > 0
+                    ? objectLayers
+                    : fullWithEdits.Regions.Select(r => new ObjectLayer(r.Region, Visible: true));
+
+                foreach (ObjectLayer layer in orderedLayers)
+                {
+                    if (!regionMap.TryGetValue(layer.Region, out RegionAdvice? region)) continue;
+                    Regions.Add(new RegionRowViewModel(
+                        region.Region,
+                        region.ThreadColor,
+                        Loc.Format("RegionLabel", region.Region),
+                        Loc.FormatStitch(region.Prediction, TargetSoftware),
+                        Loc.FormatStitch(region.Applied, TargetSoftware),
+                        region.ShapeCount,
+                        layer.Visible,
+                        regionSettings.ContainsKey(region.Region),
+                        layer.Visible ? Loc["VisibleAction"] : Loc["ShowAction"]));
+                }
             }
         }
+        finally
+        {
+            syncingRegionSelection = false;
+        }
         if (previousId is { } id)
-            SelectRegion(id);
+            SelectRegionCore(id, openInspector: false, focusInspector: false, preservePendingDraft: true);
         else
-            SelectRegion(null);
+            SelectRegionCore(null, openInspector: false, focusInspector: false);
         OnPropertyChanged(nameof(HasHiddenRegions));
         OnPropertyChanged(nameof(HiddenRegionCount));
         OnPropertyChanged(nameof(ShowAllRegionsLabel));
@@ -1961,7 +2216,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         suppressScaleApply = true;
         try { StitchScalePercent = 100m; }
         finally { suppressScaleApply = false; }
-        Regions.Clear();
+        syncingRegionSelection = true;
+        try { Regions.Clear(); }
+        finally { syncingRegionSelection = false; }
         StitchBlocks.Clear();
         SelectedBlockJumps.Clear();
         ThreadMatches.Clear();
@@ -1973,6 +2230,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(JumpListHeadingText));
         SelectedRegionId = null;
         SelectedRegionRow = null;
+        OnPropertyChanged(nameof(HasSelectedRegion));
+        ClearPendingDraftPrompt();
+        RegionInspector.Load(null, null, SelectedFabric, TargetSoftware);
+        if (newDocumentIdentity)
+            RightPanelTabIndex = 0;
         SelectedBlockIndex = -1;
         SelectedBlockRow = null;
         SelectedJump = null;
@@ -2031,6 +2293,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasHiddenRegions));
         OnPropertyChanged(nameof(HiddenRegionCount));
         OnPropertyChanged(nameof(ShowAllRegionsLabel));
+        OnPropertyChanged(nameof(HasSelectedRegion));
+        OnPropertyChanged(nameof(CanApplyRegionInspector));
+        OnPropertyChanged(nameof(CanResetRegionInspector));
+        OnPropertyChanged(nameof(HasPendingDraftPrompt));
     }
 
     public bool PrepareForClose()

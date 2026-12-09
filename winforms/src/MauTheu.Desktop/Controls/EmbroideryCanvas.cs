@@ -91,7 +91,7 @@ public sealed class EmbroideryCanvas : Control
 
     public int? HitTestRegion(Point position)
     {
-        if (Scene is not { HasRegions: true } scene || !IsVectorLayerAt(position)) return null;
+        if (Scene is not { HasRegions: true } scene || !IsRegionPickableAt(position)) return null;
         CanvasTransform transform = CanvasTransform.Create(scene.Bounds, LocalBounds(), Viewport);
         return scene.HitTest(transform.ToWorld((float)position.X, (float)position.Y), 5 / transform.Scale);
     }
@@ -171,7 +171,7 @@ public sealed class EmbroideryCanvas : Control
         e.Pointer.Capture(null);
         ResetGesture();
         Point position = e.GetPosition(this);
-        if (pick && IsVectorLayerAt(position)) RegionPicked?.Invoke(this, new(HitTestRegion(position)));
+        if (pick && IsRegionPickableAt(position)) RegionPicked?.Invoke(this, new(HitTestRegion(position)));
         e.Handled = true;
     }
 
@@ -209,10 +209,12 @@ public sealed class EmbroideryCanvas : Control
 
     private SKRect LocalBounds() => SKRect.Create((float)Bounds.Width, (float)Bounds.Height);
 
-    // Region edits target the geometry actually drawn by the vector layer.
-    private bool IsVectorLayerAt(Point position) => new Rect(Bounds.Size).Contains(position)
-        && (ViewMode == CanvasViewMode.Vector || ViewMode == CanvasViewMode.Split
-            && position.X >= Bounds.Width * SplitPosition && Scene?.Timeline is not { StitchCount: > 0 });
+    // Object-mode region hits use the exact millimeter region geometry shared by Vector,
+    // Split (right pane), and Object TrueView. Imported stitch files have Scene.HasRegions == false.
+    private bool IsRegionPickableAt(Point position) => new Rect(Bounds.Size).Contains(position)
+        && Scene is { HasRegions: true }
+        && (ViewMode is CanvasViewMode.Vector or CanvasViewMode.TrueView
+            || ViewMode == CanvasViewMode.Split && position.X >= Bounds.Width * SplitPosition);
 
     private void ResetGesture()
     {

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using MauTheu.Desktop.Controls;
 using MauTheu.Desktop.ViewModels;
@@ -19,6 +20,8 @@ public partial class MainWindow : Window
         playbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         playbackTimer.Tick += OnPlaybackTick;
         CanvasControl.RegionPicked += OnCanvasRegionPicked;
+        RegionsListBox.DoubleTapped += OnRegionsListDoubleTapped;
+        RegionsListBox.KeyDown += OnRegionsListKeyDown;
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -33,10 +36,18 @@ public partial class MainWindow : Window
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (subscribedViewModel is not null)
+        {
             subscribedViewModel.Canvas.PropertyChanged -= OnCanvasStateChanged;
+            subscribedViewModel.RegionInspectorFocusRequested -= OnRegionInspectorFocusRequested;
+            subscribedViewModel.RegionListScrollRequested -= OnRegionListScrollRequested;
+        }
         subscribedViewModel = ViewModel;
         if (subscribedViewModel is not null)
+        {
             subscribedViewModel.Canvas.PropertyChanged += OnCanvasStateChanged;
+            subscribedViewModel.RegionInspectorFocusRequested += OnRegionInspectorFocusRequested;
+            subscribedViewModel.RegionListScrollRequested += OnRegionListScrollRequested;
+        }
         SyncPlaybackTimer();
     }
 
@@ -44,6 +55,50 @@ public partial class MainWindow : Window
     {
         // View delegates directly to ViewModel; zero domain/hide/undo logic in code-behind.
         ViewModel?.HandleCanvasRegionPicked(e.RegionId);
+    }
+
+    private void OnRegionsListDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is Control source && HasAncestorButton(source))
+            return;
+        ViewModel?.OpenSelectedRegionInspectorCommand.Execute(null);
+    }
+
+    private void OnRegionsListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        {
+            ViewModel?.OpenSelectedRegionInspectorCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnRegionListScrollRequested(object? sender, RegionRowViewModel? row)
+    {
+        if (row is null) return;
+        Dispatcher.UIThread.Post(() => RegionsListBox.ScrollIntoView(row), DispatcherPriority.Loaded);
+    }
+
+    private void OnRegionInspectorFocusRequested(object? sender, EventArgs e)
+    {
+        // Focus a non-text inspector control once the Inspector tab is realized.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (RegionStitchTypeCombo.IsEffectivelyVisible && RegionStitchTypeCombo.IsEffectivelyEnabled)
+                RegionStitchTypeCombo.Focus();
+            else if (BackToSequenceButton.IsEffectivelyVisible && BackToSequenceButton.IsEffectivelyEnabled)
+                BackToSequenceButton.Focus();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private static bool HasAncestorButton(Control? control)
+    {
+        for (Control? current = control; current is not null; current = current.Parent as Control)
+        {
+            if (current is Button)
+                return true;
+        }
+        return false;
     }
 
     private void OnCanvasStateChanged(object? sender, PropertyChangedEventArgs e)
@@ -101,7 +156,11 @@ public partial class MainWindow : Window
     {
         playbackTimer.Stop();
         if (subscribedViewModel is not null)
+        {
             subscribedViewModel.Canvas.PropertyChanged -= OnCanvasStateChanged;
+            subscribedViewModel.RegionInspectorFocusRequested -= OnRegionInspectorFocusRequested;
+            subscribedViewModel.RegionListScrollRequested -= OnRegionListScrollRequested;
+        }
         base.OnClosed(e);
     }
 
