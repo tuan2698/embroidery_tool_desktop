@@ -521,4 +521,278 @@ public sealed class DesktopShellHeadlessUiTests
 
         window.Close();
     }
+
+    [AvaloniaFact]
+    public async Task ResponsiveLayoutAt980x640And1280x720HasZeroOverlapOrClippingAcrossViEnThemesAndStates()
+    {
+        var (vm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("vi");
+        using var _ = vm;
+        var window = new MainWindow(vm) { Width = 980, Height = 640 };
+        window.Show();
+
+        Assert.Equal(980, window.MinWidth);
+        Assert.Equal(640, window.MinHeight);
+
+        vm.LoadDocumentForTesting(DesktopTestFixtures.CreateObjectDocument());
+        await vm.GenerateStitchesForSimulationAsync();
+        Assert.True(vm.HideRegion(1)); // Expose ShowAllHiddenButton
+        vm.UndoCommand.Execute(null);  // Restore both regions + stitch tape
+        Assert.True(vm.HideRegion(1)); // Re-hide #1 so ShowAllHiddenButton is visible
+        await vm.GenerateStitchesForSimulationAsync(); // Simulate remaining visible region (#2)
+        // Also restore both regions and simulate so we have Region #1 & #2 for Draft Guard!
+        vm.ShowAllHiddenRegionsCommand.Execute(null);
+        await vm.GenerateStitchesForSimulationAsync();
+        vm.HandleCanvasRegionPicked(1);
+        vm.RegionInspector.UseCustomSpacing = true;
+        vm.RegionInspector.SpacingMm = 0.45m;
+        vm.HandleCanvasRegionPicked(2); // Opens inline Draft Guard banner!
+        Assert.True(vm.HasPendingDraftPrompt);
+
+        // Start playback so Pause button and active Stop/Stage/Duration/Progress + SPM are all rendered
+        vm.ResetPlaybackCommand.Execute(null);
+        vm.TogglePlaybackCommand.Execute(null);
+        Assert.True(vm.Canvas.IsPlaying);
+
+        var sizes = new[] { (980.0, 640.0), (1280.0, 720.0) };
+        var locales = new[] { "vi", "en" };
+        var themes = new[] { false, true };
+        var modes = new[] { CanvasViewMode.TrueView, CanvasViewMode.Split };
+
+        foreach (var (w, h) in sizes)
+        {
+            window.Width = w;
+            window.Height = h;
+            foreach (string locale in locales)
+            {
+                vm.SetLanguage(locale);
+                foreach (bool dark in themes)
+                {
+                    if (vm.IsDarkTheme != dark)
+                        vm.ToggleThemeCommand.Execute(null);
+                    foreach (CanvasViewMode mode in modes)
+                    {
+                        vm.Canvas.ViewMode = mode;
+                        FlushLayout(window);
+
+                        AssertTopBarUnoccluded(window, window.FindControl<Border>("ModeBadgeObject")!, expectSimulateButton: true);
+                        AssertCanvasToolbarUnoccluded(window, isObjectMode: true, isSplitMode: mode == CanvasViewMode.Split, hasHidden: vm.HasHiddenRegions);
+                        AssertSimulatorUnoccluded(window, isPlaying: vm.Canvas.IsPlaying);
+                        AssertDraftGuardUnoccluded(window);
+                        AssertStatusBarUnoccluded(window);
+                        AssertCanvasUsable(window);
+                    }
+                }
+            }
+        }
+
+        // Stop playback & restore Light theme cleanly
+        vm.TogglePlaybackCommand.Execute(null);
+        if (vm.IsDarkTheme) vm.ToggleThemeCommand.Execute(null);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ResponsiveLayoutAt980x640KeepsColoredAndIndustrialModesUnoccluded()
+    {
+        var (vm, _, _, _, _, _) = DesktopTestFixtures.CreateTestRig("vi");
+        using var _ = vm;
+        var window = new MainWindow(vm) { Width = 980, Height = 640 };
+        window.Show();
+
+        var cases = new[]
+        {
+            (Doc: DesktopTestFixtures.CreateColoredStitchDocument(SourceFormat.Pes), BadgeName: "ModeBadgeColored"),
+            (Doc: DesktopTestFixtures.CreateIndustrialStitchDocument(SourceFormat.Dst, unassignedColors: true), BadgeName: "ModeBadgeIndustrial")
+        };
+
+        foreach (var (doc, badgeName) in cases)
+        {
+            vm.LoadDocumentForTesting(doc);
+            foreach (string locale in new[] { "vi", "en" })
+            {
+                vm.SetLanguage(locale);
+                foreach (bool dark in new[] { false, true })
+                {
+                    if (vm.IsDarkTheme != dark)
+                        vm.ToggleThemeCommand.Execute(null);
+                    FlushLayout(window);
+
+                    AssertTopBarUnoccluded(window, window.FindControl<Border>(badgeName)!, expectSimulateButton: false);
+                    AssertCanvasToolbarUnoccluded(window, isObjectMode: false, isSplitMode: false, hasHidden: false);
+                    AssertSimulatorUnoccluded(window, isPlaying: false);
+                    AssertStatusBarUnoccluded(window);
+                    AssertCanvasUsable(window);
+
+                    var matchBtn = window.FindControl<Button>("MatchThreadButton")!;
+                    Assert.True(matchBtn.IsVisible);
+                    Assert.True(matchBtn.Bounds.Width >= 120, $"MatchThreadButton too narrow: {matchBtn.Bounds}");
+                }
+            }
+        }
+
+        if (vm.IsDarkTheme) vm.ToggleThemeCommand.Execute(null);
+        window.Close();
+    }
+
+    private static void FlushLayout(MainWindow window)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static Rect BoundsIn(Control control, Control ancestor)
+    {
+        Point? origin = control.TranslatePoint(new Point(0, 0), ancestor);
+        Assert.NotNull(origin);
+        return new Rect(origin!.Value, control.Bounds.Size);
+    }
+
+    private static void AssertInsideAndReachable(Control control, Control container, MainWindow window, string label)
+    {
+        Assert.True(control.IsVisible, $"{label} should be visible");
+        Rect inContainer = BoundsIn(control, container);
+        Assert.True(inContainer.Width > 1 && inContainer.Height > 1, $"{label} has empty bounds {inContainer}");
+        Assert.True(inContainer.Left >= -1.0, $"{label} clips left ({inContainer.Left:0.#}) in {container.Name}");
+        Assert.True(inContainer.Top >= -1.0, $"{label} clips top ({inContainer.Top:0.#}) in {container.Name}");
+        Assert.True(inContainer.Right <= container.Bounds.Width + 1.0,
+            $"{label} clips right ({inContainer.Right:0.#} > {container.Bounds.Width:0.#}) in {container.Name}");
+        Assert.True(inContainer.Bottom <= container.Bounds.Height + 1.0,
+            $"{label} clips bottom ({inContainer.Bottom:0.#} > {container.Bounds.Height:0.#}) in {container.Name}");
+
+        Rect inWindow = BoundsIn(control, window);
+        Assert.True(inWindow.Right <= window.Bounds.Width + 1.0 && inWindow.Bottom <= window.Bounds.Height + 1.0,
+            $"{label} exceeds window bounds ({inWindow} vs {window.Bounds.Size})");
+    }
+
+    private static void AssertNoPairwiseOverlap(Control container, params (string Label, Control Control)[] items)
+    {
+        var rects = items
+            .Where(item => item.Control.IsVisible)
+            .Select(item => (item.Label, Rect: BoundsIn(item.Control, container)))
+            .ToArray();
+        for (int i = 0; i < rects.Length; i++)
+        {
+            for (int j = i + 1; j < rects.Length; j++)
+            {
+                Rect overlap = rects[i].Rect.Intersect(rects[j].Rect);
+                bool intersects = overlap.Width > 1.0 && overlap.Height > 1.0;
+                Assert.False(intersects,
+                    $"Overlap detected between {rects[i].Label} {rects[i].Rect} and {rects[j].Label} {rects[j].Rect} (intersection {overlap})");
+            }
+        }
+    }
+
+    private static void AssertTopBarUnoccluded(MainWindow window, Control activeBadge, bool expectSimulateButton)
+    {
+        var topBar = window.FindControl<Border>("TopCommandBarBorder")!;
+        List<(string, Control)> controls =
+        [
+            ("OpenFileButton", window.FindControl<Button>("OpenFileButton")!),
+            ("SaveProjectButton", window.FindControl<Button>("SaveProjectButton")!),
+            ("ExportButton", window.FindControl<Button>("ExportButton")!),
+            ("UndoButton", window.FindControl<Button>("UndoButton")!),
+            ("RedoButton", window.FindControl<Button>("RedoButton")!),
+            (activeBadge.Name ?? "ModeBadge", activeBadge),
+            ("WilcomGuideButton", window.FindControl<Button>("WilcomGuideButton")!),
+            ("ThemeToggleButton", window.FindControl<Button>("ThemeToggleButton")!),
+            ("LanguageToggleButton", window.FindControl<Button>("LanguageToggleButton")!)
+        ];
+        if (expectSimulateButton)
+            controls.Add(("SimulateButton", window.FindControl<Button>("SimulateButton")!));
+
+        foreach (var (label, ctrl) in controls)
+            AssertInsideAndReachable(ctrl, topBar, window, label);
+        AssertNoPairwiseOverlap(topBar, controls.ToArray());
+    }
+
+    private static void AssertCanvasToolbarUnoccluded(MainWindow window, bool isObjectMode, bool isSplitMode, bool hasHidden)
+    {
+        var toolbar = window.FindControl<Border>("CanvasToolbarBorder")!;
+        List<(string, Control)> controls =
+        [
+            ("ViewSourceButton", window.FindControl<Button>("ViewSourceButton")!),
+            ("ViewVectorButton", window.FindControl<Button>("ViewVectorButton")!),
+            ("ViewTrueViewButton", window.FindControl<Button>("ViewTrueViewButton")!),
+            ("ViewSplitButton", window.FindControl<Button>("ViewSplitButton")!),
+            ("ZoomControlGroup", window.FindControl<StackPanel>("ZoomControlGroup")!),
+            ("ShowDirectionsCheck", window.FindControl<CheckBox>("ShowDirectionsCheck")!),
+            ("ShowGridCheck", window.FindControl<CheckBox>("ShowGridCheck")!),
+            ("ShowTravelCheck", window.FindControl<CheckBox>("ShowTravelCheck")!)
+        ];
+        if (isObjectMode)
+        {
+            controls.Add(("SelectRegionToolButton", window.FindControl<ToggleButton>("SelectRegionToolButton")!));
+            controls.Add(("HideRegionToolButton", window.FindControl<ToggleButton>("HideRegionToolButton")!));
+        }
+        if (hasHidden)
+            controls.Add(("ShowAllHiddenButton", window.FindControl<Button>("ShowAllHiddenButton")!));
+        if (isSplitMode)
+            controls.Add(("SplitSliderPanel", window.FindControl<StackPanel>("SplitSliderPanel")!));
+
+        foreach (var (label, ctrl) in controls)
+            AssertInsideAndReachable(ctrl, toolbar, window, label);
+        AssertNoPairwiseOverlap(toolbar, controls.ToArray());
+    }
+
+    private static void AssertSimulatorUnoccluded(MainWindow window, bool isPlaying)
+    {
+        var simBar = window.FindControl<Border>("SimulatorBarBorder")!;
+        var slider = window.FindControl<Slider>("SimulatorSlider")!;
+        Assert.True(slider.Bounds.Width >= 100, $"SimulatorSlider collapsed ({slider.Bounds.Width:0.#}px)");
+
+        List<(string, Control)> controls =
+        [
+            ("SimulatorResetButton", window.FindControl<Button>("SimulatorResetButton")!),
+            ("SimulatorPrevColorButton", window.FindControl<Button>("SimulatorPrevColorButton")!),
+            ("SimulatorStepBackButton", window.FindControl<Button>("SimulatorStepBackButton")!),
+            (isPlaying ? "SimulatorPauseButton" : "SimulatorPlayButton",
+                window.FindControl<Button>(isPlaying ? "SimulatorPauseButton" : "SimulatorPlayButton")!),
+            ("SimulatorStepForwardButton", window.FindControl<Button>("SimulatorStepForwardButton")!),
+            ("SimulatorNextColorButton", window.FindControl<Button>("SimulatorNextColorButton")!),
+            ("SimulatorSlider", slider),
+            ("SimulatorStageBadge", window.FindControl<Border>("SimulatorStageBadge")!),
+            ("SimulatorDurationText", window.FindControl<TextBlock>("SimulatorDurationText")!),
+            ("SimulatorProgressText", window.FindControl<TextBlock>("SimulatorProgressText")!),
+            ("SimulatorSpmInput", window.FindControl<NumericUpDown>("SimulatorSpmInput")!),
+            ("SimulatorSpeedLabel", window.FindControl<TextBlock>("SimulatorSpeedLabel")!)
+        ];
+        var stopGroup = window.FindControl<StackPanel>("SimulatorStopGroup")!;
+        if (stopGroup.IsVisible)
+            controls.Add(("SimulatorStopGroup", stopGroup));
+
+        foreach (var (label, ctrl) in controls)
+            AssertInsideAndReachable(ctrl, simBar, window, label);
+        AssertNoPairwiseOverlap(simBar, controls.ToArray());
+    }
+
+    private static void AssertDraftGuardUnoccluded(MainWindow window)
+    {
+        var banner = window.FindControl<Border>("RegionDraftGuardBanner")!;
+        var apply = window.FindControl<Button>("DraftApplyAndSwitchButton")!;
+        var discard = window.FindControl<Button>("DraftDiscardAndSwitchButton")!;
+        var stay = window.FindControl<Button>("DraftStayButton")!;
+        AssertInsideAndReachable(apply, banner, window, "DraftApplyAndSwitchButton");
+        AssertInsideAndReachable(discard, banner, window, "DraftDiscardAndSwitchButton");
+        AssertInsideAndReachable(stay, banner, window, "DraftStayButton");
+        AssertNoPairwiseOverlap(banner, ("Apply", apply), ("Discard", discard), ("Stay", stay));
+
+        var backBtn = window.FindControl<Button>("BackToSequenceButton")!;
+        AssertInsideAndReachable(backBtn, window, window, "BackToSequenceButton");
+    }
+
+    private static void AssertStatusBarUnoccluded(MainWindow window)
+    {
+        var status = window.FindControl<TextBlock>("StatusMessageText")!;
+        var metrics = window.FindControl<TextBlock>("MetricsSummaryText")!;
+        AssertNoPairwiseOverlap(window, ("StatusMessageText", status), ("MetricsSummaryText", metrics));
+    }
+
+    private static void AssertCanvasUsable(MainWindow window)
+    {
+        var canvasHost = window.FindControl<Border>("CanvasHost")!;
+        Assert.True(canvasHost.Bounds.Width >= 280 && canvasHost.Bounds.Height >= 180,
+            $"CanvasHost too small at {window.Bounds.Size}: {canvasHost.Bounds.Size}");
+    }
 }

@@ -10,9 +10,14 @@ namespace MauTheu.Desktop.Views;
 
 public partial class MainWindow : Window
 {
+    private const double CompactWindowWidthThreshold = 1140;
+    private const double CompactSimulatorWidthThreshold = 500;
+
     private readonly DispatcherTimer playbackTimer;
     private long lastTickTimestamp;
     private MainWindowViewModel? subscribedViewModel;
+    private bool? isCompactWorkspace;
+    private bool? isCompactSimulator;
 
     public MainWindow()
     {
@@ -22,6 +27,13 @@ public partial class MainWindow : Window
         CanvasControl.RegionPicked += OnCanvasRegionPicked;
         RegionsListBox.DoubleTapped += OnRegionsListDoubleTapped;
         RegionsListBox.KeyDown += OnRegionsListKeyDown;
+        SizeChanged += OnWindowSizeChanged;
+        Opened += (_, _) =>
+        {
+            UpdateResponsiveWorkspaceColumns(Bounds.Width);
+            UpdateResponsiveSimulatorLayout(SimulatorBarBorder.Bounds.Width);
+        };
+        SimulatorBarBorder.SizeChanged += OnSimulatorBarSizeChanged;
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -99,6 +111,56 @@ public partial class MainWindow : Window
                 return true;
         }
         return false;
+    }
+
+    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        UpdateResponsiveWorkspaceColumns(e.NewSize.Width);
+    }
+
+    private void OnSimulatorBarSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        UpdateResponsiveSimulatorLayout(e.NewSize.Width);
+    }
+
+    private void UpdateResponsiveWorkspaceColumns(double windowWidth)
+    {
+        if (windowWidth <= 0 || WorkspaceGrid.ColumnDefinitions.Count < 5)
+            return;
+
+        bool compact = windowWidth < CompactWindowWidthThreshold;
+        if (isCompactWorkspace == compact)
+            return;
+
+        isCompactWorkspace = compact;
+        WorkspaceGrid.ColumnDefinitions[0].Width = new GridLength(compact ? 252 : 310);
+        WorkspaceGrid.ColumnDefinitions[4].Width = new GridLength(compact ? 288 : 340);
+    }
+
+    private void UpdateResponsiveSimulatorLayout(double barWidth)
+    {
+        if (barWidth <= 0)
+            return;
+
+        bool compact = barWidth < CompactSimulatorWidthThreshold;
+        if (isCompactSimulator == compact)
+            return;
+
+        isCompactSimulator = compact;
+        if (compact)
+        {
+            Grid.SetColumnSpan(SimulatorTransportPanel, 2);
+            Grid.SetRow(SimulatorSlider, 1);
+            Grid.SetColumn(SimulatorSlider, 0);
+            Grid.SetColumnSpan(SimulatorSlider, 2);
+        }
+        else
+        {
+            Grid.SetColumnSpan(SimulatorTransportPanel, 1);
+            Grid.SetRow(SimulatorSlider, 0);
+            Grid.SetColumn(SimulatorSlider, 1);
+            Grid.SetColumnSpan(SimulatorSlider, 1);
+        }
     }
 
     private void OnCanvasStateChanged(object? sender, PropertyChangedEventArgs e)

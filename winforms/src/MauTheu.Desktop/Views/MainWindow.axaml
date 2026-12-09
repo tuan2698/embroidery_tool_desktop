@@ -31,49 +31,57 @@
   </Window.KeyBindings>
 
   <Grid RowDefinitions="Auto,*,Auto">
-    <!-- Row 0: Top Command Bar -->
+    <!-- Row 0: Top Command Bar (reflows cleanly at 980px without clipping or overlap) -->
     <Border Grid.Row="0"
+            Name="TopCommandBarBorder"
             Background="{DynamicResource ShellSurfaceBrush}"
             BorderBrush="{DynamicResource ShellBorderBrush}"
             BorderThickness="0,0,0,1"
-            Padding="12,8">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            Padding="10,6">
+      <WrapPanel Name="TopCommandWrapPanel" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,2,10,2">
           <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource ShellAccentBrush}" VerticalAlignment="Center" />
-          <TextBlock Text="Mẫu Thêu" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0" />
+          <TextBlock Text="Mẫu Thêu" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+        </StackPanel>
 
-          <Button Name="OpenFileButton"
-                  Content="{Binding Loc[OpenFile]}"
-                  ToolTip.Tip="{Binding Loc[OpenFileTip]}"
-                  Command="{Binding OpenDocumentCommand}" />
-          <Button Name="SaveProjectButton"
-                  Content="{Binding Loc[SaveProject]}"
-                  IsEnabled="{Binding CanSaveProject}"
-                  Command="{Binding SaveProjectCommand}" />
-          <Button Name="ExportButton"
-                  Content="{Binding Loc[ExportAction]}"
-                  IsEnabled="{Binding CanExport}"
-                  Command="{Binding ExportCommand}"
-                  Classes="Primary" />
-          <Button Name="SimulateButton"
-                  Content="{Binding Loc[OpenGeneratedStitches]}"
-                  IsVisible="{Binding Capabilities.CanEditRegionParams}"
-                  IsEnabled="{Binding CanGenerateSimulation}"
-                  Command="{Binding GenerateStitchesForSimulationCommand}" />
-          <Button Name="TransferButton"
-                  Content="{Binding Loc[TransferToSoftware]}"
-                  IsVisible="{Binding ShowTransferButton}"
-                  IsEnabled="{Binding CanTransfer}"
-                  ToolTip.Tip="{Binding Loc[TransferWindowsOnly]}"
-                  Command="{Binding TransferToSoftwareCommand}" />
+        <Button Name="OpenFileButton"
+                Content="{Binding Loc[OpenFile]}"
+                ToolTip.Tip="{Binding Loc[OpenFileTip]}"
+                Command="{Binding OpenDocumentCommand}"
+                Margin="0,2,6,2" />
+        <Button Name="SaveProjectButton"
+                Content="{Binding Loc[SaveProject]}"
+                IsEnabled="{Binding CanSaveProject}"
+                Command="{Binding SaveProjectCommand}"
+                Margin="0,2,6,2" />
+        <Button Name="ExportButton"
+                Content="{Binding Loc[ExportAction]}"
+                IsEnabled="{Binding CanExport}"
+                Command="{Binding ExportCommand}"
+                Classes="Primary"
+                Margin="0,2,6,2" />
+        <Button Name="SimulateButton"
+                Content="{Binding Loc[OpenGeneratedStitches]}"
+                IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                IsEnabled="{Binding CanGenerateSimulation}"
+                Command="{Binding GenerateStitchesForSimulationCommand}"
+                Margin="0,2,6,2" />
+        <Button Name="TransferButton"
+                Content="{Binding Loc[TransferToSoftware]}"
+                IsVisible="{Binding ShowTransferButton}"
+                IsEnabled="{Binding CanTransfer}"
+                ToolTip.Tip="{Binding Loc[TransferWindowsOnly]}"
+                Command="{Binding TransferToSoftwareCommand}"
+                Margin="0,2,6,2" />
 
-          <Border Width="1" Height="20" Background="{DynamicResource ShellBorderBrush}" Margin="4,0" />
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,2,10,2">
+          <Border Width="1" Height="20" Background="{DynamicResource ShellBorderBrush}" Margin="2,0" />
           <Button Name="UndoButton" Content="{Binding Loc[Undo]}" IsEnabled="{Binding CanUndo}" Command="{Binding UndoCommand}" />
           <Button Name="RedoButton" Content="{Binding Loc[Redo]}" IsEnabled="{Binding CanRedo}" Command="{Binding RedoCommand}" />
         </StackPanel>
 
-        <!-- Center Document Mode Badge -->
-        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="12,0">
+        <!-- Document Mode Badge -->
+        <StackPanel Name="ModeBadgeHost" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" Margin="0,2,10,2">
           <Border Name="ModeBadgeObject"
                   IsVisible="{Binding Capabilities.IsObjectMode}"
                   Background="{DynamicResource BadgeObjectBgBrush}"
@@ -100,17 +108,24 @@
           </Border>
         </StackPanel>
 
-        <!-- Right Quick Controls: Wilcom Guide, Theme, Language -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Content="{Binding Loc[WilcomWorkflow]}" Command="{Binding ShowWilcomGuideCommand}" />
+        <!-- Quick Controls: Wilcom Guide, Theme, Language -->
+        <StackPanel Name="TopRightControls" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,2,0,2">
+          <Button Name="WilcomGuideButton" Content="{Binding Loc[WilcomWorkflow]}" Command="{Binding ShowWilcomGuideCommand}" />
           <Button Name="ThemeToggleButton" Content="{Binding ThemeToggleLabel}" Command="{Binding ToggleThemeCommand}" />
           <Button Name="LanguageToggleButton" Content="{Binding Loc.LanguageCode}" Command="{Binding ToggleLanguageCommand}" MinWidth="44" />
         </StackPanel>
-      </Grid>
+      </WrapPanel>
     </Border>
 
     <!-- Row 1: 3-Column Workspace -->
-    <Grid Grid.Row="1" ColumnDefinitions="310,4,*,4,340">
+    <Grid Name="WorkspaceGrid" Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="310" MinWidth="220" />
+        <ColumnDefinition Width="4" />
+        <ColumnDefinition Width="*" MinWidth="280" />
+        <ColumnDefinition Width="4" />
+        <ColumnDefinition Width="340" MinWidth="250" />
+      </Grid.ColumnDefinitions>
       <!-- Column 0: Left Setup & Material + Target Format Profile -->
       <Border Grid.Column="0"
               Background="{DynamicResource ShellSurfaceBrush}"
@@ -240,10 +255,8 @@
               <!-- Thread Chart Matcher -->
               <StackPanel Spacing="6">
                 <TextBlock Text="{Binding Loc[ThreadChartLabel]}" FontSize="12" Foreground="{DynamicResource ShellMutedTextBrush}" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                  <ComboBox Grid.Column="0" ItemsSource="{Binding ThreadChartBrands}" SelectedItem="{Binding SelectedThreadBrand}" HorizontalAlignment="Stretch" />
-                  <Button Grid.Column="1" Content="{Binding Loc[MatchThreadAction]}" Command="{Binding MatchSelectedBlockThreadCommand}" />
-                </Grid>
+                <ComboBox ItemsSource="{Binding ThreadChartBrands}" SelectedItem="{Binding SelectedThreadBrand}" HorizontalAlignment="Stretch" />
+                <Button Name="MatchThreadButton" Content="{Binding Loc[MatchThreadAction]}" Command="{Binding MatchSelectedBlockThreadCommand}" HorizontalAlignment="Stretch" />
                 <ListBox ItemsSource="{Binding ThreadMatches}"
                          SelectedItem="{Binding SelectedThreadMatch}"
                          MaxHeight="110"
@@ -347,54 +360,54 @@
 
       <!-- Column 2: Center Canvas + Floating Toolbar + Stitch Simulator -->
       <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource ShellCanvasBrush}">
-        <!-- Canvas Mode & Tool Strip -->
+        <!-- Canvas Mode & Tool Strip (individual wrapping items prevent clipping at 980px) -->
         <Border Grid.Row="0"
+                Name="CanvasToolbarBorder"
                 Background="{DynamicResource ShellSurfaceBrush}"
                 BorderBrush="{DynamicResource ShellBorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="10,6">
-          <WrapPanel Orientation="Horizontal" ItemHeight="30">
-            <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
-              <Button Content="{Binding Loc[ViewSource]}" Command="{Binding SetViewModeCommand}" CommandParameter="Source" />
-              <Button Content="{Binding Loc[ViewVector]}" Command="{Binding SetViewModeCommand}" CommandParameter="Vector" />
-              <Button Content="{Binding Loc[ViewTrueView]}" Command="{Binding SetViewModeCommand}" CommandParameter="TrueView" />
-              <Button Content="{Binding Loc[ViewSplit]}" Command="{Binding SetViewModeCommand}" CommandParameter="Split" />
+                Padding="8,5">
+          <WrapPanel Name="CanvasToolbarWrap" Orientation="Horizontal">
+            <Button Name="ViewSourceButton" Content="{Binding Loc[ViewSource]}" Command="{Binding SetViewModeCommand}" CommandParameter="Source" Margin="0,2,4,2" />
+            <Button Name="ViewVectorButton" Content="{Binding Loc[ViewVector]}" Command="{Binding SetViewModeCommand}" CommandParameter="Vector" Margin="0,2,4,2" />
+            <Button Name="ViewTrueViewButton" Content="{Binding Loc[ViewTrueView]}" Command="{Binding SetViewModeCommand}" CommandParameter="TrueView" Margin="0,2,4,2" />
+            <Button Name="ViewSplitButton" Content="{Binding Loc[ViewSplit]}" Command="{Binding SetViewModeCommand}" CommandParameter="Split" Margin="0,2,10,2" />
+
+            <StackPanel Name="ZoomControlGroup" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,2,10,2">
+              <Button Name="ZoomOutButton" Content="-" Command="{Binding ZoomOutCommand}" MinWidth="28" />
+              <TextBlock Text="{Binding Canvas.ZoomLabel}" VerticalAlignment="Center" MinWidth="42" TextAlignment="Center" FontSize="12" />
+              <Button Name="ZoomInButton" Content="+" Command="{Binding ZoomInCommand}" MinWidth="28" />
+              <Button Name="FitCanvasButton" Content="{Binding Loc[FitCanvas]}" Command="{Binding FitCanvasCommand}" />
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
-              <Button Content="-" Command="{Binding ZoomOutCommand}" MinWidth="28" />
-              <TextBlock Text="{Binding Canvas.ZoomLabel}" VerticalAlignment="Center" MinWidth="44" TextAlignment="Center" FontSize="12" />
-              <Button Content="+" Command="{Binding ZoomInCommand}" MinWidth="28" />
-              <Button Content="{Binding Loc[FitCanvas]}" Command="{Binding FitCanvasCommand}" />
-            </StackPanel>
+            <CheckBox Name="ShowDirectionsCheck" Content="{Binding Loc[ShowDirections]}" IsChecked="{Binding Canvas.ShowDirections}" VerticalAlignment="Center" Margin="0,2,8,2" />
+            <CheckBox Name="ShowGridCheck" Content="{Binding Loc[ShowGrid]}" IsChecked="{Binding Canvas.ShowGrid}" VerticalAlignment="Center" Margin="0,2,8,2" />
+            <CheckBox Name="ShowTravelCheck" Content="{Binding Loc[ShowTravel]}" IsChecked="{Binding Canvas.ShowTravel}" VerticalAlignment="Center" Margin="0,2,10,2" />
 
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
-              <CheckBox Content="{Binding Loc[ShowDirections]}" IsChecked="{Binding Canvas.ShowDirections}" />
-              <CheckBox Content="{Binding Loc[ShowGrid]}" IsChecked="{Binding Canvas.ShowGrid}" />
-              <CheckBox Content="{Binding Loc[ShowTravel]}" IsChecked="{Binding Canvas.ShowTravel}" />
-            </StackPanel>
+            <ToggleButton Name="SelectRegionToolButton"
+                          IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                          Content="{Binding Loc[SelectTool]}"
+                          ToolTip.Tip="{Binding Loc[SelectToolTip]}"
+                          IsChecked="{Binding !Canvas.IsHideRegionToolActive, Mode=OneWay}"
+                          Command="{Binding ActivateSelectRegionToolCommand}"
+                          Margin="0,2,4,2" />
+            <ToggleButton Name="HideRegionToolButton"
+                          IsVisible="{Binding Capabilities.CanEditRegionParams}"
+                          Content="{Binding Loc[HideTool]}"
+                          ToolTip.Tip="{Binding Loc[HideToolTip]}"
+                          IsChecked="{Binding Canvas.IsHideRegionToolActive}"
+                          Margin="0,2,6,2" />
+            <Button Name="ShowAllHiddenButton"
+                    Content="{Binding ShowAllRegionsLabel}"
+                    IsVisible="{Binding HasHiddenRegions}"
+                    Command="{Binding ShowAllHiddenRegionsCommand}"
+                    Margin="0,2,6,2" />
 
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
-                        IsVisible="{Binding Capabilities.CanEditRegionParams}">
-              <ToggleButton Name="SelectRegionToolButton"
-                            Content="{Binding Loc[SelectTool]}"
-                            ToolTip.Tip="{Binding Loc[SelectToolTip]}"
-                            IsChecked="{Binding !Canvas.IsHideRegionToolActive, Mode=OneWay}"
-                            Command="{Binding ActivateSelectRegionToolCommand}" />
-              <ToggleButton Name="HideRegionToolButton"
-                            Content="{Binding Loc[HideTool]}"
-                            ToolTip.Tip="{Binding Loc[HideToolTip]}"
-                            IsChecked="{Binding Canvas.IsHideRegionToolActive}" />
-              <Button Name="ShowAllHiddenButton"
-                      Content="{Binding ShowAllRegionsLabel}"
-                      IsVisible="{Binding HasHiddenRegions}"
-                      Command="{Binding ShowAllHiddenRegionsCommand}" />
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
-                        IsVisible="{Binding Canvas.IsSplitMode}" Margin="12,0,0,0">
+            <StackPanel Name="SplitSliderPanel"
+                        Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                        IsVisible="{Binding Canvas.IsSplitMode}" Margin="0,2,6,2">
               <TextBlock Text="{Binding Loc[SplitSliderLabel]}" FontSize="11" VerticalAlignment="Center" />
-              <Slider Value="{Binding Canvas.SplitPosition}" Minimum="0" Maximum="1" Width="110" VerticalAlignment="Center" />
+              <Slider Name="SplitPositionSlider" Value="{Binding Canvas.SplitPosition}" Minimum="0" Maximum="1" Width="104" VerticalAlignment="Center" />
             </StackPanel>
           </WrapPanel>
         </Border>
@@ -402,10 +415,10 @@
         <!-- Stale / Simplified Banners -->
         <StackPanel Grid.Row="1" Spacing="4" Margin="8,4,8,0">
           <Border IsVisible="{Binding IsPlanStale}" Background="{DynamicResource ShellWarningBgBrush}" CornerRadius="6" Padding="8,4">
-            <TextBlock Text="{Binding Loc[StaleBanner]}" Foreground="{DynamicResource ShellWarningTextBrush}" FontSize="11" />
+            <TextBlock Text="{Binding Loc[StaleBanner]}" Foreground="{DynamicResource ShellWarningTextBrush}" FontSize="11" TextWrapping="Wrap" />
           </Border>
           <Border IsVisible="{Binding IsPlanSimplified}" Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="6" Padding="8,4">
-            <TextBlock Text="{Binding Loc[SimplifiedBanner]}" Foreground="{DynamicResource ShellMutedTextBrush}" FontSize="11" />
+            <TextBlock Text="{Binding Loc[SimplifiedBanner]}" Foreground="{DynamicResource ShellMutedTextBrush}" FontSize="11" TextWrapping="Wrap" />
           </Border>
         </StackPanel>
 
@@ -436,65 +449,74 @@
           </Grid>
         </Border>
 
-        <!-- Bottom Stitch Simulator Bar -->
+        <!-- Bottom Stitch Simulator Bar (reflows cleanly at compact center widths) -->
         <Border Grid.Row="3"
+                Name="SimulatorBarBorder"
                 Background="{DynamicResource ShellSurfaceBrush}"
                 BorderBrush="{DynamicResource ShellBorderBrush}"
                 BorderThickness="0,1,0,0"
-                Padding="12,8">
+                Padding="10,6">
           <Grid>
             <TextBlock Text="{Binding Loc[SimulatorUnavailable]}"
                        IsVisible="{Binding !Canvas.HasPlaybackTimeline}"
-                       FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
-            <Grid RowDefinitions="Auto,Auto" RowSpacing="6"
+                       FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}"
+                       TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Grid Name="SimulatorActiveGrid"
+                  RowDefinitions="Auto,Auto,Auto"
+                  ColumnDefinitions="Auto,*"
+                  RowSpacing="4"
+                  ColumnSpacing="10"
                   IsVisible="{Binding Canvas.HasPlaybackTimeline}">
-              <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                  <Button Content="{Binding Loc[SimulatorReset]}" Command="{Binding ResetPlaybackCommand}" />
-                  <Button Content="«" Command="{Binding StepPlaybackColorPrevCommand}" ToolTip.Tip="Previous color block" />
-                  <Button Content="{Binding Loc[SimulatorStepBack]}" Command="{Binding StepPlaybackBackwardCommand}" />
-                  <Button Content="{Binding Loc[SimulatorPlay]}" IsVisible="{Binding !Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" Classes="Primary" />
-                  <Button Content="{Binding Loc[SimulatorPause]}" IsVisible="{Binding Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" />
-                  <Button Content="{Binding Loc[SimulatorStepForward]}" Command="{Binding StepPlaybackForwardCommand}" />
-                  <Button Content="»" Command="{Binding StepPlaybackColorNextCommand}" ToolTip.Tip="Next color block" />
-                </StackPanel>
-                <Slider Grid.Column="1"
-                        Minimum="0"
-                        Maximum="{Binding Canvas.TotalPlaybackCommands}"
-                        Value="{Binding Canvas.PlaybackSliderValue, Mode=TwoWay}"
-                        VerticalAlignment="Center" />
-              </Grid>
+              <WrapPanel Grid.Row="0" Grid.Column="0" Name="SimulatorTransportPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Name="SimulatorResetButton" Content="{Binding Loc[SimulatorReset]}" Command="{Binding ResetPlaybackCommand}" Margin="0,1,4,1" />
+                <Button Name="SimulatorPrevColorButton" Content="«" Command="{Binding StepPlaybackColorPrevCommand}" ToolTip.Tip="Previous color block" Margin="0,1,4,1" />
+                <Button Name="SimulatorStepBackButton" Content="{Binding Loc[SimulatorStepBack]}" Command="{Binding StepPlaybackBackwardCommand}" Margin="0,1,4,1" />
+                <Button Name="SimulatorPlayButton" Content="{Binding Loc[SimulatorPlay]}" IsVisible="{Binding !Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" Classes="Primary" Margin="0,1,4,1" />
+                <Button Name="SimulatorPauseButton" Content="{Binding Loc[SimulatorPause]}" IsVisible="{Binding Canvas.IsPlaying}" Command="{Binding TogglePlaybackCommand}" Margin="0,1,4,1" />
+                <Button Name="SimulatorStepForwardButton" Content="{Binding Loc[SimulatorStepForward]}" Command="{Binding StepPlaybackForwardCommand}" Margin="0,1,4,1" />
+                <Button Name="SimulatorNextColorButton" Content="»" Command="{Binding StepPlaybackColorNextCommand}" ToolTip.Tip="Next color block" Margin="0,1,0,1" />
+              </WrapPanel>
 
-              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
-                              IsVisible="{Binding Canvas.HasActiveStop}">
-                    <Border Name="SimulatorStopSwatch"
-                            Width="12" Height="12" CornerRadius="3"
-                            Background="{Binding Canvas.ActiveStopDisplayRgb, Converter={StaticResource HexToBrush}}"
-                            BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1"
-                            VerticalAlignment="Center" />
-                    <TextBlock Name="SimulatorStopText"
-                               Text="{Binding Canvas.ActiveStopLabel}"
-                               FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Border Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                    <TextBlock Name="SimulatorStageText"
-                               Text="{Binding Canvas.CurrentPhaseLabel}"
-                               FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
-                  </Border>
-                  <TextBlock Name="SimulatorDurationText"
-                             Text="{Binding Canvas.DurationText}"
+              <Slider Name="SimulatorSlider"
+                      Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="1"
+                      Minimum="0"
+                      Maximum="{Binding Canvas.TotalPlaybackCommands}"
+                      Value="{Binding Canvas.PlaybackSliderValue, Mode=TwoWay}"
+                      VerticalAlignment="Center" />
+
+              <WrapPanel Name="SimulatorStatusWrap"
+                         Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                         Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Name="SimulatorStopGroup" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                            Margin="0,2,10,2"
+                            IsVisible="{Binding Canvas.HasActiveStop}">
+                  <Border Name="SimulatorStopSwatch"
+                          Width="12" Height="12" CornerRadius="3"
+                          Background="{Binding Canvas.ActiveStopDisplayRgb, Converter={StaticResource HexToBrush}}"
+                          BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1"
+                          VerticalAlignment="Center" />
+                  <TextBlock Name="SimulatorStopText"
+                             Text="{Binding Canvas.ActiveStopLabel}"
+                             FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Border Name="SimulatorStageBadge" Background="{DynamicResource ShellSurfaceAltBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center" Margin="0,2,10,2">
+                  <TextBlock Name="SimulatorStageText"
+                             Text="{Binding Canvas.CurrentPhaseLabel}"
                              FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
-                  <TextBlock Name="SimulatorProgressText"
-                             Text="{Binding Canvas.PlaybackProgressText}"
-                             FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Name="SimulatorDurationText"
+                           Text="{Binding Canvas.DurationText}"
+                           FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}"
+                           VerticalAlignment="Center" Margin="0,2,10,2" />
+                <TextBlock Name="SimulatorProgressText"
+                           Text="{Binding Canvas.PlaybackProgressText}"
+                           FontWeight="SemiBold" FontSize="12"
+                           VerticalAlignment="Center" Margin="0,2,12,2" />
+                <StackPanel Name="SimulatorSpeedGroup" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,2,0,2">
+                  <NumericUpDown Name="SimulatorSpmInput" Value="{Binding Canvas.StitchesPerMinute}" Minimum="60" Maximum="6000" Increment="150" FormatString="0" Width="92" />
+                  <TextBlock Name="SimulatorSpeedLabel" Text="{Binding Loc[SimulatorSpeed]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <NumericUpDown Value="{Binding Canvas.StitchesPerMinute}" Minimum="60" Maximum="6000" Increment="150" FormatString="0" Width="92" />
-                  <TextBlock Text="{Binding Loc[SimulatorSpeed]}" FontSize="11" Foreground="{DynamicResource ShellMutedTextBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-              </Grid>
+              </WrapPanel>
             </Grid>
           </Grid>
         </Border>
