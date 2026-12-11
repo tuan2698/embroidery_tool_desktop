@@ -1,0 +1,4627 @@
+{
+  "schema_version": 1,
+  "purpose": "internal",
+  "description": "Self-contained internal corpus (preserves human-reviewed entries; combine with studio PES via --materialize-studio-dir).",
+  "samples": [
+    {
+      "id": "s3-syn-001",
+      "family": "syn-family-001",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-001.svg",
+          "sha256": "f3367c0a0d30d458890f2cc13ba630fa83900982cc2e8c112bc08d6b75415a0c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-001.vung.json",
+          "sha256": "810842f15601951e2abc6a72a33c1e55c30a2117e331716b922a12301e334fc6",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-001.nhan.csv",
+          "sha256": "6453d9f22a0fd037054daffc34cf70fd2fae6fa109fe0d1f46f9a12d737d97e3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-002",
+      "family": "syn-family-002",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-002.svg",
+          "sha256": "49d5e7126a9f903ff473fdd3317ef006a1b2c8cd503babe58b84e551ef635a70",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-002.vung.json",
+          "sha256": "3c72ff0386f5aaf6cd9482b120b1a73f3178988a0c429c474207da66b8a0d0d5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-002.nhan.csv",
+          "sha256": "c6974d63d4417533f209a3e5caf952cf7c97669f3da0b4d0a4b0aa1453e233e5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-003",
+      "family": "syn-family-003",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-003.svg",
+          "sha256": "62d57041cfb5ab5e1bcc70d0b7a0bc2292c67d66a744b8319ca13fe316cb7e56",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-003.vung.json",
+          "sha256": "87172eee8d467d11db56064087d861350a5bb9aaae32f4e1d276dc656a43312a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-003.nhan.csv",
+          "sha256": "0a6d65ed4d3ce3b261d23079a13c4c05ae5616bec697a680cf363eb941419184",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-004",
+      "family": "syn-family-004",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-004.svg",
+          "sha256": "1b8cca68483d9c4ac53fa3f6028166f7d3c892238416ec6300208c989b246acf",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-004.vung.json",
+          "sha256": "3bcc3788fcbea6bb0e8e08eda61677c47142c3bebac98ad93e8149cb8484265c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-004.nhan.csv",
+          "sha256": "c2b80a4e5dc1cd765e30f7cedfe26516e0617c5f16abd763c9ccb7259b9bb360",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": true
+    },
+    {
+      "id": "s3-syn-005",
+      "family": "syn-family-005",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-005.svg",
+          "sha256": "c9f0d9b07247e9a0e77cea1913db1f23ebde241bf3283a23961a9383d8a7a94c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-005.vung.json",
+          "sha256": "738c36783b81f3cabef588636901e9cb526f19944aa465c28f70f5220e53ba09",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-005.nhan.csv",
+          "sha256": "8534e81d8fbd3498d535cfeaba915ee766c59947491e943ce39694227b5841cb",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": true
+    },
+    {
+      "id": "s3-syn-006",
+      "family": "syn-family-006",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-006.svg",
+          "sha256": "8cec3b1ec11d7e7a3ee3b49784115b9f15cfaf39855884a40ebf208081e2f3d6",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-006.vung.json",
+          "sha256": "c821d7a53d04207fe0df720bdfa7a1639ef6c7468e43d72c624bce3d9f539eb2",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-006.nhan.csv",
+          "sha256": "203374203fa65eb5d1becebe3585e5b42e12f9f00c6343ccdd7c2194f057105d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": true
+    },
+    {
+      "id": "s3-syn-007",
+      "family": "syn-family-007",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-007.svg",
+          "sha256": "7b6a4e939b1ae6c4b47e38b5ebb6bbcdac31c72358365aff5005010cad912525",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-007.vung.json",
+          "sha256": "eb6c0e8be9cd2fb2265e7a8b613081dac68e5fc0fee166afc077b958f31b5a6a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-007.nhan.csv",
+          "sha256": "acba5f2ec9a7527ab6d5a0c605c07984eabbf3bc3d7a26840313fad3b5181db4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-008",
+      "family": "syn-family-008",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-008.svg",
+          "sha256": "e8657e5954d6f51ae0bcd976e04b0cdd730b3f248f1895db09b8b7e733ca1b19",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-008.vung.json",
+          "sha256": "6df4793c0777f5486c7dfc3caf76537a8881fd70085735541e764f08dffdaa99",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-008.nhan.csv",
+          "sha256": "1cde412bc57f9897d947b11b5c6bb71635670e3dea1d826d5722da18451911da",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-009",
+      "family": "syn-family-009",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-009.svg",
+          "sha256": "608d957f81a388b4fbf76d276aece26f7a6bd1c051478edaa3b7367c28393357",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-009.vung.json",
+          "sha256": "b641ded06e6918a6e7ac2992c20121ed2d52e900be5be2923ed4c9492582e4ee",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-009.nhan.csv",
+          "sha256": "4a45c9dd601abc607708fcc2be92600f694a9f9a8be9c42408234e68bcb7834a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-010",
+      "family": "syn-family-010",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-010.svg",
+          "sha256": "c0f811a49796fda6226f77dbb0a87b28ac372d3776d9768ccf61e63d885c0c13",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-010.vung.json",
+          "sha256": "2dfa7da7a7b89c41a4461e9e5afa8d2c27eb5d8913768a4c4d773978b93cb218",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-010.nhan.csv",
+          "sha256": "68b891723ecf0bd155055e76fa409c31947e82e400092938545047689d758fc8",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-011",
+      "family": "syn-family-011",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-011.svg",
+          "sha256": "256da24de07bff85266bcd3dc401e5fde112b4931b8836c8124063825849e985",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-011.vung.json",
+          "sha256": "93523b1580b1cfa933c4e8c59f2f935f2b9c952666ee34be8d9fc1c9cf1ad49a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-011.nhan.csv",
+          "sha256": "e1cfd4826163c6648d481fd50d417429ae5b0d609c153344edb08a2a901d7d90",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-012",
+      "family": "syn-family-012",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-012.svg",
+          "sha256": "98a5e547a61c6ab5527e7e18b0c9071d0dc7b2698a650e843ddc54c3a4413f4e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-012.vung.json",
+          "sha256": "20b7f142f8e1c3d869e38622f7864980396ae622667f6212daa3fc639127581e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-012.nhan.csv",
+          "sha256": "8a25d54511db0f1dab951aa5668653c4e989e469fa1ec87a60eec0e156a713c0",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-013",
+      "family": "syn-family-013",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-013.svg",
+          "sha256": "a0246ab6e528a8829d12040eb482f4914b8824be86339245c62e8cfd433f034a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-013.vung.json",
+          "sha256": "039f2d2afec44caea4298eae6c377aa5eed89463e99d5339f05e41c76085831f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-013.nhan.csv",
+          "sha256": "51c2d2d0baa83a682809cb34d2419d7cbb18b8d7f68729262473d32a7778f51d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-014",
+      "family": "syn-family-014",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-014.svg",
+          "sha256": "88c8c041490c799cf87a5e5bdd2c83655c191ab4db732bb75b571f72451742f5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-014.vung.json",
+          "sha256": "304a8368a5f4fe0ce6be49a9bd1a9abe8206c931a4652e331a1002d68beddaf4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-014.nhan.csv",
+          "sha256": "937eb744a489fdb2a934ca8ab3cf06a0fe46d738f19a15a66085acfb7c653b82",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-015",
+      "family": "syn-family-015",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-015.svg",
+          "sha256": "5f86398d57a4f6b9c01848a10f602eaf2da89916d57b139278038d1244131078",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-015.vung.json",
+          "sha256": "dbbf2efd4debce5b1ab2a8a666af18d827523662836c2313e308e61faf6145b7",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-015.nhan.csv",
+          "sha256": "cf405bbbfee0202067ef050c9815eec3e76fd479b43296888e2156de3c6a473c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-016",
+      "family": "syn-family-016",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-016.svg",
+          "sha256": "c2866e59e655c6a2de9bb3d068fb5e856b6bdc71a4df4834a31a1072a4986eca",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-016.vung.json",
+          "sha256": "854a2198af221cd4416944fdfa9c754454f8353ffc1063768cc4e49e4baf06b3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-016.nhan.csv",
+          "sha256": "a9bae7bb81d4c0e85b23df42bd995e19ddfdcd23010299badb930b1d7ed1965a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-017",
+      "family": "syn-family-017",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-017.svg",
+          "sha256": "eac5273eec1df6813fe1c754357b15c354a0e0aaee6cd9125bfb77bb85618cbe",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-017.vung.json",
+          "sha256": "5aaa75d075594df90c8f4f6e21a3e444eb223d12702f3fe479f635154c2ee2a4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-017.nhan.csv",
+          "sha256": "8534e81d8fbd3498d535cfeaba915ee766c59947491e943ce39694227b5841cb",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-018",
+      "family": "syn-family-018",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-018.svg",
+          "sha256": "459016fd4515fa525d195b27259f86673003c2cdc26e68074b64e6e6b883b112",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-018.vung.json",
+          "sha256": "c7e61b9507f3cf68f56dc814daa2b8f1c494d02acab2a6fbf5f9dec1d8ce3c15",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-018.nhan.csv",
+          "sha256": "f00a24bee241ee92d2b0482891202ced8e872e7286a1fd38dc1332f55ab0828e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-019",
+      "family": "syn-family-019",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-019.svg",
+          "sha256": "f3bb45d2f99774704da014f73b89323e3bbdf446bb506e9f127449d292b768b0",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-019.vung.json",
+          "sha256": "8222da4f2d582160d79524c8e8937f21abdd929fe1ba8cdb4ab2db48517d2e91",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-019.nhan.csv",
+          "sha256": "cf405bbbfee0202067ef050c9815eec3e76fd479b43296888e2156de3c6a473c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-020",
+      "family": "syn-family-020",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-020.svg",
+          "sha256": "34e07528f190f14f9259db5f662c80bdc3d6b8e8e667ae586dd8b135eadf980f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-020.vung.json",
+          "sha256": "a8a0112c258f966036a1c61a27c544ea724f7f2c78b07523839af15b517f1f1d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-020.nhan.csv",
+          "sha256": "f6e4e84388fa9fae663533445f3c69c39fbe235aa759104036cdf8ef332f127e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-021",
+      "family": "syn-family-021",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-021.svg",
+          "sha256": "f490b5d016991425fc98bd54597dcf2fd3180df4413075637821df8201097c6d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-021.vung.json",
+          "sha256": "6120039a21a94b4d4360a50ff6d5615059fe26305964b8b092503c8be082b629",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-021.nhan.csv",
+          "sha256": "c99362453efc6615b7bfc5cc251e1706ca84ff7bcff12de8293b0864811c5e2c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-022",
+      "family": "syn-family-022",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-022.svg",
+          "sha256": "25f110c5bd7bb7bdc56dc6e7b69d2b18f820e0c7f24e97cf178f9b7edeb44234",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-022.vung.json",
+          "sha256": "d21ee6eab9da37e6eff83bc992a5f7c99d867d72cef6b2d757592789510d282f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-022.nhan.csv",
+          "sha256": "c9cac302037c7cc141e37a1fc3f2d274ca66aa3f01b959a8fbc2ad6edaf5a64c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-023",
+      "family": "syn-family-023",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-023.svg",
+          "sha256": "1c369d0c512e3ba4d193becd82191d31537e0ac93510a3b873b615881bd97e30",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-023.vung.json",
+          "sha256": "c55f2c5452eefb681140f7b5176db897c148aadaafc7fc682a7111f833810ac8",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-023.nhan.csv",
+          "sha256": "fbad3a9fba61ee0a8c711728907aaf41732e08ac01e251bc2b7695e4c2cfc202",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-024",
+      "family": "syn-family-024",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-024.svg",
+          "sha256": "7e3b61690ff4385f1905285665ea2fe17947620e284cc1ec81c6debc01ab37ea",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-024.vung.json",
+          "sha256": "cebf4634e45683f6b6bb9a560a935deabda745c2c92cb36920a1330d5a81cd9b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-024.nhan.csv",
+          "sha256": "790b26d2da26905720726270e96f49b2aa70d47e8676e1f9845fafeda9c8bba9",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-025",
+      "family": "syn-family-025",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-025.svg",
+          "sha256": "d64d085ef80ab516183e19d4385faea47c15d54e97ae7b6af7b9d43421b39db9",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-025.vung.json",
+          "sha256": "53a54b42d9e9227a148d41bb0c3230079853384396bfb33f85861595a33237e3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-025.nhan.csv",
+          "sha256": "16f654efcedd2e77aa2b41b2ea03db3868dd8868d7da7e57138d06ea67794655",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-026",
+      "family": "syn-family-026",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-026.svg",
+          "sha256": "339695d0c5115aa618214f7f7f7d774b2aba076a58db2ec61e6f549f809a908b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-026.vung.json",
+          "sha256": "c9cbbb3e1ee401a8dd3a24026683a99fb25ec47a0ff175cbcf3dfd14b43ac844",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-026.nhan.csv",
+          "sha256": "5dab22ebc77303e12f40940b0bbd3c0b34cca8829bbee2bf554b20f685dc2299",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-027",
+      "family": "syn-family-027",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-027.svg",
+          "sha256": "ea969060493e87c548cbc3d9fec8adf2bc2cb3c9466a3be83aa6b79b13620719",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-027.vung.json",
+          "sha256": "ba046d875c1a40e53c6bbc639190199f75ac67e8ca14c6df000cd0aac8eae89c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-027.nhan.csv",
+          "sha256": "a43faa6fcb962b65796bfc9e173e3dc8ca55aa545d75a9ae82f6edbb4296746c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-028",
+      "family": "syn-family-028",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-028.svg",
+          "sha256": "6b4d7a84b75d507a636c3b64bbe98fb6f4cbda51d1768b56de284af63deb7899",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-028.vung.json",
+          "sha256": "e702215fc566d8c25fb96e241784811c3b9b35fd0e2fb018a8c63f4121640ebd",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-028.nhan.csv",
+          "sha256": "69b083bdbce09a880ec964123c490581533bb53d3aa74664d85c0c026a5ec410",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-029",
+      "family": "syn-family-029",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-029.svg",
+          "sha256": "97a2699dd5325eda3e32c93506c51519992d4b0ae577ac6f1b79bf2992d1fac0",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-029.vung.json",
+          "sha256": "2ee65cd25bf211a305aac9a130fa8a73dd7094f7af1e7a03b2e7c5a33d619acb",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-029.nhan.csv",
+          "sha256": "db46fd8955e2e360f73118dd217dd1fb91f2538de6ae456c9acb52fc76d6b6d5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-030",
+      "family": "syn-family-030",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-030.svg",
+          "sha256": "5737d89c391483c73ca1021abef17ef688739fa09cf3dcda6835a1a3af1075bb",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-030.vung.json",
+          "sha256": "215a66f838aa486dfcd776c01f4ec28368fab5e97b1d3773b0b0bc259419dba5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-030.nhan.csv",
+          "sha256": "8fd3e834ed5cb37800c81fa5fda50fba18567ddf6cc041b1f7d0d345cc2955df",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-031",
+      "family": "syn-family-031",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-031.svg",
+          "sha256": "cc13d5b318ff2b7aa802b08b178c44341b2864501fcb291958f18324b3aa61d2",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-031.vung.json",
+          "sha256": "800dda75dd3bc7d0f6f632b61bd31b1a2bfbc812fd75931e18a559cd1515711e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-031.nhan.csv",
+          "sha256": "cd464d0f3ab026898af3d7f2f3a4d32c1873282dfdf68806e7ead4f8dc020d23",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-032",
+      "family": "syn-family-032",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-032.svg",
+          "sha256": "1d999c461dfcd9a4d4e65e84c1ce9b9092bef873f16ac18a7285a0ae2db70def",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-032.vung.json",
+          "sha256": "a56429439fbf0af4a2a7301f5f789c0203335241e57846465525900fb195dfca",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-032.nhan.csv",
+          "sha256": "ba4461c4af2c9f3d4db4621b87f42257ba8050bc5a3bed9c2096888a2cb0fadc",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-033",
+      "family": "syn-family-033",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-033.svg",
+          "sha256": "9ee2972df8107a565b5e4284d8e48f128e94b77c67ab23ea55352b945a14b29e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-033.vung.json",
+          "sha256": "2644d4eb3b548e50bea1a1d78ad0493e26b44df347226319eee13d15f8b83e9b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-033.nhan.csv",
+          "sha256": "6df27dc67eb0c26c7f101f5ebfefed84ab1ca2ff440012c35c26ac8d9454e860",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-034",
+      "family": "syn-family-034",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-034.svg",
+          "sha256": "32e5bc9bae09b79d843bd86359d1d0dc4e2efb26f8088149a42aeb03c28a2b34",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-034.vung.json",
+          "sha256": "89795ead98b0a3a7a77f794ece49905b85516c50afe26bbded0e8914fe291800",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-034.nhan.csv",
+          "sha256": "addf40f9e059e4449a2b66bb205fc39e5d3d6ce7dcf39eee62f026454ff0bb35",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-035",
+      "family": "syn-family-035",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-035.svg",
+          "sha256": "413b7f7404629118bb35d609bc7bf7ecaa6033e596dc31e07d27e7f3eeb35f72",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-035.vung.json",
+          "sha256": "7f997d0e73ae64f23d952a51781992e48c87ab7496426da794388cf781e2c5b3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-035.nhan.csv",
+          "sha256": "da946b781da02e2539d3be131ac93e9e4913bb466c698b038f4f6c949fc34b39",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-036",
+      "family": "syn-family-036",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-036.svg",
+          "sha256": "8ed9c948fee498a81836ce8473005a767ec134414b30910fca6d0e1834ccda29",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-036.vung.json",
+          "sha256": "e8ff075574f53b1eb2354bbf1e6af7d21cc3e117297562c81cae8c37a044c9e4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-036.nhan.csv",
+          "sha256": "11f3f57b7d2c5c810ac142863f04784c9fa562f59a38f432ff0e9de3667c11d3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-037",
+      "family": "syn-family-037",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-037.svg",
+          "sha256": "fd12cf1ef2bbd94c3611fdf1d20e3c64b9b7520f8da3db2be4443d4a750ea208",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-037.vung.json",
+          "sha256": "c4a6e98ee3147f1d01a81289505ed9f23d6871a31ae7164784b457185ab04188",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-037.nhan.csv",
+          "sha256": "d622bc63b91ed1de2581ddfc0a5809353881ef8b6f2764ccf732bde7c81d5d25",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-038",
+      "family": "syn-family-038",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-038.svg",
+          "sha256": "ff9bb5d8f7e3492c48b1393db0179f7de48561074688960d094f12f66e89ff0c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-038.vung.json",
+          "sha256": "a91c0ef9418bf708266becfad8e39a3e63bc8f0fb742d4f7315f2978b9967852",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-038.nhan.csv",
+          "sha256": "a522aed4c78580573c9af28e492225ceb8665cbb45e3a78daf1fc0c8d4a85396",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-039",
+      "family": "syn-family-039",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-039.svg",
+          "sha256": "e71594d8a350576f2d2d9da63644e9c8242696179edeb485b476d651da4e87e4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-039.vung.json",
+          "sha256": "954ee997c9f02f8e51173db0198d814d0c2ccffe7f0d71089beb9a4532c2de9e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-039.nhan.csv",
+          "sha256": "f1cd94c752420bc868390ddb6681a732fb2e67e3bb073eb9d92138d9d1aee511",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-040",
+      "family": "syn-family-040",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-040.svg",
+          "sha256": "0e0a2feb77e980cc7b7edb9d3d959c20a9655a1ef796d5de2e68c2e1c7cd71bd",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-040.vung.json",
+          "sha256": "6256218f2c1fb12c3e0a5028673140ac4b041493d5c4123eb96b89c266b4f314",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-040.nhan.csv",
+          "sha256": "f6e4e84388fa9fae663533445f3c69c39fbe235aa759104036cdf8ef332f127e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-041",
+      "family": "syn-family-041",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-041.svg",
+          "sha256": "3964ab7559df02f26b9cc9771144bc1979d5556a686319be097f9b0f1f102660",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-041.vung.json",
+          "sha256": "761985f265a4a5f14d15604cf6ad32579aa3077588cb474f9c3ddf5f699db58c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-041.nhan.csv",
+          "sha256": "4c0a484d2931c17da116f0faeebeb395ae88b1968ad6e34f187ef24fea7902b7",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-042",
+      "family": "syn-family-042",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-042.svg",
+          "sha256": "939dc90a2c0a3fd9cd6a130f618538ec58253cb8d3ea8b774a2b27075745bb62",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-042.vung.json",
+          "sha256": "3ddc65bc5e945f2a264533d0d35abcfc359070525af2cccec585250cb8f7acb6",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-042.nhan.csv",
+          "sha256": "59f2d2961bfa781ef32c457f6789f813e8890b6e92e76bd1874c021bf0477309",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-043",
+      "family": "syn-family-043",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-043.svg",
+          "sha256": "2d2d07d618bce4585ac5689b3e7f2c8de6002fecea87928d2712d5a45c7059f4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-043.vung.json",
+          "sha256": "594e9019a123be38436de67a6c7ef5529da5126364b5ce07cc7ae581f8cf77a5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-043.nhan.csv",
+          "sha256": "20593b093344ab99997e6dc807dcaba12556b0d7faf41801c1f2105d799ca5a6",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-044",
+      "family": "syn-family-044",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-044.svg",
+          "sha256": "fdb879c2fdeade56af6d7fc7f6e15b001eda14997d270949f8c9ab331ba93995",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-044.vung.json",
+          "sha256": "e34ffcff1b7346ff574e0deb22a0b212b7ad5592ecc88e9d2e892826dfb1c592",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-044.nhan.csv",
+          "sha256": "0f07cf62a03e040de7e2fcd6baa578eb9684b2ff015e2d06bf3e3fa996aa34f5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-045",
+      "family": "syn-family-045",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-045.svg",
+          "sha256": "77acded929e2c5a40384b84f984c8b3b35a8bfdc3df758c7a548704b0a3e070b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-045.vung.json",
+          "sha256": "14f8a370fe34072051abe11f7affe50011a0130b4ac8eb920ff875976956997c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-045.nhan.csv",
+          "sha256": "bded45551630e0907e1cc9a3efeae6637484c871d6322c1b9015137d55b68b34",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-046",
+      "family": "syn-family-046",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-046.svg",
+          "sha256": "eadb701e366720a2340c4f0bbdbbeb2c74b84adcfd271cfb658622a50ff103cf",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-046.vung.json",
+          "sha256": "b2acd61cfd08d56c14d87f4f9a7a759f4e9f09e51df1d789c8c8bffec262d786",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-046.nhan.csv",
+          "sha256": "24705799d9535aca236ac5d1c37f16699dd15bcf8426215f7c8d2003e47707cf",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-047",
+      "family": "syn-family-047",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-047.svg",
+          "sha256": "b1b383762ef1a19287863f9c81aca9e0dff5933a3349e7981f326195cc6a4e99",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-047.vung.json",
+          "sha256": "232e2b32537d131ee873be1b7e5105974ba1b6ae085745403be4a470a772645d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-047.nhan.csv",
+          "sha256": "5621b4dea2b711b7c9dee97e7f58f15649148e7a7a7a1c6d2ec8d25c63aebb97",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-048",
+      "family": "syn-family-048",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-048.svg",
+          "sha256": "a58912ec57f2f1769dc54ed5208bf98ae167e8b66be3c88e399d85a236245a6c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-048.vung.json",
+          "sha256": "ec1f71803718e3443f963a08117c5e58ac3a40f07758f0120dee1ce12cd6ea50",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-048.nhan.csv",
+          "sha256": "d6caf5ddc1efb50d137304639e6ee2165e2fa720e6ca4d80a46c527908a67a17",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-049",
+      "family": "syn-family-049",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-049.svg",
+          "sha256": "6b3cfff30288e41420a436c32bc9fb6719bbc6478b84870f59ff2c912d3481c5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-049.vung.json",
+          "sha256": "ce1d5f7537e4b9946d2d341e9e535368bd181b661e84488ccc8845d98a7572e7",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-049.nhan.csv",
+          "sha256": "10fb3cc749260b5087b32d1e50fd3030dda89659d10822da435798c7fb5f5c49",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-050",
+      "family": "syn-family-050",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-050.svg",
+          "sha256": "af8ca9b6956c0a359cb61bb32a541368dc8989cf86272527ccef07423d68b59d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-050.vung.json",
+          "sha256": "83b689138da27d8d0a1ed835833f829d5b9bf84bce89d9191dcf0af3fcb89439",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-050.nhan.csv",
+          "sha256": "4e747c9b44ca37140da2f4604d879992a2985c53a1b12ddf92bcb3ca9a7d7541",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-051",
+      "family": "syn-family-051",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-051.svg",
+          "sha256": "87674f67f9b2978df3167f85bd1a9356912ded314f702bcd17caa48d9f6b738b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-051.vung.json",
+          "sha256": "80c71c3fe714d4169bd15ec71e4912934debcefe6938c2cb2feab02ab816f4be",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-051.nhan.csv",
+          "sha256": "f66378b109918b392876c80a3ce7a4aa4153a4647bdf48d7a550cc17a3589dc8",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-052",
+      "family": "syn-family-052",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-052.svg",
+          "sha256": "ba827bd09ecc217557bc368d529f87764cc32dbb5a0029d86a286af3397ec0b2",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-052.vung.json",
+          "sha256": "7d9b79648348e23ed878ae6e4964f0ac749059c9b7dd37c532e0eccdbfaf6557",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-052.nhan.csv",
+          "sha256": "efaa1eb3e885b451b360ad4c17b93809496dc2fada1dd5edc164bebdc2720951",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-053",
+      "family": "syn-family-053",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-053.svg",
+          "sha256": "95b28996be3a17cbc826d0c4b5700f9e27d87776ca4f80e28dbce7563af7d34f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-053.vung.json",
+          "sha256": "3a46485205aa0d08635ce8b3cbab6fc92987b39ccca0dc762d4b35ff15226326",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-053.nhan.csv",
+          "sha256": "f6f86a13e6d409198e564cc0022b396d5a53039c6e06750a974eeb653728689f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-054",
+      "family": "syn-family-054",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-054.svg",
+          "sha256": "ac11c8dd5b5a9155f1df83916a710e14e95cc0b5d7bd8ef4fe681433d55f87ae",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-054.vung.json",
+          "sha256": "178e7064afed6365039bab89d2457034dbfb57e09cc74ed2d96f7e839df0f638",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-054.nhan.csv",
+          "sha256": "25b69be65431f5b3c79efd5390645528c701d19b07e0ec530facd844dea18bda",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-055",
+      "family": "syn-family-055",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-055.svg",
+          "sha256": "ee39f2711054807a315ea6770ff524d3ae5a769f028f726f05c7b13e9a4e128f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-055.vung.json",
+          "sha256": "c6550a9d5492cff302d1f82a8d0e41ca0c5d8cfc2e8fd112095afd8fdd220e29",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-055.nhan.csv",
+          "sha256": "6622e20ae14047a6ef3c0ad8b2037b61c85da7820615c8e41ba7d1a03b7533ef",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-056",
+      "family": "syn-family-056",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-056.svg",
+          "sha256": "588c71878c257916bb536999ede87f9f6364d11510e0e28307154ab1f4419c66",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-056.vung.json",
+          "sha256": "158899f7acdf2b3b095617875788bd5b4b9cb5f636112f1be1dbf6fdd15360b0",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-056.nhan.csv",
+          "sha256": "6f2a492aa5d0d6c9741127bd8e55f1c1ad7c3fda4a51f71b25f5b2080e49028e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-057",
+      "family": "syn-family-057",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-057.svg",
+          "sha256": "558433ff76d1e956ddd743caeebaf0d450ffeb3cac8e6aa925c17f378cb366a7",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-057.vung.json",
+          "sha256": "30a0fb95c3b829fb80174bd1a6fb440ee3356c662ceac5902f3ef3f0932037b2",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-057.nhan.csv",
+          "sha256": "bbe23d4746de78dda4c807a983e1fa65f9d04f67a513c83612dc9fd2023e7953",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-058",
+      "family": "syn-family-058",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-058.svg",
+          "sha256": "f9293f1640be17d0edf415ccb74359ce73620c1cb980e1d04fec7eec77991d79",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-058.vung.json",
+          "sha256": "4182da5665396aee52208db7e779bd982cac96fe9b4b5f21506ec467e2933c64",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-058.nhan.csv",
+          "sha256": "ab5f195217e725177950855e0c4b5af261cf4af8cea43730f0ed2abb97703ad5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-059",
+      "family": "syn-family-059",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-059.svg",
+          "sha256": "9ecb832ce4ecba9be0c0dd8a4d4aa00683180b3959a43f9c1d62f7f8a38f44dd",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-059.vung.json",
+          "sha256": "dbe522ee18a1c40305e3b903830fe96a274f59baf376bdcdd25a7051d59f7fd4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-059.nhan.csv",
+          "sha256": "257824e3c1863ecc45d6e869eb53164dfb10f28fec0ce9845b29027ec7ee2e30",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-060",
+      "family": "syn-family-060",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-060.svg",
+          "sha256": "f4410d1d5daf99c93b28236976fb67d549c88354176ed57e2d2689ac6d58e39b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-060.vung.json",
+          "sha256": "1d6b2f5f2c1f70b0a81a70e9a7d4f123742138837c4bc70f47322067b2993803",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-060.nhan.csv",
+          "sha256": "9045493a44494fc7d8822611a188103247cb4640ff5f7bd97ff2f6f545b303b2",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-061",
+      "family": "syn-family-061",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-061.svg",
+          "sha256": "d1812501a9bd3ea3497073d65fa4cfdd8217841779fb369d109635a71b082d79",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-061.vung.json",
+          "sha256": "25b6a663749c548c227d4be814ce127f9f08818a45f1e25e4953952316345954",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-061.nhan.csv",
+          "sha256": "c93caa71ffe57d067fb18338c1be1c06eb04f3227d8cbbea2f1e63290bd4286c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-062",
+      "family": "syn-family-062",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-062.svg",
+          "sha256": "8126bad2aec882306533c5c496703252c2bf792f90c800948232b90d0aa2bd76",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-062.vung.json",
+          "sha256": "3cf5eaf07d3d8968f5627ae7dd56f6b732ccac1ff4a27124586f9a78fd8ae63c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-062.nhan.csv",
+          "sha256": "c9cac302037c7cc141e37a1fc3f2d274ca66aa3f01b959a8fbc2ad6edaf5a64c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-063",
+      "family": "syn-family-063",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-063.svg",
+          "sha256": "fb7067e0b59c27659175a2e5534f4deac0b1d817f862c2efdd730cfe96b1e645",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-063.vung.json",
+          "sha256": "ec97f84fd559894c6eede1a8ff7f40a23c6c813d17ba83b8fc3bfe34ffcc3c65",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-063.nhan.csv",
+          "sha256": "d14b2809a37370f5c340e900ea9dd0c0659ced650503e356028df5e7520f62fe",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-064",
+      "family": "syn-family-064",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-064.svg",
+          "sha256": "dacc7acf093e5f4641ac4285322cb2f11a3c0fa33ae37b9457268795330a2af1",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-064.vung.json",
+          "sha256": "09b684779dce0f1533efbac20145e3b99ef0155b03f425ed00b42bba5065ee9d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-064.nhan.csv",
+          "sha256": "44966008e5f67477e862fbd9257175ac9b4084828920b1f57847d07245f36872",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-065",
+      "family": "syn-family-065",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-065.svg",
+          "sha256": "48c93d9bc41e94c21a5ce193c1840ebb1ad3ceb75659c78be4f9d54bb0f2c5aa",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-065.vung.json",
+          "sha256": "a1a75bf1d8993875ccffc2b51a0954134a7282f1d8832ecb2fb86db0675c0e16",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-065.nhan.csv",
+          "sha256": "86885a6bae9059c5cbf619c6357f7b473955ab2067c07bda0e2900abec0a8b46",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-066",
+      "family": "syn-family-066",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-066.svg",
+          "sha256": "ad00cc88c3700baa056d81a044e73c69b78701417a3429ee05d05cc751d44eb9",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-066.vung.json",
+          "sha256": "6d821b0d6f4fb683f562b12255e8c81bd41db63288aa4280dd3e41009fbb89f8",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-066.nhan.csv",
+          "sha256": "a522aed4c78580573c9af28e492225ceb8665cbb45e3a78daf1fc0c8d4a85396",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-067",
+      "family": "syn-family-067",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-067.svg",
+          "sha256": "23bfae3db379dc67ef043e13c6b5c2aad27451864a90beaafa9c094c66fc4760",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-067.vung.json",
+          "sha256": "d8d89a3ff00df24457e1398ac7951945030b2fd40462b4164d9ff120f215d22d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-067.nhan.csv",
+          "sha256": "63fecb9f3c76a1eb8a175e467957ee4775529873fd0e6beb8cb03e5c9b2b9ad0",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-068",
+      "family": "syn-family-068",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-068.svg",
+          "sha256": "f04cf00e0da60904440ce2239ff5bdbf24ece7210aeced15fa6a38ad7c9b6aa7",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-068.vung.json",
+          "sha256": "550e9e5045157a61d071a1ac8d2b982f6443999d0d5baecbdf63e0b09b9c08bb",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-068.nhan.csv",
+          "sha256": "53b8989b2ceaa3609c589d33cbefb534107489a20ea68dbca88fcade05021472",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-069",
+      "family": "syn-family-069",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-069.svg",
+          "sha256": "f841a3aa85ec02dd4c1a9547198db1cc55e77d59315e904f06f44e428c60aa83",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-069.vung.json",
+          "sha256": "047925c32350c96d601c9b63275f14bd925016ba9edf750f336f31764e732c0e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-069.nhan.csv",
+          "sha256": "9bcd51d49e0a2b18d95a1a2f3b01293bb6c449a6a6f22bf0f1a5d14fe33e71e3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-070",
+      "family": "syn-family-070",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-070.svg",
+          "sha256": "c04c6fa399f50c7f96cd4e32700113427ffdfe19120d5f5a6ce04fdef4eaee9c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-070.vung.json",
+          "sha256": "0015df791d9b7f5bfe4a30439a5ba73e37ad5fd3942f92942baa84c79b06e68d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-070.nhan.csv",
+          "sha256": "ec517f892e3f46e624a4e0df389959e6f6304259d7ac406959e8010d16cc3535",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-071",
+      "family": "syn-family-071",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-071.svg",
+          "sha256": "a75691898ae70739bc2cdc68ae7ac0d55da359840e1f9a05cbee194731449ea4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-071.vung.json",
+          "sha256": "18a19b5aae76e718d4c99f7294eab11d69e079f70bdd24f0b0cefd21f86cbad6",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-071.nhan.csv",
+          "sha256": "859f634909738ff6c380e53f44ac540e0d6a10ac51ea611e5bb16545452c0626",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-072",
+      "family": "syn-family-072",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-072.svg",
+          "sha256": "4f1837cfd73164b7327af673bff21ef5e3688e4019450b4e996d0f27db2afcc3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-072.vung.json",
+          "sha256": "c0707ad83e309b6d32501a0ff76f684e372d5190af0c04f50aa397227be290ee",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-072.nhan.csv",
+          "sha256": "6f2a492aa5d0d6c9741127bd8e55f1c1ad7c3fda4a51f71b25f5b2080e49028e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-073",
+      "family": "syn-family-073",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-073.svg",
+          "sha256": "b86d8c2d1be07e8195b85110abbc40a10b9def53312bb57d40622b097cb93883",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-073.vung.json",
+          "sha256": "f9524fef4ce28d3eef065f12a7b1b081beecd993c29d46b58e4d30c300080ee9",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-073.nhan.csv",
+          "sha256": "c2733e4dc5e29cc4cd01c66fd64e31a602e076df0bd5df8f4c6bfeb61119371c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-074",
+      "family": "syn-family-074",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-074.svg",
+          "sha256": "bb744844f022f734c8f4b26ce888173d0adee3bac1ce6a6c52ae21431a571760",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-074.vung.json",
+          "sha256": "a0417e7b8c48c73b63ed89dcecb8d81e5b22cd32646c3015043dff314cc16373",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-074.nhan.csv",
+          "sha256": "24705799d9535aca236ac5d1c37f16699dd15bcf8426215f7c8d2003e47707cf",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-075",
+      "family": "syn-family-075",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-075.svg",
+          "sha256": "0fbf6b4dd18e557788e4d7fec99e70709513a2f80defa00d52df34dbc4309e17",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-075.vung.json",
+          "sha256": "418cf5eeeae98e2a0ac5b1bbf9c5e9e2d9d199c83bd11068821bd2d20773707e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-075.nhan.csv",
+          "sha256": "d80a807a8819d2e31d708b1a495df3a7c870f5ee15c8c1a17f0fd1dccdb6dc20",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-076",
+      "family": "syn-family-076",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-076.svg",
+          "sha256": "1c4130a12a3c2830e7f3d6a6d92011ca4400d8bb00b15b87ad6417b34f011af0",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-076.vung.json",
+          "sha256": "41cd8a69d5866e70fa3ce728927b256e8eb53e1c63d2ef9ed1c18f72aaa84b4f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-076.nhan.csv",
+          "sha256": "11f3f57b7d2c5c810ac142863f04784c9fa562f59a38f432ff0e9de3667c11d3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-077",
+      "family": "syn-family-077",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-077.svg",
+          "sha256": "4c5ae595e2d2777318fca57fca8591694ecb8e4d20095677f1d0d85c82fc39db",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-077.vung.json",
+          "sha256": "f24106e25196576410d51bcd2ea01d1e6dc76693547da582ad2b5245e001bc93",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-077.nhan.csv",
+          "sha256": "c99362453efc6615b7bfc5cc251e1706ca84ff7bcff12de8293b0864811c5e2c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-078",
+      "family": "syn-family-078",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-078.svg",
+          "sha256": "3639eb7c53884cf2001d92bdc7fe49273947d196d72690e6d10d945344a1f90a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-078.vung.json",
+          "sha256": "bbf27674fc8ae6a0ebeccac3507128906d85e72970726f71f002808fffe24ba8",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-078.nhan.csv",
+          "sha256": "c9cac302037c7cc141e37a1fc3f2d274ca66aa3f01b959a8fbc2ad6edaf5a64c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-079",
+      "family": "syn-family-079",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-079.svg",
+          "sha256": "68b71c8f39a350ec27116d6e984212db43203bebfac68d7ba1a0990ed17190bf",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-079.vung.json",
+          "sha256": "a33ac0103cd0f2aa2851a64f0f3f4efd6c3342cd6469e84846d9976f87ca0194",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-079.nhan.csv",
+          "sha256": "f1cd94c752420bc868390ddb6681a732fb2e67e3bb073eb9d92138d9d1aee511",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-080",
+      "family": "syn-family-080",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-080.svg",
+          "sha256": "529373a65f3bb835240b87215c6878da93b1644442fceb00679f4b9d68134732",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-080.vung.json",
+          "sha256": "6f44fa0f22c32953a73f85838534d0f3e248b264d62925c6a1eaeec6d4b1f603",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-080.nhan.csv",
+          "sha256": "ae8c2746fc16c35123d94378583681ad48407cf37c4100d9df43ae1dcbbea81b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-081",
+      "family": "syn-family-081",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-081.svg",
+          "sha256": "b5d02eaf5e6f89bbc18ccc47b96aa68b9b2db06469ea15da24ba46fde65f455d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-081.vung.json",
+          "sha256": "ca067396e0a3df41fd12f1183511891643d0bf738e03de22006df6057827e28d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-081.nhan.csv",
+          "sha256": "c8f793d90e3dd8ee0f5fd81ed2ea82a6ac58ad932e1bb0f2d20c49bbdf9a49cd",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-082",
+      "family": "syn-family-082",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-082.svg",
+          "sha256": "c278bf1a5a97aa2253ef46d2ca95c9f120664a3165763fef491d11da12dc74e7",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-082.vung.json",
+          "sha256": "93ec052a57d74a47696e32a8414090fa8f0f707e3cf6c2b44330b9719b8c4f59",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-082.nhan.csv",
+          "sha256": "c700b0db31f11f31ef52f4bc95f17aa005440f61ffa63e59f75b27972d0b1450",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-083",
+      "family": "syn-family-083",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-083.svg",
+          "sha256": "e78558de331d37c15f7df4d7dcbdd006157772f020368871e6a554a2fdcd41c4",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-083.vung.json",
+          "sha256": "3859cc95e136e491d582184d80e489d17fe743a215cfe29660151455bf87298c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-083.nhan.csv",
+          "sha256": "cf405bbbfee0202067ef050c9815eec3e76fd479b43296888e2156de3c6a473c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-084",
+      "family": "syn-family-084",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-084.svg",
+          "sha256": "ec22bdbe7830271ca63aefdfd5e565ddaeec79305f4d671e5a5252c59731671d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-084.vung.json",
+          "sha256": "0b733dc43fe10e3681924834210538c088d1c5bbe1aa61e6498e6326d704363b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-084.nhan.csv",
+          "sha256": "e8c2e16ffc36b5824757ff97c8d3ab87382b153191c8013240c4d69ef3d32721",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-085",
+      "family": "syn-family-085",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-085.svg",
+          "sha256": "6c1322ef1870e7d8dd92213e19f98524b5272c690d7b29df44fe1ffa8179974d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-085.vung.json",
+          "sha256": "aa2374aa0b1b378e9297f7fb7f4094b0f1d25e73cf1e601cecefb31356c3e89d",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-085.nhan.csv",
+          "sha256": "b90feed108f60a8335f74059c1001c0465d86de3652a864752b41265682c70f6",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-086",
+      "family": "syn-family-086",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-086.svg",
+          "sha256": "e5ddc86b515b1144765f5cc37d33163358a5555acb3bfb2155b382436b1279e1",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-086.vung.json",
+          "sha256": "6045cc4a80db82d88dc960b0c4d1677041af0274b4d44c9125f51503927f0404",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-086.nhan.csv",
+          "sha256": "7de99329c751e31901be649e1f597ae1d33de74ffefe9cb5c738f10454f6d7a5",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-087",
+      "family": "syn-family-087",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-087.svg",
+          "sha256": "33b3657887adf4d2afb7be237f423456b806cf70454f2c31a3273a8f23b9c824",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-087.vung.json",
+          "sha256": "293318739adbb1647049883cb287df5bd0e5f977b451bb1e9eec829fd1be37ed",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-087.nhan.csv",
+          "sha256": "08e5cf34eda0977b17e79a4ce0c14136abe30e8c6ac7d87937e622f5cdc1f89e",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-088",
+      "family": "syn-family-088",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-088.svg",
+          "sha256": "2b4ef4e61f3d92a6debcf3272dcab666942d829888dd267bb073c57bd99fb237",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-088.vung.json",
+          "sha256": "70ca07b408ffb6b0518cac26228fcd4122be6214792d97c0a94470d8e6f5573c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-088.nhan.csv",
+          "sha256": "69b083bdbce09a880ec964123c490581533bb53d3aa74664d85c0c026a5ec410",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-089",
+      "family": "syn-family-089",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-089.svg",
+          "sha256": "0762042ba18c82275b75f72afa0f08519e8478c522943a79d2b265f62805940c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-089.vung.json",
+          "sha256": "896b0a2b03311d2ff8c207094192e2b104295e5d96e745528853892fa1902098",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-089.nhan.csv",
+          "sha256": "4e915e69edc41d74127d4038a9e6907265cb7fd91b32d226c373ca14c319d632",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-090",
+      "family": "syn-family-090",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-090.svg",
+          "sha256": "0ff00ebb2afe0ea51dade78285e5527c9557afcd71aab43d42b00c6afbe01497",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-090.vung.json",
+          "sha256": "700dffc29c77e98fceb8f9c104aaef9d905d450d7dfc1b9c20c42e07b0e37dbb",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-090.nhan.csv",
+          "sha256": "bec99b0fea0d4d5fe162b7e84c43625fc3a7941937c6319f9d48e469251f00f8",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-091",
+      "family": "syn-family-091",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-091.svg",
+          "sha256": "06bacd8867c75bcef358fbede5736e52639660429c71ce8540c7a4a073d654c1",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-091.vung.json",
+          "sha256": "fa22907c0562ac5974d18fd23a1f19fdfaf72d75386b08b5925d21245d71d807",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-091.nhan.csv",
+          "sha256": "d49b951dc0dc6b729b1cc95a650032229353281eb423b20c5e1e4fe2e2e568d2",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-092",
+      "family": "syn-family-092",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-092.svg",
+          "sha256": "55422ad6016f68e5279cf5d1fee2d6d1ee1d83041d8a40248909858b7ff16a64",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-092.vung.json",
+          "sha256": "ac822dae7cc40d64d5df17a3584411f0d2ca2e66a6803b4131cbd2717885e1bb",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-092.nhan.csv",
+          "sha256": "00f3fd4bd0aace5c4df4a2bca467b8d4075e8073e74c3c8109597eab8d4de8bd",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-093",
+      "family": "syn-family-093",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-093.svg",
+          "sha256": "f6506caf7a32db6858d7c2a81f9f445c0a64e648d3b824f19dbb10c26eecbc04",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-093.vung.json",
+          "sha256": "6f81e4e1b2392b5bbff5662820ccd3c8047956cf563c48cf4d241ba6a23da2e3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-093.nhan.csv",
+          "sha256": "8d1961d82b90d6de3fab01fff3c692b396a2359f76b04c520f14c1d25a42737c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-094",
+      "family": "syn-family-094",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-094.svg",
+          "sha256": "9b1779473f4f55119d74246a763710b9f59554eeee1eef194f3cff9dece3bbdf",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-094.vung.json",
+          "sha256": "b5e9f54dc31f203305a05a04993875bc01ac5729724a0b0032243c3abf4bd6b3",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-094.nhan.csv",
+          "sha256": "5fb34efd45b67ceade6d81ae222fcc29708b807e472215d1b0095a17f582f733",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-095",
+      "family": "syn-family-095",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-095.svg",
+          "sha256": "268efe3b83cd82d0763c38bcbfc2a3a199e4e241ab99dd424c93e3a55458785c",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-095.vung.json",
+          "sha256": "a56d673ff0eccf1752864c18498366c45ecdee2e68243b0262770ebc0e15c10b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-095.nhan.csv",
+          "sha256": "f1cd94c752420bc868390ddb6681a732fb2e67e3bb073eb9d92138d9d1aee511",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-096",
+      "family": "syn-family-096",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-096.svg",
+          "sha256": "2be014f939459e067e78812b7072ee3742069157b70fea81b21334072ed1de9b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-096.vung.json",
+          "sha256": "d052e64eab1d6db9f2652c7b2b2fd42c8b0184250bb4a0920c1c934dba43aedc",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-096.nhan.csv",
+          "sha256": "dd50a88cc2d4e2cd08b84b26c5250b8bf83d08b4fe7602bddc22e5314af70c73",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-097",
+      "family": "syn-family-097",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-097.svg",
+          "sha256": "9935d0a1be609451aaa4f3971505277b5d1e36107ca2057645fb1898a4b86a63",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-097.vung.json",
+          "sha256": "46f4d1679465fc179b25e5293aa9b567d90aa42a92a634ebe9e2468670a40a38",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-097.nhan.csv",
+          "sha256": "67abfddd323ca287317e7601b9f80055c5d7a0a3cd20fac7fd30b508db9e07ed",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-098",
+      "family": "syn-family-098",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-098.svg",
+          "sha256": "4e79719116358490ceca881e5fa0d002fa306ca632c8820a7d34848c7bbd21a2",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-098.vung.json",
+          "sha256": "d99dd672f0291137e652c7889e7cb1691374f3b6be1c1bedf4645d6dccbfa7a7",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-098.nhan.csv",
+          "sha256": "0ea1eb23561f405c408e4d3c6b7372c06c42fc6c50a4b714351d974d9e234c77",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "acceptance",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-099",
+      "family": "syn-family-099",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-099.svg",
+          "sha256": "40b0771d38c6d292bc4257f398bf4563b4c19a48870332df75956e8ccffe80da",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-099.vung.json",
+          "sha256": "7d26055c9f4c3868f8601f28e39be092082f8084e5975dd49bfef3a8ed7ef56f",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-099.nhan.csv",
+          "sha256": "e1cfd4826163c6648d481fd50d417429ae5b0d609c153344edb08a2a901d7d90",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:evaluate"
+          ]
+        }
+      },
+      "split": "dev",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-100",
+      "family": "syn-family-100",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-100.svg",
+          "sha256": "167aa0b06d5af65ee2098a4623c837bddd2f97e5a35effeeb38882e11c2df7b1",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-100.vung.json",
+          "sha256": "d78c6a97713826205af9955969ad26047b21f355270b220e6189f865049cc275",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-100.nhan.csv",
+          "sha256": "b86319db0a4145b81e1061f9762b336b7cdedb9f3b8db7a8481beffda2ca7fd8",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-101",
+      "family": "syn-family-101",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-101.svg",
+          "sha256": "390c0f69f350277cfb0d67fae7739641d92b1e9e001db86a2387d7e192af1dcf",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-101.vung.json",
+          "sha256": "2be17e4599451e27713e00e7b535c66f4811588a086083214da466d0af31aa46",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-101.nhan.csv",
+          "sha256": "f1d039d0ff9b717f483ce29e1c2908542795bddcacf514999534fad3a120504b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-102",
+      "family": "syn-family-102",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-102.svg",
+          "sha256": "ff0e896f7f02985c9fe36d42395a0a910cf424035cd65f0fbee77558697c3a35",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-102.vung.json",
+          "sha256": "ee9ad41acd63206da9d24902bf30a50437bee996f3f66db832261987d82d078a",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-102.nhan.csv",
+          "sha256": "8fd3e834ed5cb37800c81fa5fda50fba18567ddf6cc041b1f7d0d345cc2955df",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-103",
+      "family": "syn-family-103",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-103.svg",
+          "sha256": "c05befe4d5bc284873ffe5120c386ba584ea11b684d67bf93eb56a23ead9227b",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-103.vung.json",
+          "sha256": "5d8fa1aaef2ace7f5d54aa0aff09a85a96375579e20cb82446c1b2d8d805c764",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-103.nhan.csv",
+          "sha256": "745e084e1a6d04994300083decd096dc1674a7ba418003e07c680e50d9a81255",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-104",
+      "family": "syn-family-104",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-104.svg",
+          "sha256": "9b48e6b8c3e9982e92934454d64909bdae2fa9fb83c6bd94eeab4e16e06346ef",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-104.vung.json",
+          "sha256": "516345d071f1672c6b22758da0337d88f1d2d6262ba0609791ab34292d593bfd",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-104.nhan.csv",
+          "sha256": "a16599d5ed380e57132ce7c56eb3281a9a262702eb2e5b639b1f6bbf230ececa",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    },
+    {
+      "id": "s3-syn-105",
+      "family": "syn-family-105",
+      "provenance": {
+        "kind": "synthetic"
+      },
+      "assets": {
+        "artwork": {
+          "path": "synthetic/syn-105.svg",
+          "sha256": "f598cd6dfd4773b851cb1c2dae46ccf26b32e803d07b5a58248c15a75c68c8d6",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "features": {
+          "path": "synthetic/syn-105.vung.json",
+          "sha256": "a21b699575eb0d4ca3860ffeca74dffdba9f12b43de8e4bbd3940e77da0d4308",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        },
+        "labels": {
+          "path": "synthetic/syn-105.nhan.csv",
+          "sha256": "b8a9e99c18363ed08342d117657e1e6b13b8d0ebcff2e86ff2cc18a9d219b8ae",
+          "source": "S3 Controlled Synthetic SVG Generator",
+          "license": "In-House-Original",
+          "rights_reviewed_by": "generate_synthetic_svg.py",
+          "rights_reference": "Mathematical ground-truth synthetic corpus",
+          "permissions": [
+            "internal:train"
+          ]
+        }
+      },
+      "split": "train",
+      "baseline": false
+    }
+  ]
+}

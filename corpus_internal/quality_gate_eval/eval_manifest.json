@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "width_mm": 80.0,
+  "train_families": 0,
+  "eval_families": 18,
+  "samples": [
+    {
+      "id": "eval-flat-s2-kick-scooter-noto.clipart-0",
+      "family": "s2-kick-scooter-noto.clipart",
+      "path": "eval-flat-s2-kick-scooter-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-kick-scooter-noto.clipart-0",
+      "family": "s2-kick-scooter-noto.clipart",
+      "path": "eval-deg-s2-kick-scooter-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-kick-scooter-noto.clipart-0",
+      "family": "photo-s2-kick-scooter-noto.clipart",
+      "path": "eval-photo-s2-kick-scooter-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-005-0",
+      "family": "syn-syn-005",
+      "path": "eval-flat-syn-syn-005-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-005-0",
+      "family": "syn-syn-005",
+      "path": "eval-deg-syn-syn-005-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-005-0",
+      "family": "photo-syn-syn-005",
+      "path": "eval-photo-syn-syn-005-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-racing-car-noto12.clipart-0",
+      "family": "s2-racing-car-noto12.clipart",
+      "path": "eval-flat-s2-racing-car-noto12.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-racing-car-noto12.clipart-0",
+      "family": "s2-racing-car-noto12.clipart",
+      "path": "eval-deg-s2-racing-car-noto12.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-racing-car-noto12.clipart-0",
+      "family": "photo-s2-racing-car-noto12.clipart",
+      "path": "eval-photo-s2-racing-car-noto12.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-womans-hat-noto.clipart-0",
+      "family": "s2-womans-hat-noto.clipart",
+      "path": "eval-flat-s2-womans-hat-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-womans-hat-noto.clipart-0",
+      "family": "s2-womans-hat-noto.clipart",
+      "path": "eval-deg-s2-womans-hat-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-womans-hat-noto.clipart-0",
+      "family": "photo-s2-womans-hat-noto.clipart",
+      "path": "eval-photo-s2-womans-hat-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-003-0",
+      "family": "syn-syn-003",
+      "path": "eval-flat-syn-syn-003-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-003-0",
+      "family": "syn-syn-003",
+      "path": "eval-deg-syn-syn-003-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-003-0",
+      "family": "photo-syn-syn-003",
+      "path": "eval-photo-syn-syn-003-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-002-0",
+      "family": "syn-syn-002",
+      "path": "eval-flat-syn-syn-002-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-002-0",
+      "family": "syn-syn-002",
+      "path": "eval-deg-syn-syn-002-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-002-0",
+      "family": "photo-syn-syn-002",
+      "path": "eval-photo-syn-syn-002-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-pickup-truck-noto.clipart-0",
+      "family": "s2-pickup-truck-noto.clipart",
+      "path": "eval-flat-s2-pickup-truck-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-pickup-truck-noto.clipart-0",
+      "family": "s2-pickup-truck-noto.clipart",
+      "path": "eval-deg-s2-pickup-truck-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-pickup-truck-noto.clipart-0",
+      "family": "photo-s2-pickup-truck-noto.clipart",
+      "path": "eval-photo-s2-pickup-truck-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-bicycle-noto.clipart-0",
+      "family": "s2-bicycle-noto.clipart",
+      "path": "eval-flat-s2-bicycle-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-bicycle-noto.clipart-0",
+      "family": "s2-bicycle-noto.clipart",
+      "path": "eval-deg-s2-bicycle-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-bicycle-noto.clipart-0",
+      "family": "photo-s2-bicycle-noto.clipart",
+      "path": "eval-photo-s2-bicycle-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-radio-button-noto.clipart-0",
+      "family": "s2-radio-button-noto.clipart",
+      "path": "eval-flat-s2-radio-button-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-radio-button-noto.clipart-0",
+      "family": "s2-radio-button-noto.clipart",
+      "path": "eval-deg-s2-radio-button-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-radio-button-noto.clipart-0",
+      "family": "photo-s2-radio-button-noto.clipart",
+      "path": "eval-photo-s2-radio-button-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-001-0",
+      "family": "syn-syn-001",
+      "path": "eval-flat-syn-syn-001-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-001-0",
+      "family": "syn-syn-001",
+      "path": "eval-deg-syn-syn-001-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-001-0",
+      "family": "photo-syn-syn-001",
+      "path": "eval-photo-syn-syn-001-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-tear-off-calendar-fluent.clipart-0",
+      "family": "s2-tear-off-calendar-fluent.clipart",
+      "path": "eval-flat-s2-tear-off-calendar-fluent.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-tear-off-calendar-fluent.clipart-0",
+      "family": "s2-tear-off-calendar-fluent.clipart",
+      "path": "eval-deg-s2-tear-off-calendar-fluent.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-tear-off-calendar-fluent.clipart-0",
+      "family": "photo-s2-tear-off-calendar-fluent.clipart",
+      "path": "eval-photo-s2-tear-off-calendar-fluent.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-007-0",
+      "family": "syn-syn-007",
+      "path": "eval-flat-syn-syn-007-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-007-0",
+      "family": "syn-syn-007",
+      "path": "eval-deg-syn-syn-007-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-007-0",
+      "family": "photo-syn-syn-007",
+      "path": "eval-photo-syn-syn-007-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-stop-sign-noto.clipart-0",
+      "family": "s2-stop-sign-noto.clipart",
+      "path": "eval-flat-s2-stop-sign-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-stop-sign-noto.clipart-0",
+      "family": "s2-stop-sign-noto.clipart",
+      "path": "eval-deg-s2-stop-sign-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-stop-sign-noto.clipart-0",
+      "family": "photo-s2-stop-sign-noto.clipart",
+      "path": "eval-photo-s2-stop-sign-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-wheel-noto.clipart-0",
+      "family": "s2-wheel-noto.clipart",
+      "path": "eval-flat-s2-wheel-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-wheel-noto.clipart-0",
+      "family": "s2-wheel-noto.clipart",
+      "path": "eval-deg-s2-wheel-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-wheel-noto.clipart-0",
+      "family": "photo-s2-wheel-noto.clipart",
+      "path": "eval-photo-s2-wheel-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-004-0",
+      "family": "syn-syn-004",
+      "path": "eval-flat-syn-syn-004-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-004-0",
+      "family": "syn-syn-004",
+      "path": "eval-deg-syn-syn-004-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-004-0",
+      "family": "photo-syn-syn-004",
+      "path": "eval-photo-syn-syn-004-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-008-0",
+      "family": "syn-syn-008",
+      "path": "eval-flat-syn-syn-008-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-008-0",
+      "family": "syn-syn-008",
+      "path": "eval-deg-syn-syn-008-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-008-0",
+      "family": "photo-syn-syn-008",
+      "path": "eval-photo-syn-syn-008-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-syn-syn-006-0",
+      "family": "syn-syn-006",
+      "path": "eval-flat-syn-syn-006-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-syn-syn-006-0",
+      "family": "syn-syn-006",
+      "path": "eval-deg-syn-syn-006-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-syn-syn-006-0",
+      "family": "photo-syn-syn-006",
+      "path": "eval-photo-syn-syn-006-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-flat-s2-tractor-noto.clipart-0",
+      "family": "s2-tractor-noto.clipart",
+      "path": "eval-flat-s2-tractor-noto.clipart-0.png",
+      "label": "READY_FLAT",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-deg-s2-tractor-noto.clipart-0",
+      "family": "s2-tractor-noto.clipart",
+      "path": "eval-deg-s2-tractor-noto.clipart-0.png",
+      "label": "NEEDS_CLEANUP",
+      "width_mm": 80.0
+    },
+    {
+      "id": "eval-photo-s2-tractor-noto.clipart-0",
+      "family": "photo-s2-tractor-noto.clipart",
+      "path": "eval-photo-s2-tractor-noto.clipart-0.png",
+      "label": "PORTRAIT_OR_PHOTO",
+      "width_mm": 80.0
+    }
+  ]
+}

@@ -15,6 +15,16 @@ from artwork_import import RASTER_FORMATS, ArtworkError, decode_pixels
 
 STITCH_TYPES = ("RUN", "SATIN", "TATAMI")
 FORMAT_VERSION = 1
+FEATURE_NAMES_V1 = (
+    "area_mm2", "typical_width_mm", "wide_section_mm", "max_dim_mm",
+    "aspect_ratio", "box_density",
+)
+FEATURE_NAMES_V2 = FEATURE_NAMES_V1 + (
+    "hole_count", "hole_area_ratio", "solidity", "compactness",
+    "width_p10_mm", "width_p95_mm", "width_cv", "skeleton_to_area",
+    "neighbor_color_count", "border_contact_ratio", "enclosed_ratio", "luminance_contrast",
+)
+REGION_ROLES = ("BASE_FILL", "ACCENT", "BORDER")
 OPAQUE_ALPHA = 245
 MAX_REGIONS = 150
 
@@ -86,6 +96,178 @@ def measure_region(mask, mm_per_pixel):
     ], distance
 
 
+def _region_topology(mask, area, mm_per_pixel):
+    if area == mask.size:
+        perimeter = 2 * sum(mask.shape)
+        return 0.0, 0.0, 1.0, 4 * math.pi * area / perimeter ** 2
+
+    contours, hierarchy = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    outer = hierarchy[0, :, 3] < 0
+    holes = []
+    if not outer.all():
+        # Child contours run through foreground pixel centers. Count the enclosed
+        # background pixels, within the bounds that contain every hole.
+        child_points = np.concatenate([contour for contour, exterior in zip(contours, outer) if not exterior])
+        x, y, width, height = cv2.boundingRect(child_points)
+        background = cv2.copyMakeBorder(1 - mask[y:y + height, x:x + width],
+                                        1, 1, 1, 1, cv2.BORDER_CONSTANT, value=1)
+        _, components, stats, _ = cv2.connectedComponentsWithStats(background, connectivity=4)
+        holes = np.delete(stats[1:, cv2.CC_STAT_AREA], components[0, 0] - 1)
+    min_hole_area = max(4, 0.15 / mm_per_pixel ** 2)
+    counted_holes = [int(size) for size in holes if size >= min_hole_area]
+    hole_ratio = sum(counted_holes) / (area + sum(holes))
+
+    points = [contour for contour, exterior in zip(contours, outer) if exterior]
+    hull = cv2.convexHull(points[0] if len(points) == 1 else np.concatenate(points))
+    hull_mask = np.zeros_like(mask)
+    cv2.fillConvexPoly(hull_mask, hull, 1)
+    solidity = min(1.0, area / cv2.countNonZero(hull_mask))
+
+    # Exposed edges measure the perimeter of the pixel footprint, including holes.
+    perimeter = (cv2.norm(mask[1:], mask[:-1], cv2.NORM_L1)
+                 + cv2.norm(mask[:, 1:], mask[:, :-1], cv2.NORM_L1)
+                 + sum(np.count_nonzero(edge) for edge in (mask[0], mask[-1], mask[:, 0], mask[:, -1])))
+    compactness = min(1.0, 4 * math.pi * area / perimeter ** 2)
+    return float(len(counted_holes)), float(hole_ratio), float(solidity), float(compactness)
+
+
+def _skeleton_length_px(padded):
+    """Measure the graph formed by ridges of the Euclidean distance transform."""
+    distance = padded[1:-1, 1:-1]
+    skeleton = np.zeros(distance.shape, dtype=bool)
+    rising = np.empty_like(skeleton)
+    falling = np.empty_like(skeleton)
+    for first, second in (
+        (padded[:-2, 1:-1], padded[2:, 1:-1]),
+        (padded[1:-1, :-2], padded[1:-1, 2:]),
+        (padded[:-2, :-2], padded[2:, 2:]),
+        (padded[:-2, 2:], padded[2:, :-2]),
+    ):
+        # Keep a single side of equal-width ridges at even pixel widths.
+        np.greater(distance, first, out=rising)
+        np.greater_equal(distance, second, out=falling)
+        rising &= falling
+        skeleton |= rising
+    north_west, north_east = skeleton[:-1, :-1], skeleton[:-1, 1:]
+    south_west, south_east = skeleton[1:, :-1], skeleton[1:, 1:]
+    axial_edges = (np.count_nonzero(skeleton[:-1] & skeleton[1:])
+                   + np.count_nonzero(skeleton[:, :-1] & skeleton[:, 1:]))
+    # Count diagonals only where a pair has no orthogonal connection.
+    diagonal_edges = (np.count_nonzero(north_west & south_east & ~(north_east | south_west))
+                      + np.count_nonzero(north_east & south_west & ~(north_west | south_east)))
+    return max(1.0, axial_edges + math.sqrt(2) * diagonal_edges)
+
+
+def _width_percentiles(depths):
+    last = len(depths) - 1
+    rank10, rank50, rank90, rank95 = 0.10 * last, 0.50 * last, 0.90 * last, 0.95 * last
+    lo10, lo50, lo90, lo95 = int(rank10), int(rank50), int(rank90), int(rank95)
+    hi10, hi50, hi90, hi95 = math.ceil(rank10), math.ceil(rank50), math.ceil(rank90), math.ceil(rank95)
+    depths.partition((lo10, hi10, lo50, hi50, lo90, hi90, lo95, hi95))
+
+    # Match the legacy float32 median and directional interpolation of np.percentile.
+    p50 = (depths[lo50] + depths[hi50]) * np.float32(0.5)
+    weight90 = rank90 - lo90
+    delta90 = depths[hi90] - depths[lo90]
+    p90 = (depths[lo90] + np.float32(weight90) * delta90 if weight90 < 0.5
+           else depths[hi90] - np.float32(1 - weight90) * delta90)
+    p10 = float(depths[lo10]) + (rank10 - lo10) * (float(depths[hi10]) - float(depths[lo10]))
+    p95 = float(depths[lo95]) + (rank95 - lo95) * (float(depths[hi95]) - float(depths[lo95]))
+    return p10, p50, p90, p95
+
+
+def _region_color_context(mask, color_map, image_lab, box, color_index, *, component=False):
+    if color_map is None:
+        return 0.0, 0.0, 0.0, 0.0
+    height, width = mask.shape
+    x, y, box_width, box_height = (0, 0, width, height) if box is None else box
+    image_height, image_width = color_map.shape
+    if ((box_width, box_height) != (width, height)
+            or not (0 <= x <= image_width - width and 0 <= y <= image_height - height)):
+        raise ValueError("box phải định vị mặt nạ vùng bên trong color_map.")
+
+    left, top = max(0, x - 1), max(0, y - 1)
+    right, bottom = min(image_width, x + width + 1), min(image_height, y + height + 1)
+    rows, cols = slice(top, bottom), slice(left, right)
+    colors = color_map[rows, cols]
+    if color_index is None:
+        assigned = color_map[y:y + height, x:x + width][mask > 0]
+        assigned = assigned[assigned >= 0]
+        if assigned.size:
+            values, counts = np.unique(assigned, return_counts=True)
+            color_index = values[counts.argmax()]
+    different = (colors >= 0) & (colors != color_index)
+    if component and not different.any():
+        # For a complete 8-connected component, a border with no other color
+        # in the halo can touch only background.
+        return 0.0, 1.0, 0.0, 0.0
+    adjacent_mask = cv2.copyMakeBorder(
+        mask, y - top, bottom - y - height, x - left, right - x - width, cv2.BORDER_CONSTANT,
+    )
+    border = adjacent_mask - cv2.erode(adjacent_mask, None, borderType=cv2.BORDER_CONSTANT, borderValue=0)
+    border_count = cv2.countNonZero(border)
+    background = cv2.dilate((colors < 0).astype(np.uint8), None,
+                            borderType=cv2.BORDER_CONSTANT, borderValue=1)
+    border_contact = cv2.countNonZero(border & background) / border_count
+    neighbors = different & (adjacent_mask == 0) & (cv2.dilate(adjacent_mask, None) > 0)
+    if not neighbors.any():
+        return 0.0, border_contact, 0.0, 0.0
+    enclosed = cv2.countNonZero(border & cv2.dilate(neighbors.astype(np.uint8), None)) / border_count
+    contrast = 0.0
+    if image_lab is not None:
+        lightness = image_lab if image_lab.ndim == 2 else image_lab[:, :, 0]
+        if lightness.shape != color_map.shape:
+            raise ValueError("image_lab và color_map phải cùng kích thước.")
+        lightness = lightness[rows, cols]
+        region_l = np.median(lightness[adjacent_mask > 0])
+        neighbor_l = np.median(lightness[neighbors])
+        contrast = min(1.0, abs(float(region_l) - float(neighbor_l)) / 255.0)
+    return float(np.unique(colors[neighbors]).size), border_contact, enclosed, contrast
+
+
+def _measure_geometry(mask, area, mm_per_pixel):
+    height, width = mask.shape
+    padded_mask = cv2.copyMakeBorder(mask, 1, 1, 1, 1, cv2.BORDER_CONSTANT | cv2.BORDER_ISOLATED)
+    padded_distance = cv2.distanceTransform(padded_mask, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    distance = padded_distance[1:-1, 1:-1]
+    depths = distance.flatten() if area == mask.size else distance[mask > 0]
+    depth_mean, stddev = cv2.meanStdDev(depths)
+    p10, p50, p90, p95 = _width_percentiles(depths)
+    features = [
+        float(area * mm_per_pixel ** 2),
+        float(2 * p50 * mm_per_pixel),
+        float(2 * p90 * mm_per_pixel),
+        float(max(width, height) * mm_per_pixel),
+        float(min(width, height) / max(width, height)),
+        float(area / mask.size),
+    ]
+    features.extend(_region_topology(mask, area, mm_per_pixel))
+    features.extend((
+        float(2 * p10 * mm_per_pixel),
+        float(2 * p95 * mm_per_pixel),
+        float(stddev[0, 0] / max(depth_mean[0, 0], 1e-6)),
+        float(_skeleton_length_px(padded_distance) * mm_per_pixel / max(features[0], 1e-6)),
+    ))
+    return features, distance
+
+
+def measure_region_v2(mask, mm_per_pixel, *, color_map=None, image_lab=None, box=None, color_index=None):
+    """Return the v1 feature prefix followed by geometry and color context, plus distance."""
+    if not math.isfinite(mm_per_pixel) or mm_per_pixel <= 0:
+        raise ValueError("mm_per_pixel phải là số dương hữu hạn.")
+    if mask.ndim != 2:
+        raise ValueError("Mặt nạ vùng phải có hai chiều.")
+    if mask.dtype != np.uint8 or mask.max(initial=0) > 1:
+        mask = (mask != 0).astype(np.uint8)
+    area = cv2.countNonZero(mask) if mask.size else 0
+    if not area:
+        return [0.0] * len(FEATURE_NAMES_V2), np.zeros(mask.shape, np.float32)
+
+    features, distance = _measure_geometry(mask, area, mm_per_pixel)
+    features.extend(_region_color_context(mask, color_map, image_lab, box, color_index))
+    return features, distance
+
+
 def _sewable_thin_components(image, color_map, components, stats, bgr, min_area_px, scale):
     """Recover long contrasting lines below the area threshold as running stitches."""
     spans = np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) * scale
@@ -122,7 +304,8 @@ def extract_regions(args, image=None, *, trim_excess=False, color_map=None, comp
     candidates = []
     complexity = 0
 
-    for color_index in range(int(color_map.max()) + 1):
+    color_count = int(color_map.max()) + 1
+    for color_index in range(color_count):
         color_mask = (color_map == color_index).astype(np.uint8)
         if not color_mask.any():
             continue
@@ -149,18 +332,31 @@ def extract_regions(args, image=None, *, trim_excess=False, color_map=None, comp
         candidates = sorted(candidates, key=lambda candidate: -candidate[0])[:MAX_REGIONS]
 
     regions = []
-    for _, group, index in candidates:
+    image_lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB) if color_count > 1 else None
+    rectangles = {}
+    for area, group, index in candidates:
         color_index, color, components, stats, centroids, recovered = groups[group]
         x, y, width, height, _ = stats[index]
+        box = (int(x), int(y), int(width), int(height))
         mask = (components[y:y + height, x:x + width] == index).astype(np.uint8)
-        features, distance = measure_region(mask, mm_per_pixel)
+        if area == mask.size:
+            # Full components with the same box size have identical geometry.
+            if mask.shape not in rectangles:
+                rectangles[mask.shape] = _measure_geometry(mask, area, mm_per_pixel)
+            geometry, distance = rectangles[mask.shape]
+        else:
+            geometry, distance = _measure_geometry(mask, area, mm_per_pixel)
+        context = ((0.0, 1.0, 0.0, 0.0) if color_count == 1 else
+                   _region_color_context(mask, color_map, image_lab, box, color_index, component=True))
+        features_v2 = [*geometry, *context]
         candidates_y, candidates_x = np.where(distance >= 0.8 * distance.max())
         center_x, center_y = centroids[index]
         closest = np.argmin((candidates_x + x - center_x) ** 2 + (candidates_y + y - center_y) ** 2)
         regions.append({
-            "box": (int(x), int(y), int(width), int(height)),
+            "box": box,
             "anchor": (int(x + candidates_x[closest]), int(y + candidates_y[closest])),
-            "features": features,
+            "features": features_v2[:len(FEATURE_NAMES_V1)],
+            "features_v2": features_v2,
             "mask": mask,
             "color_index": color_index,
             "bgr": color,
@@ -207,13 +403,19 @@ def prepare(args):
     image, regions = extract_regions(args)
     args.out.mkdir(parents=True, exist_ok=False)
     write_preview(args.out / "vung.png", image, regions)
-    write_csv(args.out / "nhan.csv", ("vung", "mui"), ((i, "") for i in range(1, len(regions) + 1)))
+    version = getattr(args, "feature_version", FORMAT_VERSION)
+    columns = ("vung", "mui", "vai_tro") if version == 2 else ("vung", "mui")
+    blank_fields = ("",) * (len(columns) - 1)
+    write_csv(args.out / "nhan.csv", columns, ((i,) + blank_fields for i in range(1, len(regions) + 1)))
+    feature_key = "features_v2" if version == 2 else "features"
     data = {
-        "version": FORMAT_VERSION,
+        "version": version,
         "group": args.group or args.out.name,
         "width_mm": args.width_mm,
-        "regions": [region["features"] for region in regions],
+        "regions": [region[feature_key] for region in regions],
     }
+    if version == 2:
+        data.update(feature_names=FEATURE_NAMES_V2, min_area_mm2=args.min_area_mm2)
     (args.out / "vung.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{len(regions)} vùng trong {args.out}. Mở vung.png và ghi nhãn vào nhan.csv.")
 
@@ -237,6 +439,9 @@ def read_labels(path, region_count):
             label = (row["mui"] or "").strip().upper()
             if label not in (*STITCH_TYPES, "SKIP"):
                 raise ValueError(f"{path}: ghi RUN, SATIN, TATAMI hoặc SKIP cho vùng {region_id}.")
+            role = (row.get("vai_tro") or "").strip().upper()
+            if role and role not in REGION_ROLES:
+                raise ValueError(f"{path}: ghi BASE_FILL, ACCENT hoặc BORDER cho vai_tro của vùng {region_id}.")
             labels[region_id] = label
     if len(labels) != region_count:
         missing = sorted(set(range(1, region_count + 1)) - labels.keys())
@@ -356,6 +561,8 @@ def main():
 
     prepare_command = commands.add_parser("prepare", parents=[artwork_options], help="Đánh số vùng để ghi nhãn")
     prepare_command.add_argument("--group", help="Tên chung cho các kích cỡ hoặc biến thể của cùng logo")
+    prepare_command.add_argument("--feature-version", type=int, choices=(1, 2), default=FORMAT_VERSION,
+                                 help="Phiên bản đặc trưng vùng trong vung.json")
     prepare_command.set_defaults(handler=prepare)
 
     train_command = commands.add_parser("train", help="Huấn luyện và đánh giá trên nhóm logo giữ riêng")

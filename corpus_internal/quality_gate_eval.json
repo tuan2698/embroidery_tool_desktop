@@ -1,0 +1,598 @@
+{
+  "schema_version": 1,
+  "model_path": "corpus_internal/quality-gate-internal.json.gz",
+  "model_sha256": "b58c38115ca677554e068a08772b73bf6b4054ea447d89a1729261f73a3d78d8",
+  "model_bytes": 5962,
+  "eval_manifest": "corpus_internal/quality_gate_eval/eval_manifest.json",
+  "samples": 54,
+  "accuracy": 1.0,
+  "difficult_recall_any": 1.0,
+  "difficult_recall_exact": 1.0,
+  "warmup_ms": 91.54,
+  "median_e2e_ms": 49.37,
+  "p95_e2e_ms": 106.37,
+  "class_order": [
+    "READY_FLAT",
+    "NEEDS_CLEANUP",
+    "PORTRAIT_OR_PHOTO"
+  ],
+  "confusion_matrix": [
+    [
+      18,
+      0,
+      0
+    ],
+    [
+      0,
+      18,
+      0
+    ],
+    [
+      0,
+      0,
+      18
+    ]
+  ],
+  "per_class": {
+    "READY_FLAT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 18
+    },
+    "NEEDS_CLEANUP": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 18
+    },
+    "PORTRAIT_OR_PHOTO": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 18
+    }
+  },
+  "per_sample": [
+    {
+      "id": "eval-flat-s2-kick-scooter-noto.clipart-0",
+      "family": "s2-kick-scooter-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9967,
+      "recommended_mode": "direct",
+      "elapsed_ms": 38.97,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-kick-scooter-noto.clipart-0",
+      "family": "s2-kick-scooter-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.687,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 92.0,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-kick-scooter-noto.clipart-0",
+      "family": "photo-s2-kick-scooter-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 23.58,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-005-0",
+      "family": "syn-syn-005",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9944,
+      "recommended_mode": "direct",
+      "elapsed_ms": 53.19,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-005-0",
+      "family": "syn-syn-005",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7694,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 82.41,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-005-0",
+      "family": "photo-syn-syn-005",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 20.63,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-racing-car-noto12.clipart-0",
+      "family": "s2-racing-car-noto12.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9697,
+      "recommended_mode": "direct",
+      "elapsed_ms": 27.02,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-racing-car-noto12.clipart-0",
+      "family": "s2-racing-car-noto12.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7397,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 51.13,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-racing-car-noto12.clipart-0",
+      "family": "photo-s2-racing-car-noto12.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 30.05,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-womans-hat-noto.clipart-0",
+      "family": "s2-womans-hat-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9775,
+      "recommended_mode": "direct",
+      "elapsed_ms": 45.15,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-womans-hat-noto.clipart-0",
+      "family": "s2-womans-hat-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.6833,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 70.1,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-womans-hat-noto.clipart-0",
+      "family": "photo-s2-womans-hat-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 25.83,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-003-0",
+      "family": "syn-syn-003",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9917,
+      "recommended_mode": "direct",
+      "elapsed_ms": 38.02,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-003-0",
+      "family": "syn-syn-003",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7856,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 73.66,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-003-0",
+      "family": "photo-syn-syn-003",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9797,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 33.39,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-002-0",
+      "family": "syn-syn-002",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 1.0,
+      "recommended_mode": "direct",
+      "elapsed_ms": 39.17,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-002-0",
+      "family": "syn-syn-002",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7722,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 75.88,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-002-0",
+      "family": "photo-syn-syn-002",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 27.61,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-pickup-truck-noto.clipart-0",
+      "family": "s2-pickup-truck-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.985,
+      "recommended_mode": "direct",
+      "elapsed_ms": 31.96,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-pickup-truck-noto.clipart-0",
+      "family": "s2-pickup-truck-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.8583,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 57.81,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-pickup-truck-noto.clipart-0",
+      "family": "photo-s2-pickup-truck-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9797,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 30.41,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-bicycle-noto.clipart-0",
+      "family": "s2-bicycle-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9842,
+      "recommended_mode": "direct",
+      "elapsed_ms": 36.41,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-bicycle-noto.clipart-0",
+      "family": "s2-bicycle-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7325,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 95.56,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-bicycle-noto.clipart-0",
+      "family": "photo-s2-bicycle-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9853,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 43.47,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-radio-button-noto.clipart-0",
+      "family": "s2-radio-button-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.95,
+      "recommended_mode": "direct",
+      "elapsed_ms": 59.86,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-radio-button-noto.clipart-0",
+      "family": "s2-radio-button-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7193,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 92.99,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-radio-button-noto.clipart-0",
+      "family": "photo-s2-radio-button-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 58.85,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-001-0",
+      "family": "syn-syn-001",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 1.0,
+      "recommended_mode": "direct",
+      "elapsed_ms": 54.88,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-001-0",
+      "family": "syn-syn-001",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.8083,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 115.41,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-001-0",
+      "family": "photo-syn-syn-001",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 26.72,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-tear-off-calendar-fluent.clipart-0",
+      "family": "s2-tear-off-calendar-fluent.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9794,
+      "recommended_mode": "direct",
+      "elapsed_ms": 62.13,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-tear-off-calendar-fluent.clipart-0",
+      "family": "s2-tear-off-calendar-fluent.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.6793,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 79.01,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-tear-off-calendar-fluent.clipart-0",
+      "family": "photo-s2-tear-off-calendar-fluent.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.97,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 30.25,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-007-0",
+      "family": "syn-syn-007",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9917,
+      "recommended_mode": "direct",
+      "elapsed_ms": 97.59,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-007-0",
+      "family": "syn-syn-007",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7856,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 130.32,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-007-0",
+      "family": "photo-syn-syn-007",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9839,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 51.25,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-stop-sign-noto.clipart-0",
+      "family": "s2-stop-sign-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9667,
+      "recommended_mode": "direct",
+      "elapsed_ms": 59.44,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-stop-sign-noto.clipart-0",
+      "family": "s2-stop-sign-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7457,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 101.51,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-stop-sign-noto.clipart-0",
+      "family": "photo-s2-stop-sign-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 26.99,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-wheel-noto.clipart-0",
+      "family": "s2-wheel-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.8678,
+      "recommended_mode": "direct",
+      "elapsed_ms": 50.43,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-wheel-noto.clipart-0",
+      "family": "s2-wheel-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7844,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 119.37,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-wheel-noto.clipart-0",
+      "family": "photo-s2-wheel-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 39.64,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-004-0",
+      "family": "syn-syn-004",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9778,
+      "recommended_mode": "direct",
+      "elapsed_ms": 48.31,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-004-0",
+      "family": "syn-syn-004",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7486,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 76.46,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-004-0",
+      "family": "photo-syn-syn-004",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 1.0,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 41.17,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-008-0",
+      "family": "syn-syn-008",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9917,
+      "recommended_mode": "direct",
+      "elapsed_ms": 41.83,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-008-0",
+      "family": "syn-syn-008",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7744,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 83.42,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-008-0",
+      "family": "photo-syn-syn-008",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 33.12,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-syn-syn-006-0",
+      "family": "syn-syn-006",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.9889,
+      "recommended_mode": "direct",
+      "elapsed_ms": 41.66,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-syn-syn-006-0",
+      "family": "syn-syn-006",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.7944,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 74.91,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-syn-syn-006-0",
+      "family": "photo-syn-syn-006",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 29.0,
+      "correct": true
+    },
+    {
+      "id": "eval-flat-s2-tractor-noto.clipart-0",
+      "family": "s2-tractor-noto.clipart",
+      "actual": "READY_FLAT",
+      "predicted": "READY_FLAT",
+      "confidence": 0.7468,
+      "recommended_mode": "direct",
+      "elapsed_ms": 47.07,
+      "correct": true
+    },
+    {
+      "id": "eval-deg-s2-tractor-noto.clipart-0",
+      "family": "s2-tractor-noto.clipart",
+      "actual": "NEEDS_CLEANUP",
+      "predicted": "NEEDS_CLEANUP",
+      "confidence": 0.8083,
+      "recommended_mode": "flat_simplify",
+      "elapsed_ms": 94.14,
+      "correct": true
+    },
+    {
+      "id": "eval-photo-s2-tractor-noto.clipart-0",
+      "family": "photo-s2-tractor-noto.clipart",
+      "actual": "PORTRAIT_OR_PHOTO",
+      "predicted": "PORTRAIT_OR_PHOTO",
+      "confidence": 0.9964,
+      "recommended_mode": "portrait_poster",
+      "elapsed_ms": 32.35,
+      "correct": true
+    }
+  ]
+}

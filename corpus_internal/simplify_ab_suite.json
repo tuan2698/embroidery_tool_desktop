@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "description": "Mixed clean BE01..BE08 JPGs + Zalo-degraded NEEDS_CLEANUP PNGs to verify Quality-Gate auto routing.",
+  "cases": [
+    {
+      "id": "BE01",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE01.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE02",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE02.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE03",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE03.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE04",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE04.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE05",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE05.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE06",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE06.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE07",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE07.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE08",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE08.jpg",
+      "category": "clean_be_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "eval-deg-s2-bicycle-noto.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-bicycle-noto.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton",
+      "reference_path": "corpus_internal/quality_gate_eval/eval-flat-s2-bicycle-noto.clipart-0.png"
+    },
+    {
+      "id": "eval-deg-s2-kick-scooter-noto.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-kick-scooter-noto.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton",
+      "reference_path": "corpus_internal/quality_gate_eval/eval-flat-s2-kick-scooter-noto.clipart-0.png"
+    },
+    {
+      "id": "eval-deg-s2-pickup-truck-noto.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-pickup-truck-noto.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton",
+      "reference_path": "corpus_internal/quality_gate_eval/eval-flat-s2-pickup-truck-noto.clipart-0.png"
+    },
+    {
+      "id": "eval-deg-s2-racing-car-noto12.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-racing-car-noto12.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton",
+      "reference_path": "corpus_internal/quality_gate_eval/eval-flat-s2-racing-car-noto12.clipart-0.png"
+    }
+  ]
+}

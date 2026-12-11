@@ -1,0 +1,2 @@
+# Optional training algorithm. Windows application packaging uses its own requirements.
+lightgbm>=4.6,<5

@@ -17,7 +17,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, f1_score
 from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 
-from mau_theu import STITCH_TYPES, measure_region
+from mau_theu import FEATURE_NAMES_V1, FEATURE_NAMES_V2, STITCH_TYPES, measure_region, measure_region_v2
 from stitch_engine import classify, load_model, rasterize_svg
 
 
@@ -30,7 +30,10 @@ FOREST_OPTIONS = dict(n_estimators=150, max_depth=10, min_samples_leaf=3,
 
 
 def stitch_segments(path):
-    pattern = read_pes(str(path))
+    return _stitch_segments(read_pes(str(path)))
+
+
+def _stitch_segments(pattern):
     colors = defaultdict(list)
     color = 0
     previous = None
@@ -85,8 +88,11 @@ def normalize_silhouette(mask):
                       interpolation=cv2.INTER_AREA) != 0
 
 
-def sample_regions(path):
-    colors = stitch_segments(path)
+def sample_regions(path, *, feature_version=1):
+    if feature_version not in (1, 2):
+        raise ValueError("PES feature version must be 1 or 2.")
+    pattern = read_pes(str(path)) if feature_version == 2 else None
+    colors = _stitch_segments(pattern) if pattern is not None else stitch_segments(path)
     if not colors:
         raise ValueError("Không có đoạn mũi liên tục")
     points = np.array([point for segments in colors.values() for segment in segments for point in segment[:2]])
@@ -97,14 +103,23 @@ def sample_regions(path):
         raise ValueError("Mẫu vượt 400 mm")
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     overall = np.zeros((height, width), dtype=np.uint8)
+    color_map = np.full(overall.shape, -1, dtype=np.int32) if pattern is not None else None
+    palette = {}
+    pending = []
     rows = []
-    for segments in colors.values():
+    for thread_slot, segments in colors.items():
         mask = np.zeros_like(overall)
         raster_points = np.rint((np.array([segment[:2] for segment in segments]) - origin) * pixel_scale).astype(int) + 4
         for start, end in raster_points:
             cv2.line(mask, tuple(start), tuple(end), 1, 3)
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
         overall |= mask
+        if color_map is not None:
+            # Multiple PES color changes can reuse the same thread color.
+            rgb = pattern.threadlist[thread_slot].color if thread_slot < len(pattern.threadlist) else None
+            key = rgb if rgb is not None else (thread_slot,)
+            color_index = palette.setdefault(key, len(palette))
+            color_map[mask != 0] = color_index
         _, components, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
         midpoints = raster_points.sum(axis=1) // 2
         membership = components[midpoints[:, 1], midpoints[:, 0]]
@@ -118,7 +133,21 @@ def sample_regions(path):
             included = membership == index
             label = shape_label(features, lengths[included], reversals[included])
             if label:
-                rows.append((features, label))
+                if color_map is None:
+                    rows.append((features, label))
+                else:
+                    pending.append((roi, (x, y, region_width, region_height), color_index, label))
+    if color_map is not None:
+        image_luminance = None
+        if len(palette) > 1 and all(isinstance(rgb, int) for rgb in palette):
+            bgr = [(rgb & 255, (rgb >> 8) & 255, (rgb >> 16) & 255) for rgb in palette]
+            bgr.append((0, 0, 0))  # The -1 background indexes the final entry.
+            luminance = cv2.cvtColor(np.array([bgr], np.uint8), cv2.COLOR_BGR2LAB)[0, :, 0]
+            image_luminance = luminance[color_map]
+        for roi, box, color_index, label in pending:
+            features, _ = measure_region_v2(roi, 1 / PIXELS_PER_MM, color_map=color_map,
+                                            image_lab=image_luminance, box=box, color_index=color_index)
+            rows.append((features, label))
     return rows, normalize_silhouette(overall)
 
 
@@ -142,7 +171,7 @@ def preview_overlap(silhouette, preview):
     return float(np.count_nonzero(silhouette & foreground) / np.count_nonzero(silhouette | foreground))
 
 
-def portable_forest(forest):
+def portable_forest(forest, *, feature_version=1):
     trees = []
     for estimator in forest.estimators_:
         tree = estimator.tree_
@@ -155,7 +184,10 @@ def portable_forest(forest):
             else:
                 nodes.append([int(feature), float(threshold), int(left), int(right)])
         trees.append(nodes)
-    return {"version": 1, "classes": forest.classes_.tolist(), "trees": trees}
+    model = {"version": feature_version, "classes": forest.classes_.tolist(), "trees": trees}
+    if feature_version == 2:
+        model.update(model_type="rf", feature_names=list(FEATURE_NAMES_V2))
+    return model
 
 
 def stem_key(path):
@@ -187,7 +219,7 @@ def group_designs(designs, source_dirs=None, *, use_filename_hints=True):
     seen_families = {}
     signatures = []
     for index, (paths, rows, silhouette) in enumerate(designs):
-        signatures.append(np.sort(np.asarray([vec for vec, _ in rows], dtype=np.float64), axis=0)
+        signatures.append(np.sort(np.asarray([vec[:len(FEATURE_NAMES_V1)] for vec, _ in rows], dtype=np.float64), axis=0)
                           if len(rows) >= 3 else None)
         name_candidates = paths if use_filename_hints else ()
         for path in name_candidates:
@@ -267,7 +299,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, action="append",
                         help="Thư mục PES. Có thể khai báo nhiều lần. Mặc định dùng các bộ dữ liệu có sẵn.")
-    parser.add_argument("--model", type=Path, default=Path("models/loai-mui.json.gz"))
+    parser.add_argument("--model", type=Path, help="Đường dẫn model đầu ra.")
+    parser.add_argument("--feature-version", type=int, choices=(1, 2), default=1,
+                        help="Dùng bộ 6 hoặc 18 đặc trưng. Mặc định: 1.")
     parser.add_argument("--baseline-model", type=Path,
                         help="Model cũ để đối chiếu. Mặc định model cũ đã học từ --data đầu tiên.")
     parser.add_argument("--baseline-data", type=Path, action="append",
@@ -275,6 +309,11 @@ def main():
     parser.add_argument("--new-data-weight", type=float,
                         help="Trọng số mỗi vùng từ nguồn mới so với nguồn gốc. Cần --baseline-data.")
     args = parser.parse_args()
+    legacy_model = Path("models/loai-mui.json.gz")
+    if args.model is None:
+        args.model = legacy_model if args.feature_version == 1 else legacy_model.with_name("loai-mui-v2.json.gz")
+    if args.feature_version == 2 and args.model.resolve() == legacy_model.resolve():
+        parser.error("Cần đường dẫn riêng cho model v2; models/loai-mui.json.gz là model v1.")
     default_data = [DEFAULT_DATA[0], *(path for path in DEFAULT_DATA[1:] if path.is_dir())]
     use_default_geneva = not args.data and GENEVA_DATA.is_dir()
     data_paths = args.data or ([*default_data, GENEVA_DATA] if use_default_geneva else default_data)
@@ -324,7 +363,7 @@ def main():
     for paths in files.values():
         path = paths[0]
         try:
-            rows, silhouette = sample_regions(path)
+            rows, silhouette = sample_regions(path, feature_version=args.feature_version)
         except (ValueError, OSError, AttributeError, cv2.error) as error:
             errors.append(f"{path.relative_to(source_dirs[path])} · {error}")
             continue
@@ -423,7 +462,7 @@ def main():
         "",
     ])
     final = RandomForestClassifier(**options).fit(x, y, sample_weight=weights)
-    payload = portable_forest(final)
+    payload = portable_forest(final, feature_version=args.feature_version)
     payload["source"] = {"pes_files": sum(used.values()), "regions": len(y), "label_type": "inferred"}
     args.model.parent.mkdir(parents=True, exist_ok=True)
     args.model.write_bytes(gzip.compress(json.dumps(payload, separators=(",", ":")).encode(), mtime=0))

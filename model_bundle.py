@@ -113,7 +113,7 @@ def run_bundle(directory):
         payload = read_object(gzip.decompress(files[name]), name)
         source = payload.get("source")
         classes = payload.get("classes")
-        if (payload.get("version") != 1 or not isinstance(classes, list) or len(classes) != 3
+        if (payload.get("version") not in (1, 2) or not isinstance(classes, list) or len(classes) != 3
                 or not all(name in classes for name in STITCH_TYPES)
                 or not payload.get("trees") or not isinstance(source, dict)
                 or source.get("run_id") != run_id or source.get("role") != role):

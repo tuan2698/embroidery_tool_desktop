@@ -1,0 +1,859 @@
+{
+  "schema_version": 1,
+  "seed": 42,
+  "samples": 105,
+  "total_regions": 2467,
+  "feature_version": 2,
+  "class_counts": {
+    "TATAMI": 761,
+    "SATIN": 1181,
+    "RUN": 525
+  },
+  "role_counts": {
+    "BASE_FILL": 761,
+    "BORDER": 1181,
+    "ACCENT": 525
+  },
+  "items": [
+    {
+      "id": "syn-001",
+      "family": "syn-family-001",
+      "regions": 23,
+      "svg": "syn-001.svg",
+      "vung": "syn-001.vung.json",
+      "csv": "syn-001.nhan.csv"
+    },
+    {
+      "id": "syn-002",
+      "family": "syn-family-002",
+      "regions": 24,
+      "svg": "syn-002.svg",
+      "vung": "syn-002.vung.json",
+      "csv": "syn-002.nhan.csv"
+    },
+    {
+      "id": "syn-003",
+      "family": "syn-family-003",
+      "regions": 24,
+      "svg": "syn-003.svg",
+      "vung": "syn-003.vung.json",
+      "csv": "syn-003.nhan.csv"
+    },
+    {
+      "id": "syn-004",
+      "family": "syn-family-004",
+      "regions": 23,
+      "svg": "syn-004.svg",
+      "vung": "syn-004.vung.json",
+      "csv": "syn-004.nhan.csv"
+    },
+    {
+      "id": "syn-005",
+      "family": "syn-family-005",
+      "regions": 23,
+      "svg": "syn-005.svg",
+      "vung": "syn-005.vung.json",
+      "csv": "syn-005.nhan.csv"
+    },
+    {
+      "id": "syn-006",
+      "family": "syn-family-006",
+      "regions": 24,
+      "svg": "syn-006.svg",
+      "vung": "syn-006.vung.json",
+      "csv": "syn-006.nhan.csv"
+    },
+    {
+      "id": "syn-007",
+      "family": "syn-family-007",
+      "regions": 24,
+      "svg": "syn-007.svg",
+      "vung": "syn-007.vung.json",
+      "csv": "syn-007.nhan.csv"
+    },
+    {
+      "id": "syn-008",
+      "family": "syn-family-008",
+      "regions": 23,
+      "svg": "syn-008.svg",
+      "vung": "syn-008.vung.json",
+      "csv": "syn-008.nhan.csv"
+    },
+    {
+      "id": "syn-009",
+      "family": "syn-family-009",
+      "regions": 23,
+      "svg": "syn-009.svg",
+      "vung": "syn-009.vung.json",
+      "csv": "syn-009.nhan.csv"
+    },
+    {
+      "id": "syn-010",
+      "family": "syn-family-010",
+      "regions": 24,
+      "svg": "syn-010.svg",
+      "vung": "syn-010.vung.json",
+      "csv": "syn-010.nhan.csv"
+    },
+    {
+      "id": "syn-011",
+      "family": "syn-family-011",
+      "regions": 24,
+      "svg": "syn-011.svg",
+      "vung": "syn-011.vung.json",
+      "csv": "syn-011.nhan.csv"
+    },
+    {
+      "id": "syn-012",
+      "family": "syn-family-012",
+      "regions": 23,
+      "svg": "syn-012.svg",
+      "vung": "syn-012.vung.json",
+      "csv": "syn-012.nhan.csv"
+    },
+    {
+      "id": "syn-013",
+      "family": "syn-family-013",
+      "regions": 23,
+      "svg": "syn-013.svg",
+      "vung": "syn-013.vung.json",
+      "csv": "syn-013.nhan.csv"
+    },
+    {
+      "id": "syn-014",
+      "family": "syn-family-014",
+      "regions": 24,
+      "svg": "syn-014.svg",
+      "vung": "syn-014.vung.json",
+      "csv": "syn-014.nhan.csv"
+    },
+    {
+      "id": "syn-015",
+      "family": "syn-family-015",
+      "regions": 24,
+      "svg": "syn-015.svg",
+      "vung": "syn-015.vung.json",
+      "csv": "syn-015.nhan.csv"
+    },
+    {
+      "id": "syn-016",
+      "family": "syn-family-016",
+      "regions": 23,
+      "svg": "syn-016.svg",
+      "vung": "syn-016.vung.json",
+      "csv": "syn-016.nhan.csv"
+    },
+    {
+      "id": "syn-017",
+      "family": "syn-family-017",
+      "regions": 23,
+      "svg": "syn-017.svg",
+      "vung": "syn-017.vung.json",
+      "csv": "syn-017.nhan.csv"
+    },
+    {
+      "id": "syn-018",
+      "family": "syn-family-018",
+      "regions": 24,
+      "svg": "syn-018.svg",
+      "vung": "syn-018.vung.json",
+      "csv": "syn-018.nhan.csv"
+    },
+    {
+      "id": "syn-019",
+      "family": "syn-family-019",
+      "regions": 24,
+      "svg": "syn-019.svg",
+      "vung": "syn-019.vung.json",
+      "csv": "syn-019.nhan.csv"
+    },
+    {
+      "id": "syn-020",
+      "family": "syn-family-020",
+      "regions": 23,
+      "svg": "syn-020.svg",
+      "vung": "syn-020.vung.json",
+      "csv": "syn-020.nhan.csv"
+    },
+    {
+      "id": "syn-021",
+      "family": "syn-family-021",
+      "regions": 23,
+      "svg": "syn-021.svg",
+      "vung": "syn-021.vung.json",
+      "csv": "syn-021.nhan.csv"
+    },
+    {
+      "id": "syn-022",
+      "family": "syn-family-022",
+      "regions": 24,
+      "svg": "syn-022.svg",
+      "vung": "syn-022.vung.json",
+      "csv": "syn-022.nhan.csv"
+    },
+    {
+      "id": "syn-023",
+      "family": "syn-family-023",
+      "regions": 24,
+      "svg": "syn-023.svg",
+      "vung": "syn-023.vung.json",
+      "csv": "syn-023.nhan.csv"
+    },
+    {
+      "id": "syn-024",
+      "family": "syn-family-024",
+      "regions": 23,
+      "svg": "syn-024.svg",
+      "vung": "syn-024.vung.json",
+      "csv": "syn-024.nhan.csv"
+    },
+    {
+      "id": "syn-025",
+      "family": "syn-family-025",
+      "regions": 23,
+      "svg": "syn-025.svg",
+      "vung": "syn-025.vung.json",
+      "csv": "syn-025.nhan.csv"
+    },
+    {
+      "id": "syn-026",
+      "family": "syn-family-026",
+      "regions": 24,
+      "svg": "syn-026.svg",
+      "vung": "syn-026.vung.json",
+      "csv": "syn-026.nhan.csv"
+    },
+    {
+      "id": "syn-027",
+      "family": "syn-family-027",
+      "regions": 24,
+      "svg": "syn-027.svg",
+      "vung": "syn-027.vung.json",
+      "csv": "syn-027.nhan.csv"
+    },
+    {
+      "id": "syn-028",
+      "family": "syn-family-028",
+      "regions": 23,
+      "svg": "syn-028.svg",
+      "vung": "syn-028.vung.json",
+      "csv": "syn-028.nhan.csv"
+    },
+    {
+      "id": "syn-029",
+      "family": "syn-family-029",
+      "regions": 23,
+      "svg": "syn-029.svg",
+      "vung": "syn-029.vung.json",
+      "csv": "syn-029.nhan.csv"
+    },
+    {
+      "id": "syn-030",
+      "family": "syn-family-030",
+      "regions": 24,
+      "svg": "syn-030.svg",
+      "vung": "syn-030.vung.json",
+      "csv": "syn-030.nhan.csv"
+    },
+    {
+      "id": "syn-031",
+      "family": "syn-family-031",
+      "regions": 24,
+      "svg": "syn-031.svg",
+      "vung": "syn-031.vung.json",
+      "csv": "syn-031.nhan.csv"
+    },
+    {
+      "id": "syn-032",
+      "family": "syn-family-032",
+      "regions": 23,
+      "svg": "syn-032.svg",
+      "vung": "syn-032.vung.json",
+      "csv": "syn-032.nhan.csv"
+    },
+    {
+      "id": "syn-033",
+      "family": "syn-family-033",
+      "regions": 23,
+      "svg": "syn-033.svg",
+      "vung": "syn-033.vung.json",
+      "csv": "syn-033.nhan.csv"
+    },
+    {
+      "id": "syn-034",
+      "family": "syn-family-034",
+      "regions": 24,
+      "svg": "syn-034.svg",
+      "vung": "syn-034.vung.json",
+      "csv": "syn-034.nhan.csv"
+    },
+    {
+      "id": "syn-035",
+      "family": "syn-family-035",
+      "regions": 24,
+      "svg": "syn-035.svg",
+      "vung": "syn-035.vung.json",
+      "csv": "syn-035.nhan.csv"
+    },
+    {
+      "id": "syn-036",
+      "family": "syn-family-036",
+      "regions": 23,
+      "svg": "syn-036.svg",
+      "vung": "syn-036.vung.json",
+      "csv": "syn-036.nhan.csv"
+    },
+    {
+      "id": "syn-037",
+      "family": "syn-family-037",
+      "regions": 23,
+      "svg": "syn-037.svg",
+      "vung": "syn-037.vung.json",
+      "csv": "syn-037.nhan.csv"
+    },
+    {
+      "id": "syn-038",
+      "family": "syn-family-038",
+      "regions": 24,
+      "svg": "syn-038.svg",
+      "vung": "syn-038.vung.json",
+      "csv": "syn-038.nhan.csv"
+    },
+    {
+      "id": "syn-039",
+      "family": "syn-family-039",
+      "regions": 24,
+      "svg": "syn-039.svg",
+      "vung": "syn-039.vung.json",
+      "csv": "syn-039.nhan.csv"
+    },
+    {
+      "id": "syn-040",
+      "family": "syn-family-040",
+      "regions": 23,
+      "svg": "syn-040.svg",
+      "vung": "syn-040.vung.json",
+      "csv": "syn-040.nhan.csv"
+    },
+    {
+      "id": "syn-041",
+      "family": "syn-family-041",
+      "regions": 23,
+      "svg": "syn-041.svg",
+      "vung": "syn-041.vung.json",
+      "csv": "syn-041.nhan.csv"
+    },
+    {
+      "id": "syn-042",
+      "family": "syn-family-042",
+      "regions": 24,
+      "svg": "syn-042.svg",
+      "vung": "syn-042.vung.json",
+      "csv": "syn-042.nhan.csv"
+    },
+    {
+      "id": "syn-043",
+      "family": "syn-family-043",
+      "regions": 24,
+      "svg": "syn-043.svg",
+      "vung": "syn-043.vung.json",
+      "csv": "syn-043.nhan.csv"
+    },
+    {
+      "id": "syn-044",
+      "family": "syn-family-044",
+      "regions": 23,
+      "svg": "syn-044.svg",
+      "vung": "syn-044.vung.json",
+      "csv": "syn-044.nhan.csv"
+    },
+    {
+      "id": "syn-045",
+      "family": "syn-family-045",
+      "regions": 23,
+      "svg": "syn-045.svg",
+      "vung": "syn-045.vung.json",
+      "csv": "syn-045.nhan.csv"
+    },
+    {
+      "id": "syn-046",
+      "family": "syn-family-046",
+      "regions": 24,
+      "svg": "syn-046.svg",
+      "vung": "syn-046.vung.json",
+      "csv": "syn-046.nhan.csv"
+    },
+    {
+      "id": "syn-047",
+      "family": "syn-family-047",
+      "regions": 24,
+      "svg": "syn-047.svg",
+      "vung": "syn-047.vung.json",
+      "csv": "syn-047.nhan.csv"
+    },
+    {
+      "id": "syn-048",
+      "family": "syn-family-048",
+      "regions": 23,
+      "svg": "syn-048.svg",
+      "vung": "syn-048.vung.json",
+      "csv": "syn-048.nhan.csv"
+    },
+    {
+      "id": "syn-049",
+      "family": "syn-family-049",
+      "regions": 23,
+      "svg": "syn-049.svg",
+      "vung": "syn-049.vung.json",
+      "csv": "syn-049.nhan.csv"
+    },
+    {
+      "id": "syn-050",
+      "family": "syn-family-050",
+      "regions": 24,
+      "svg": "syn-050.svg",
+      "vung": "syn-050.vung.json",
+      "csv": "syn-050.nhan.csv"
+    },
+    {
+      "id": "syn-051",
+      "family": "syn-family-051",
+      "regions": 24,
+      "svg": "syn-051.svg",
+      "vung": "syn-051.vung.json",
+      "csv": "syn-051.nhan.csv"
+    },
+    {
+      "id": "syn-052",
+      "family": "syn-family-052",
+      "regions": 23,
+      "svg": "syn-052.svg",
+      "vung": "syn-052.vung.json",
+      "csv": "syn-052.nhan.csv"
+    },
+    {
+      "id": "syn-053",
+      "family": "syn-family-053",
+      "regions": 23,
+      "svg": "syn-053.svg",
+      "vung": "syn-053.vung.json",
+      "csv": "syn-053.nhan.csv"
+    },
+    {
+      "id": "syn-054",
+      "family": "syn-family-054",
+      "regions": 24,
+      "svg": "syn-054.svg",
+      "vung": "syn-054.vung.json",
+      "csv": "syn-054.nhan.csv"
+    },
+    {
+      "id": "syn-055",
+      "family": "syn-family-055",
+      "regions": 24,
+      "svg": "syn-055.svg",
+      "vung": "syn-055.vung.json",
+      "csv": "syn-055.nhan.csv"
+    },
+    {
+      "id": "syn-056",
+      "family": "syn-family-056",
+      "regions": 23,
+      "svg": "syn-056.svg",
+      "vung": "syn-056.vung.json",
+      "csv": "syn-056.nhan.csv"
+    },
+    {
+      "id": "syn-057",
+      "family": "syn-family-057",
+      "regions": 23,
+      "svg": "syn-057.svg",
+      "vung": "syn-057.vung.json",
+      "csv": "syn-057.nhan.csv"
+    },
+    {
+      "id": "syn-058",
+      "family": "syn-family-058",
+      "regions": 24,
+      "svg": "syn-058.svg",
+      "vung": "syn-058.vung.json",
+      "csv": "syn-058.nhan.csv"
+    },
+    {
+      "id": "syn-059",
+      "family": "syn-family-059",
+      "regions": 24,
+      "svg": "syn-059.svg",
+      "vung": "syn-059.vung.json",
+      "csv": "syn-059.nhan.csv"
+    },
+    {
+      "id": "syn-060",
+      "family": "syn-family-060",
+      "regions": 23,
+      "svg": "syn-060.svg",
+      "vung": "syn-060.vung.json",
+      "csv": "syn-060.nhan.csv"
+    },
+    {
+      "id": "syn-061",
+      "family": "syn-family-061",
+      "regions": 23,
+      "svg": "syn-061.svg",
+      "vung": "syn-061.vung.json",
+      "csv": "syn-061.nhan.csv"
+    },
+    {
+      "id": "syn-062",
+      "family": "syn-family-062",
+      "regions": 24,
+      "svg": "syn-062.svg",
+      "vung": "syn-062.vung.json",
+      "csv": "syn-062.nhan.csv"
+    },
+    {
+      "id": "syn-063",
+      "family": "syn-family-063",
+      "regions": 24,
+      "svg": "syn-063.svg",
+      "vung": "syn-063.vung.json",
+      "csv": "syn-063.nhan.csv"
+    },
+    {
+      "id": "syn-064",
+      "family": "syn-family-064",
+      "regions": 23,
+      "svg": "syn-064.svg",
+      "vung": "syn-064.vung.json",
+      "csv": "syn-064.nhan.csv"
+    },
+    {
+      "id": "syn-065",
+      "family": "syn-family-065",
+      "regions": 23,
+      "svg": "syn-065.svg",
+      "vung": "syn-065.vung.json",
+      "csv": "syn-065.nhan.csv"
+    },
+    {
+      "id": "syn-066",
+      "family": "syn-family-066",
+      "regions": 24,
+      "svg": "syn-066.svg",
+      "vung": "syn-066.vung.json",
+      "csv": "syn-066.nhan.csv"
+    },
+    {
+      "id": "syn-067",
+      "family": "syn-family-067",
+      "regions": 24,
+      "svg": "syn-067.svg",
+      "vung": "syn-067.vung.json",
+      "csv": "syn-067.nhan.csv"
+    },
+    {
+      "id": "syn-068",
+      "family": "syn-family-068",
+      "regions": 23,
+      "svg": "syn-068.svg",
+      "vung": "syn-068.vung.json",
+      "csv": "syn-068.nhan.csv"
+    },
+    {
+      "id": "syn-069",
+      "family": "syn-family-069",
+      "regions": 23,
+      "svg": "syn-069.svg",
+      "vung": "syn-069.vung.json",
+      "csv": "syn-069.nhan.csv"
+    },
+    {
+      "id": "syn-070",
+      "family": "syn-family-070",
+      "regions": 24,
+      "svg": "syn-070.svg",
+      "vung": "syn-070.vung.json",
+      "csv": "syn-070.nhan.csv"
+    },
+    {
+      "id": "syn-071",
+      "family": "syn-family-071",
+      "regions": 24,
+      "svg": "syn-071.svg",
+      "vung": "syn-071.vung.json",
+      "csv": "syn-071.nhan.csv"
+    },
+    {
+      "id": "syn-072",
+      "family": "syn-family-072",
+      "regions": 23,
+      "svg": "syn-072.svg",
+      "vung": "syn-072.vung.json",
+      "csv": "syn-072.nhan.csv"
+    },
+    {
+      "id": "syn-073",
+      "family": "syn-family-073",
+      "regions": 23,
+      "svg": "syn-073.svg",
+      "vung": "syn-073.vung.json",
+      "csv": "syn-073.nhan.csv"
+    },
+    {
+      "id": "syn-074",
+      "family": "syn-family-074",
+      "regions": 24,
+      "svg": "syn-074.svg",
+      "vung": "syn-074.vung.json",
+      "csv": "syn-074.nhan.csv"
+    },
+    {
+      "id": "syn-075",
+      "family": "syn-family-075",
+      "regions": 24,
+      "svg": "syn-075.svg",
+      "vung": "syn-075.vung.json",
+      "csv": "syn-075.nhan.csv"
+    },
+    {
+      "id": "syn-076",
+      "family": "syn-family-076",
+      "regions": 23,
+      "svg": "syn-076.svg",
+      "vung": "syn-076.vung.json",
+      "csv": "syn-076.nhan.csv"
+    },
+    {
+      "id": "syn-077",
+      "family": "syn-family-077",
+      "regions": 23,
+      "svg": "syn-077.svg",
+      "vung": "syn-077.vung.json",
+      "csv": "syn-077.nhan.csv"
+    },
+    {
+      "id": "syn-078",
+      "family": "syn-family-078",
+      "regions": 24,
+      "svg": "syn-078.svg",
+      "vung": "syn-078.vung.json",
+      "csv": "syn-078.nhan.csv"
+    },
+    {
+      "id": "syn-079",
+      "family": "syn-family-079",
+      "regions": 24,
+      "svg": "syn-079.svg",
+      "vung": "syn-079.vung.json",
+      "csv": "syn-079.nhan.csv"
+    },
+    {
+      "id": "syn-080",
+      "family": "syn-family-080",
+      "regions": 23,
+      "svg": "syn-080.svg",
+      "vung": "syn-080.vung.json",
+      "csv": "syn-080.nhan.csv"
+    },
+    {
+      "id": "syn-081",
+      "family": "syn-family-081",
+      "regions": 23,
+      "svg": "syn-081.svg",
+      "vung": "syn-081.vung.json",
+      "csv": "syn-081.nhan.csv"
+    },
+    {
+      "id": "syn-082",
+      "family": "syn-family-082",
+      "regions": 24,
+      "svg": "syn-082.svg",
+      "vung": "syn-082.vung.json",
+      "csv": "syn-082.nhan.csv"
+    },
+    {
+      "id": "syn-083",
+      "family": "syn-family-083",
+      "regions": 24,
+      "svg": "syn-083.svg",
+      "vung": "syn-083.vung.json",
+      "csv": "syn-083.nhan.csv"
+    },
+    {
+      "id": "syn-084",
+      "family": "syn-family-084",
+      "regions": 23,
+      "svg": "syn-084.svg",
+      "vung": "syn-084.vung.json",
+      "csv": "syn-084.nhan.csv"
+    },
+    {
+      "id": "syn-085",
+      "family": "syn-family-085",
+      "regions": 23,
+      "svg": "syn-085.svg",
+      "vung": "syn-085.vung.json",
+      "csv": "syn-085.nhan.csv"
+    },
+    {
+      "id": "syn-086",
+      "family": "syn-family-086",
+      "regions": 24,
+      "svg": "syn-086.svg",
+      "vung": "syn-086.vung.json",
+      "csv": "syn-086.nhan.csv"
+    },
+    {
+      "id": "syn-087",
+      "family": "syn-family-087",
+      "regions": 24,
+      "svg": "syn-087.svg",
+      "vung": "syn-087.vung.json",
+      "csv": "syn-087.nhan.csv"
+    },
+    {
+      "id": "syn-088",
+      "family": "syn-family-088",
+      "regions": 23,
+      "svg": "syn-088.svg",
+      "vung": "syn-088.vung.json",
+      "csv": "syn-088.nhan.csv"
+    },
+    {
+      "id": "syn-089",
+      "family": "syn-family-089",
+      "regions": 23,
+      "svg": "syn-089.svg",
+      "vung": "syn-089.vung.json",
+      "csv": "syn-089.nhan.csv"
+    },
+    {
+      "id": "syn-090",
+      "family": "syn-family-090",
+      "regions": 24,
+      "svg": "syn-090.svg",
+      "vung": "syn-090.vung.json",
+      "csv": "syn-090.nhan.csv"
+    },
+    {
+      "id": "syn-091",
+      "family": "syn-family-091",
+      "regions": 24,
+      "svg": "syn-091.svg",
+      "vung": "syn-091.vung.json",
+      "csv": "syn-091.nhan.csv"
+    },
+    {
+      "id": "syn-092",
+      "family": "syn-family-092",
+      "regions": 23,
+      "svg": "syn-092.svg",
+      "vung": "syn-092.vung.json",
+      "csv": "syn-092.nhan.csv"
+    },
+    {
+      "id": "syn-093",
+      "family": "syn-family-093",
+      "regions": 23,
+      "svg": "syn-093.svg",
+      "vung": "syn-093.vung.json",
+      "csv": "syn-093.nhan.csv"
+    },
+    {
+      "id": "syn-094",
+      "family": "syn-family-094",
+      "regions": 24,
+      "svg": "syn-094.svg",
+      "vung": "syn-094.vung.json",
+      "csv": "syn-094.nhan.csv"
+    },
+    {
+      "id": "syn-095",
+      "family": "syn-family-095",
+      "regions": 24,
+      "svg": "syn-095.svg",
+      "vung": "syn-095.vung.json",
+      "csv": "syn-095.nhan.csv"
+    },
+    {
+      "id": "syn-096",
+      "family": "syn-family-096",
+      "regions": 23,
+      "svg": "syn-096.svg",
+      "vung": "syn-096.vung.json",
+      "csv": "syn-096.nhan.csv"
+    },
+    {
+      "id": "syn-097",
+      "family": "syn-family-097",
+      "regions": 23,
+      "svg": "syn-097.svg",
+      "vung": "syn-097.vung.json",
+      "csv": "syn-097.nhan.csv"
+    },
+    {
+      "id": "syn-098",
+      "family": "syn-family-098",
+      "regions": 24,
+      "svg": "syn-098.svg",
+      "vung": "syn-098.vung.json",
+      "csv": "syn-098.nhan.csv"
+    },
+    {
+      "id": "syn-099",
+      "family": "syn-family-099",
+      "regions": 24,
+      "svg": "syn-099.svg",
+      "vung": "syn-099.vung.json",
+      "csv": "syn-099.nhan.csv"
+    },
+    {
+      "id": "syn-100",
+      "family": "syn-family-100",
+      "regions": 23,
+      "svg": "syn-100.svg",
+      "vung": "syn-100.vung.json",
+      "csv": "syn-100.nhan.csv"
+    },
+    {
+      "id": "syn-101",
+      "family": "syn-family-101",
+      "regions": 23,
+      "svg": "syn-101.svg",
+      "vung": "syn-101.vung.json",
+      "csv": "syn-101.nhan.csv"
+    },
+    {
+      "id": "syn-102",
+      "family": "syn-family-102",
+      "regions": 24,
+      "svg": "syn-102.svg",
+      "vung": "syn-102.vung.json",
+      "csv": "syn-102.nhan.csv"
+    },
+    {
+      "id": "syn-103",
+      "family": "syn-family-103",
+      "regions": 24,
+      "svg": "syn-103.svg",
+      "vung": "syn-103.vung.json",
+      "csv": "syn-103.nhan.csv"
+    },
+    {
+      "id": "syn-104",
+      "family": "syn-family-104",
+      "regions": 23,
+      "svg": "syn-104.svg",
+      "vung": "syn-104.vung.json",
+      "csv": "syn-104.nhan.csv"
+    },
+    {
+      "id": "syn-105",
+      "family": "syn-family-105",
+      "regions": 23,
+      "svg": "syn-105.svg",
+      "vung": "syn-105.vung.json",
+      "csv": "syn-105.nhan.csv"
+    }
+  ]
+}

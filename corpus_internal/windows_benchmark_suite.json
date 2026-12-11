@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "description": "Fixed deterministic Windows/macOS benchmark suite spanning PNG, JPG (80/22mm), clean S2 SVG, and degraded Zalo cases.",
+  "cases": [
+    {
+      "id": "C05",
+      "path": "mau_theu/C05.PNG",
+      "category": "studio_png",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "CUTE133",
+      "path": "mau_theu/CUTE133.PNG",
+      "category": "studio_png",
+      "width_mm": 65.0,
+      "fabric": "Pique"
+    },
+    {
+      "id": "Design3",
+      "path": "mau_theu/Design3.PNG",
+      "category": "studio_png",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "EPN1214",
+      "path": "mau_theu/EPN1214.PNG",
+      "category": "studio_png",
+      "width_mm": 65.0,
+      "fabric": "Pique"
+    },
+    {
+      "id": "EPN1217",
+      "path": "mau_theu/EPN1217.PNG",
+      "category": "studio_png",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE01_80mm",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE01.jpg",
+      "category": "studio_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE02_80mm",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE02.jpg",
+      "category": "studio_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE03_80mm",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE03.jpg",
+      "category": "studio_jpg",
+      "width_mm": 80.0,
+      "fabric": "Jersey"
+    },
+    {
+      "id": "BE04_80mm",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE04.jpg",
+      "category": "studio_jpg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "BE05_22mm",
+      "path": "mau_theu_3/bé trai và bé gái/hình ảnh/BE05.jpg",
+      "category": "studio_jpg_small",
+      "width_mm": 22.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "phoenix-noto",
+      "path": "mau_theu_geneva/animals_nature/animal-bird/phoenix/phoenix-noto.clipart.svg",
+      "category": "clean_s2_svg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "honeybee-noto",
+      "path": "mau_theu_geneva/animals_nature/animal-bug/honeybee/honeybee-noto.clipart.svg",
+      "category": "clean_s2_svg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "black-bird-noto",
+      "path": "mau_theu_geneva/animals_nature/animal-bird/black-bird/black-bird-noto.clipart.svg",
+      "category": "clean_s2_svg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "dodo-fluent",
+      "path": "mau_theu_geneva/animals_nature/animal-bird/dodo/dodo-fluent.clipart.svg",
+      "category": "clean_s2_svg",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "eval-deg-s2-bicycle-noto.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-bicycle-noto.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "eval-deg-s2-kick-scooter-noto.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-kick-scooter-noto.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "eval-deg-s2-pickup-truck-noto.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-pickup-truck-noto.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    },
+    {
+      "id": "eval-deg-s2-racing-car-noto12.clipart-0",
+      "path": "corpus_internal/quality_gate_eval/eval-deg-s2-racing-car-noto12.clipart-0.png",
+      "category": "degraded_cleanup",
+      "width_mm": 80.0,
+      "fabric": "Cotton"
+    }
+  ]
+}

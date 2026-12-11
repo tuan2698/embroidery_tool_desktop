@@ -18,8 +18,8 @@ import numpy as np
 
 from artwork_import import (MAX_FILE_BYTES, ArtworkError, decode_pixels, decode_source,
                             rasterize_svg, read_svg_document)
-from mau_theu import (MAX_REGIONS, OPAQUE_ALPHA, STITCH_TYPES, TooManyRegionsError,
-                      extract_regions, measure_region, segment_colors)
+from mau_theu import (FEATURE_NAMES_V2, MAX_REGIONS, OPAQUE_ALPHA, STITCH_TYPES,
+                      TooManyRegionsError, extract_regions, measure_region_v2, segment_colors)
 
 
 MAX_COLOR_CLUSTERS = 12
@@ -588,10 +588,130 @@ def preview_color_map(image, width_mm, colors, *, raster, background_color=None)
     return labels, flattened
 
 
+class _GradientForest:
+    """Pack flat GBDT trees so NumPy can follow one level of every tree at once."""
+
+    def __init__(self, model):
+        classes = model["classes"]
+        self.initial = np.asarray(model["init_scores"], dtype=np.float64)
+        if self.initial.shape != (len(classes),) or not np.isfinite(self.initial).all():
+            raise ValueError("Điểm khởi tạo của model GBDT không hợp lệ.")
+        roots, columns, thresholds, lefts, rights, missing, values, tree_classes = (
+            [] for _ in range(8)
+        )
+        depth = 0
+        for tree in model["trees"]:
+            nodes = tree["nodes"]
+            class_index = tree["class_index"]
+            if type(class_index) is not int or not 0 <= class_index < len(classes) or not nodes:
+                raise ValueError("Cây GBDT không hợp lệ.")
+            offset = len(columns)
+            roots.append(offset)
+            tree_classes.append(class_index)
+            for index, node in enumerate(nodes):
+                if len(node) == 1 and math.isfinite(node[0]):
+                    columns.append(0)
+                    thresholds.append(0.0)
+                    lefts.append(offset + index)
+                    rights.append(offset + index)
+                    missing.append(False)
+                    values.append(node[0])
+                    continue
+                if len(node) != 5:
+                    raise ValueError("Nút GBDT không hợp lệ.")
+                feature, threshold, left, right, missing_left = node
+                if (type(feature) is not int or not 0 <= feature < len(FEATURE_NAMES_V2)
+                        or not math.isfinite(threshold) or type(missing_left) is not bool
+                        or type(left) is not int or type(right) is not int
+                        or not (0 <= left < len(nodes) and 0 <= right < len(nodes))):
+                    raise ValueError("Nút phân nhánh GBDT không hợp lệ.")
+                columns.append(feature)
+                thresholds.append(threshold)
+                lefts.append(offset + left)
+                rights.append(offset + right)
+                missing.append(missing_left)
+                values.append(0.0)
+            # Reject cycles and unlinked nodes before any inference or traversal.
+            pending = [(0, 0)]
+            visited = set()
+            while pending:
+                node, level = pending.pop()
+                if node in visited:
+                    raise ValueError("Các nhánh của cây GBDT không hợp lệ.")
+                visited.add(node)
+                if len(nodes[node]) == 1:
+                    depth = max(depth, level)
+                else:
+                    pending.extend(((nodes[node][2], level + 1), (nodes[node][3], level + 1)))
+            if len(visited) != len(nodes):
+                raise ValueError("Cây GBDT có nút không nối với gốc.")
+        self.depth = depth
+        self.roots = np.asarray(roots, dtype=np.intp)
+        self.columns = np.asarray(columns, dtype=np.intp)
+        self.thresholds = np.asarray(thresholds, dtype=np.float64)
+        self.lefts = np.asarray(lefts, dtype=np.intp)
+        self.rights = np.asarray(rights, dtype=np.intp)
+        self.missing_left = np.asarray(missing, dtype=np.bool_)
+        self.values = np.asarray(values, dtype=np.float64)
+        self.tree_classes = np.eye(len(classes))[tree_classes]
+
+    def probabilities(self, features):
+        indices = self.roots
+        if features.ndim == 1:
+            # A single region can evaluate every split once, then follow index lookups.
+            observed = features[self.columns]
+            go_left = observed <= self.thresholds
+            if np.isnan(features).any():
+                np.copyto(go_left, self.missing_left, where=np.isnan(observed))
+            next_node = np.where(go_left, self.lefts, self.rights)
+            for _ in range(self.depth):
+                indices = next_node[indices]
+        else:
+            # A large batch saves memory by evaluating only the nodes each row reaches.
+            rows = np.arange(len(features))[:, None]
+            has_missing = np.isnan(features).any()
+            for _ in range(self.depth):
+                observed = features[rows, self.columns[indices]]
+                go_left = observed <= self.thresholds[indices]
+                if has_missing:
+                    np.copyto(go_left, self.missing_left[indices], where=np.isnan(observed))
+                indices = np.where(go_left, self.lefts[indices], self.rights[indices])
+        # Exported leaf values already include the trainer's learning-rate scaling.
+        leaves = self.values[indices]
+        if features.ndim == 2 and self.depth == 0:
+            leaves = np.broadcast_to(leaves, (len(features), len(self.roots)))
+        logits = self.initial + np.einsum("...t,tc->...c", leaves, self.tree_classes)
+        weights = np.exp(logits - logits.max(axis=-1, keepdims=True))
+        return weights / weights.sum(axis=-1, keepdims=True)
+
+
+class _LoadedGBDT(dict):
+    def __init__(self, model):
+        super().__init__(model)
+        self.forest = _GradientForest(model)
+
+
 def load_model(path):
     data = json.loads(gzip.decompress(path.read_bytes()))
-    if data["version"] != 1 or set(data["classes"]) != set(STITCH_TYPES) or not data["trees"]:
+    if not isinstance(data, dict):
         raise ValueError("Model không tương thích với bộ chạy.")
+    classes = data.get("classes")
+    trees = data.get("trees")
+    if (data.get("version") not in (1, 2) or not isinstance(classes, list)
+            or not all(isinstance(name, str) for name in classes)
+            or set(classes) != set(STITCH_TYPES) or not isinstance(trees, list) or not trees):
+        raise ValueError("Model không tương thích với bộ chạy.")
+    if data["version"] == 1:
+        return data
+    if (len(classes) != len(STITCH_TYPES)
+            or data.get("feature_names") != list(FEATURE_NAMES_V2)
+            or data.get("model_type") not in ("rf", "gbdt")):
+        raise ValueError("Model v2 không tương thích với bộ chạy.")
+    if data["model_type"] == "gbdt":
+        try:
+            return _LoadedGBDT(data)
+        except (KeyError, TypeError, OverflowError) as error:
+            raise ValueError("Model GBDT không tương thích với bộ chạy.") from error
     return data
 
 
@@ -617,17 +737,89 @@ def model_for_artwork(model, args):
     return adaptation["classifier"]
 
 
-def classify(model, features):
+def _forest_totals(model, features):
     totals = np.zeros(len(model["classes"]))
-    features = np.array(features, dtype=np.float32)
     for tree in model["trees"]:
         index = 0
         while len(tree[index]) == 4:
             feature, threshold, left, right = tree[index]
             index = left if float(features[feature]) <= threshold else right
         totals += tree[index]
-    best = int(totals.argmax())
-    return model["classes"][best], float(totals[best] / len(model["trees"]))
+    return totals
+
+
+class _RegionFeatures(list):
+    """A six-value legacy feature list with the corresponding v2 measurements."""
+
+    def __init__(self, features, features_v2):
+        super().__init__(features)
+        self.features_v2 = features_v2
+
+
+def _classification_features(model, features):
+    if model.get("version", 1) == 1:
+        return np.asarray(features, dtype=np.float32)[..., :6]
+    vector = np.asarray(getattr(features, "features_v2", features), dtype=np.float64)
+    if vector.ndim not in (1, 2) or vector.shape[-1] != len(FEATURE_NAMES_V2):
+        raise ValueError("Model v2 cần đủ 18 đặc trưng mỗi vùng.")
+    return vector
+
+
+def _probabilities(model, features):
+    if model.get("model_type") == "gbdt" and model.get("version") == 2:
+        forest = model.forest if isinstance(model, _LoadedGBDT) else _GradientForest(model)
+        return forest.probabilities(features)
+    if features.ndim == 1:
+        return _forest_totals(model, features.astype(np.float32, copy=False)) / len(model["trees"])
+    totals = np.empty((len(features), len(model["classes"])), dtype=np.float64)
+    for index, row in enumerate(features):
+        totals[index] = _forest_totals(model, row.astype(np.float32, copy=False))
+    return totals / len(model["trees"])
+
+
+def classify_proba(model, features):
+    """Return class probabilities for a single feature vector or a matrix of regions."""
+    return _probabilities(model, _classification_features(model, features))
+
+
+def _best_prediction(model, features, probabilities):
+    classes = model["classes"]
+    best = int(probabilities.argmax())
+    stitch = classes[best]
+    if model.get("version") == 2 and model.get("model_type") == "gbdt":
+        policies = model.get("thresholds", {})
+        thin = policies.get("satin_thin_boost")
+        if (stitch == "RUN" and thin and thin["min_w"] <= features[1] <= thin["max_w"]
+                and "SATIN" in classes):
+            satin = classes.index("SATIN")
+            if probabilities[satin] >= thin["min_prob"]:
+                best = satin
+                stitch = "SATIN"
+        wide = policies.get("satin_wide_guard", {})
+        if stitch == "SATIN" and features[11] > wide.get("max_w", 9.0) and "TATAMI" in classes:
+            tatami = classes.index("TATAMI")
+            if probabilities[tatami] >= wide.get("min_prob", 0.30):
+                best = tatami
+                stitch = "TATAMI"
+    return stitch, float(probabilities[best])
+
+
+def classify_batch(model, features):
+    """Apply the same decision policy as classify, reusing each tree across rows."""
+    if len(features) == 0:
+        return []
+    rows = np.atleast_2d(_classification_features(model, features))
+    return [_best_prediction(model, row, probabilities)
+            for row, probabilities in zip(rows, _probabilities(model, rows))]
+
+
+def classify(model, features):
+    vector = _classification_features(model, features)
+    if model.get("version", 1) == 1:
+        totals = _forest_totals(model, vector)
+        best = int(totals.argmax())
+        return model["classes"][best], float(totals[best] / len(model["trees"]))
+    return _best_prediction(model, vector, _probabilities(model, vector))
 
 
 def thin(mask):
@@ -968,6 +1160,7 @@ def _recover_compact_details(image, color_map, regions, width_mm, min_area_mm2):
     min_area_px = max(3, math.ceil(min_area_mm2 / scale ** 2))
     existing = {(r["color_index"], r["box"]) for r in regions}
     added = []
+    image_lab = None
     kernel3 = np.ones((3, 3), np.uint8)
 
     for color_index in range(int(color_map.max()) + 1):
@@ -1011,14 +1204,20 @@ def _recover_compact_details(image, color_map, regions, width_mm, min_area_mm2):
             if float(np.linalg.norm(neighbor_bgr - np.asarray(bgr, dtype=np.float32))) < 75.0:
                 continue
             mask = (components[y:y + h, x:x + w] == index).astype(np.uint8)
-            features, distance = measure_region(mask, scale)
+            if image_lab is None:
+                image_lab = cv2.cvtColor(image[:, :, :3], cv2.COLOR_BGR2LAB)
+            features_v2, distance = measure_region_v2(
+                mask, scale, color_map=color_map, image_lab=image_lab, box=box,
+                color_index=color_index,
+            )
             candidates_y, candidates_x = np.where(distance >= 0.8 * distance.max())
             center_x, center_y = centroids[index]
             closest = int(np.argmin((candidates_x + x - center_x) ** 2 + (candidates_y + y - center_y) ** 2))
             added.append({
                 "box": box,
                 "anchor": (int(x + candidates_x[closest]), int(y + candidates_y[closest])),
-                "features": features,
+                "features": features_v2[:6],
+                "features_v2": features_v2,
                 "mask": mask,
                 "color_index": color_index,
                 "bgr": bgr,
@@ -1032,6 +1231,13 @@ def _recover_compact_details(image, color_map, regions, width_mm, min_area_mm2):
     if added:
         regions.extend(added)
         regions.sort(key=lambda region: (region["box"][1], region["box"][0]))
+
+
+def _attach_region_features(regions):
+    # PES planning and its geometric rules still unpack the six legacy values.
+    for region in regions:
+        region["features"] = _RegionFeatures(region["features"], region["features_v2"])
+    return regions
 
 
 def artwork_regions(args):
@@ -1071,7 +1277,7 @@ def artwork_regions(args):
                         _recover_compact_details(image, compact, regions, args.width_mm, args.min_area_mm2)
                     for region in regions:
                         region["compact"] = True
-                    return image, regions, len({r["color_index"] for r in regions}), True
+                    return image, _attach_region_features(regions), len({r["color_index"] for r in regions}), True
                 except TooManyRegionsError:
                     pass
         # Keep the established preview fallback for artwork beyond the region limit.
@@ -1080,9 +1286,9 @@ def artwork_regions(args):
         options.colors = args.colors or estimate_colors(image)
         _, regions = extract_regions(options, image, recover_thin=recover_thin,
                                      trim_excess=bool(args.plan or getattr(args, "export_pes", None)))
-        return image, regions, options.colors, True
+        return image, _attach_region_features(regions), options.colors, True
     colors = len({region["color_index"] for region in regions})
-    return image, regions, colors, flattened
+    return image, _attach_region_features(regions), colors, flattened
 
 
 def _vector_background(svg, layers, background):
@@ -1127,6 +1333,52 @@ def _vector_features(polygon):
     ratio = minor / major if major else 1.0
     solidity = polygon.area / rect_area if rect_area else 1.0
     return [polygon.area, typical, minor, major, ratio, solidity], axis, angle
+
+
+def _vector_classifier_features(candidates, bounds, scale, palette):
+    """Measure visible SVG polygons on a shared grid used only for classification."""
+    left, top, right, bottom = bounds
+    origin = np.array([left, top])
+    span = np.array([right - left, bottom - top])
+    mm_per_pixel = max(0.08, span.max() * scale / 1200)
+    px_per_unit = scale / mm_per_pixel
+    width, height = (np.ceil(span * px_per_unit).astype(int) + 1).tolist()
+    paint = list(dict.fromkeys(palette[layer.bgr] for layer, _ in candidates))
+    color_indexes = {color: index for index, color in enumerate(paint)}
+    colors = np.full((height, width), -1, dtype=np.int16)
+
+    def rasterize(polygon):
+        def grid(points):
+            return np.rint((np.asarray(points) - origin) * px_per_unit).astype(np.int32)
+
+        exterior = grid(polygon.exterior.coords)
+        x, y, w, h = cv2.boundingRect(exterior)
+        offset = np.array([x, y], dtype=np.int32)
+        mask = np.zeros((h, w), dtype=np.uint8)
+        cv2.fillPoly(mask, [exterior - offset], 1)
+        for hole in polygon.interiors:
+            cv2.fillPoly(mask, [grid(hole.coords) - offset], 0)
+        if not mask.any():
+            px, py = grid(polygon.representative_point()) - offset
+            mask[py, px] = 1
+        return mask, (x, y, w, h)
+
+    for layer, polygon in candidates:
+        mask, (x, y, w, h) = rasterize(polygon)
+        colors[y:y + h, x:x + w][mask != 0] = color_indexes[palette[layer.bgr]]
+
+    # The final palette entry supplies an arbitrary luminance to unpainted cells.
+    bgr = np.asarray([[*paint, (0, 0, 0)]], dtype=np.uint8)
+    lightness = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)[0, :, 0][colors]
+    result = []
+    for layer, polygon in candidates:
+        mask, box = rasterize(polygon)
+        features, _ = measure_region_v2(
+            mask, mm_per_pixel, color_map=colors, image_lab=lightness, box=box,
+            color_index=color_indexes[palette[layer.bgr]],
+        )
+        result.append(features)
+    return result
 
 
 def _vector_run_paths(layer, polygon, axis):
@@ -1269,7 +1521,7 @@ def _vector_artwork_plan(args, model, candidates, bounds, pes):
                 "holes": tuple(coordinates(ring.coords[:-1])
                                for ring in _vector_hole_rings(part, hole_clearance, curve_error))}
 
-    selections = []
+    eligible = []
     for layer, polygon in candidates:
         if polygon.area * scale ** 2 < min(args.min_area_mm2, 0.04):
             continue
@@ -1281,7 +1533,21 @@ def _vector_artwork_plan(args, model, candidates, bounds, pes):
         stroke = layer.centerline is not None and typical <= 0.55
         if area < args.min_area_mm2 and not ((thin or stroke) and area >= 0.04):
             continue
-        predicted, confidence = classify(model, features)
+        eligible.append((layer, polygon, features, axis, angle, thin, stroke))
+    if len(eligible) > MAX_REGIONS:
+        raise TooManyRegionsError("SVG tạo hơn 150 vùng. Hãy bớt đối tượng hoặc tăng --min-area-mm2.")
+    if model.get("version") == 2 and eligible:
+        selection_candidates = [(layer, polygon) for layer, polygon, *_ in eligible]
+        vectors = _vector_classifier_features(selection_candidates, bounds, scale, palette)
+        predictions = classify_batch(model, vectors)
+    else:
+        predictions = [classify(model, features) for _, _, features, *_ in eligible]
+
+    selections = []
+    for (layer, polygon, features, axis, angle, thin, stroke), (predicted, confidence) in zip(
+        eligible, predictions,
+    ):
+        typical, width = features[1:3]
         stitch = predicted if override == "auto" else override
         if override == "auto":
             if thin or stroke:
@@ -1297,8 +1563,6 @@ def _vector_artwork_plan(args, model, candidates, bounds, pes):
         if fill_angle is not None:
             angle = fill_angle
         selections.append((layer, polygon, axis, angle, predicted, confidence, stitch))
-    if len(selections) > MAX_REGIONS:
-        raise TooManyRegionsError("SVG tạo hơn 150 vùng. Hãy bớt đối tượng hoặc tăng --min-area-mm2.")
 
     summary, shapes = [], []
     for index, (layer, polygon, axis, angle, predicted, confidence, stitch) in enumerate(selections):
